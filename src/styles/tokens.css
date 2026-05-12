@@ -7,28 +7,28 @@
     color-scheme: dark;
 
     /* =========================================================
-       1. Pure Neutral IDE Background (Zero Green/Teal Tint)
+       1. Harmonized Neutral IDE Background (Icon Aligned)
        ========================================================= */
 
-    --pb-bg-root: #141414;
-    --pb-bg-app: #1A1A1A;
-    --pb-bg-canvas: #1A1A1A;
-    --pb-bg-sidebar: #141414;
-    --pb-bg-topbar: rgba(20, 20, 20, 0.85);
+    --pb-bg-root: #111215;
+    --pb-bg-app: #15161A;
+    --pb-bg-canvas: #15161A;
+    --pb-bg-sidebar: #111215;
+    --pb-bg-topbar: rgba(17, 18, 21, 0.85);
 
-    --pb-graphite-950: #0D0D0D;
-    --pb-graphite-925: #141414;
-    --pb-graphite-900: #1A1A1A;
-    --pb-graphite-875: #1E1E1E;
-    --pb-graphite-850: #242424;
-    --pb-graphite-800: #2C2C2C;
-    --pb-graphite-750: #363636;
-    --pb-graphite-700: #424242;
+    --pb-graphite-950: #0C0D0F;
+    --pb-graphite-925: #111215;
+    --pb-graphite-900: #15161A;
+    --pb-graphite-875: #191B20;
+    --pb-graphite-850: #1E2026;
+    --pb-graphite-800: #262931;
+    --pb-graphite-750: #2F333C;
+    --pb-graphite-700: #393E49;
 
     /* Central Agent Core */
-    --pb-core-950: #111111;
-    --pb-core-900: #161616;
-    --pb-core-850: #1C1C1C;
+    --pb-core-950: #0E0F12;
+    --pb-core-900: #131418;
+    --pb-core-850: #1A1C22;
 
     /* =========================================================
        2. Champagne Gold & Amber (Restrained)
