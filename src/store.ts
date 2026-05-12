@@ -1,0 +1,50 @@
+import { create } from 'zustand';
+import { WorkItem } from './types';
+
+export type ThemeMode = 'dark' | 'light';
+
+interface AppState {
+  theme: ThemeMode;
+  setTheme: (theme: ThemeMode) => void;
+  toggleTheme: () => void;
+  sidebarOpen: boolean;
+  setSidebarOpen: (open: boolean) => void;
+  rightPanelOpen: boolean;
+  rightPanelContent: 'agent' | 'detail' | 'review' | null;
+  selectedItem: WorkItem | null;
+  openAgentPanel: () => void;
+  openItemDetail: (item: WorkItem) => void;
+  closeRightPanel: () => void;
+}
+
+const getInitialTheme = (): ThemeMode => {
+  if (typeof window === 'undefined') return 'dark';
+  const stored = window.localStorage.getItem('planbee-theme');
+  if (stored === 'light' || stored === 'dark') return stored;
+  return window.matchMedia?.('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+};
+
+export const useAppStore = create<AppState>((set) => ({
+  theme: getInitialTheme(),
+  setTheme: (theme) => {
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem('planbee-theme', theme);
+    }
+    set({ theme });
+  },
+  toggleTheme: () => set((state) => {
+    const theme = state.theme === 'dark' ? 'light' : 'dark';
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem('planbee-theme', theme);
+    }
+    return { theme };
+  }),
+  sidebarOpen: true,
+  setSidebarOpen: (open) => set({ sidebarOpen: open }),
+  rightPanelOpen: false,
+  rightPanelContent: null,
+  selectedItem: null,
+  openAgentPanel: () => set({ rightPanelOpen: true, rightPanelContent: 'agent', selectedItem: null }),
+  openItemDetail: (item) => set({ rightPanelOpen: true, rightPanelContent: 'detail', selectedItem: item }),
+  closeRightPanel: () => set({ rightPanelOpen: false, rightPanelContent: null, selectedItem: null }),
+}));

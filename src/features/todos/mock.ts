@@ -1,0 +1,35 @@
+import type { WorkItem } from "./types"
+
+export const mockTodos: WorkItem[] = [
+  {
+    id: "todo_1",
+    workspaceId: "ws_1",
+    kind: "todo",
+    title: "整理上周客户会议纪要",
+    description: "根据会议讨论内容整理纪要，并补充后续行动项。",
+    status: "active",
+    priority: { id: "p1", code: "P1", name: "高优先级", rank: 1 },
+    category: { id: "cat_client", name: "客户项目" },
+    type: { id: "type_write", name: "整理" },
+    tags: [{ id: "tag_meeting", name: "会议" }],
+    dueAt: "2026-05-12T10:00:00+08:00",
+    sourceRawText: "明天上午提醒我整理一下上周客户会议的纪要，优先级高，归到客户项目。",
+    createdVia: "agent",
+    createdAt: "2026-05-10T12:00:00+08:00",
+    updatedAt: "2026-05-10T12:00:00+08:00",
+  },
+  {
+    id: "todo_2",
+    workspaceId: "ws_1",
+    kind: "todo",
+    title: "Review frontend design specs for PlanBee",
+    description: "Ensure color tokens and edge cases are covered.",
+    status: "active",
+    priority: { id: "p2", code: "P2", name: "中优先级", rank: 2 },
+    category: { id: "cat_internal", name: "内部项目" },
+    type: { id: "type_review", name: "评审" },
+    createdVia: "manual",
+    createdAt: "2026-05-11T09:00:00+08:00",
+    updatedAt: "2026-05-11T09:00:00+08:00",
+  },
+]

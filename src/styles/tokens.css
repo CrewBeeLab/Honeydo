@@ -1,0 +1,21 @@
+@layer base {
+  :root {
+    /* Primitive tokens: never consume directly in components. */
+    --pb-carbon-950: #15181e;
+    --pb-carbon-900: #12151a;
+    --pb-carbon-850: #1a1f27;
+    --pb-carbon-800: #202630;
+
+    --pb-slate-600: #5a6472;
+    --pb-slate-500: #758091;
+    --pb-slate-300: #b4bdca;
+    --pb-slate-100: #f2f5f8;
+
+    --pb-honey-500: #c8943e;
+    --pb-honey-400: #d4a24a;
+    --pb-honey-300: #e0b45c;
+
+    --pb-cream-200: #e4d0b0;
+    --pb-cream-100: #f0dfc7;
+  }
+}
