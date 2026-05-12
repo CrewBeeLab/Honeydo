@@ -27,7 +27,7 @@ export function Topbar() {
         >
           {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
         </button>
-        <button className="flex items-center justify-center p-1.5 rounded-md text-[var(--pb-text-secondary)] hover:bg-[rgba(248,235,215,0.035)] hover:text-[var(--pb-text-primary)] transition-colors h-8 w-8">
+        <button className="flex items-center justify-center p-1.5 rounded-md text-[var(--pb-text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--pb-text-primary)] transition-colors h-8 w-8">
           <Bell size={16} />
         </button>
         <div className="relative w-8 h-8 rounded-full bg-[var(--surface-2)] border border-[var(--pb-border-subtle)] flex items-center justify-center text-[var(--pb-text-secondary)] font-bold text-xs shadow-sm">

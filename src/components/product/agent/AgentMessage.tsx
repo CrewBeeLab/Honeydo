@@ -16,7 +16,7 @@ export function AgentMessage({ role, children, timestamp, className }: AgentMess
       <div
         className={cn(
           isUser
-            ? "bg-[rgba(16,24,32,0.96)] border border-[var(--pb-border-subtle)] p-4 rounded-[var(--pb-radius-xl)] rounded-tr-sm text-[15px] max-w-[88%] text-[var(--pb-text-primary)] shadow-[var(--pb-shadow-subtle)]"
+            ? "bg-[var(--message-user-bg)] border border-[var(--border-subtle)] p-4 rounded-[var(--pb-radius-xl)] rounded-tr-sm text-[15px] max-w-[88%] text-[var(--text-primary)] shadow-[var(--shadow-soft)]"
             : "pb-agent-card p-5 rounded-tl-sm text-[15px] max-w-[720px] text-[var(--pb-text-secondary)] shadow-sm"
         )}
       >

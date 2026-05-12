@@ -22,7 +22,7 @@ const buttonVariants = cva(
         quiet: "pb-button pb-button-honey-subtle",
         suggested: "pb-button pb-button-honey-subtle",
         secondary: "pb-button pb-button-secondary",
-        danger: "pb-button bg-[var(--pb-danger-soft)] text-[var(--pb-danger)] border-[rgba(224,106,95,0.22)] hover:bg-[rgba(224,106,95,0.18)]",
+        danger: "pb-button bg-[var(--danger-soft)] text-[var(--danger)] border-[var(--danger-border)] hover:bg-[var(--danger)] hover:text-white",
         ghost: "pb-button pb-button-ghost",
         link: "text-[var(--pb-text-secondary)] underline-offset-4 hover:underline hover:text-[var(--pb-text-primary)]",
       },

@@ -100,7 +100,7 @@
     --composer-bg: var(--surface-1);
     --message-user-bg: var(--surface-2);
     --message-agent-bg: var(--surface-1);
-    --document-reader-bg: transparent;
+    --document-reader-bg: var(--surface-1);
     --document-list-bg: var(--panel-docs-list);
     --code-bg: var(--pb-graphite-925);
     --agent-card-bg: var(--surface-1);

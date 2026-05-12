@@ -7,14 +7,14 @@ const badgeVariants = cva(
   {
     variants: {
       variant: {
-        neutral: "border-[var(--pb-border-subtle)] bg-[rgba(255,255,255,0.035)] text-[var(--pb-text-secondary)]",
+        neutral: "border-[var(--border-subtle)] bg-[var(--surface-hover)] text-[var(--text-secondary)]",
         accent: "border-[var(--pb-honey-border)] bg-[var(--pb-honey-soft)] text-[var(--pb-honey-strong)]",
         signal: "border-[var(--pb-honey-border)] bg-[var(--pb-honey-soft)] text-[var(--pb-honey-strong)]",
         cream: "border-[var(--pb-ivory-border)] bg-[var(--pb-ivory-soft)] text-[var(--pb-text-secondary)]",
-        success: "border-[rgba(127,207,154,0.20)] bg-[var(--pb-success-soft)] text-[var(--pb-success)]",
-        warning: "border-[rgba(255,178,31,0.20)] bg-[var(--pb-warning-soft)] text-[var(--pb-warning)]",
-        danger: "border-[rgba(224,106,95,0.22)] bg-[var(--pb-danger-soft)] text-[var(--pb-danger)]",
-        info: "border-[rgba(138,167,200,0.20)] bg-[var(--pb-info-soft)] text-[var(--pb-info)]",
+        success: "border-[var(--success-border)] bg-[var(--success-soft)] text-[var(--success)]",
+        warning: "border-[var(--warning-border)] bg-[var(--warning-soft)] text-[var(--warning)]",
+        danger: "border-[var(--danger-border)] bg-[var(--danger-soft)] text-[var(--danger)]",
+        info: "border-[var(--info-border)] bg-[var(--info-soft)] text-[var(--info)]",
       },
     },
     defaultVariants: {

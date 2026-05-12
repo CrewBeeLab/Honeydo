@@ -13,7 +13,7 @@ export function DocumentLayout({ sidebar, toolbar, children }: DocumentLayoutPro
         {sidebar}
       </aside>
       <section className="flex h-full min-w-0 flex-1 flex-col bg-transparent">
-        <div className="h-[73px] shrink-0 border-b border-[var(--pb-border-hairline)] bg-[rgba(5,8,11,0.5)] px-10">{toolbar}</div>
+        <div className="h-[73px] shrink-0 border-b border-[var(--border-subtle)] bg-[var(--surface-1)] px-10">{toolbar}</div>
         <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
       </section>
     </div>

@@ -57,7 +57,7 @@ function NavItem({ to, icon: Icon, label, badge }: { to: string, icon: React.Ele
           <Icon size={18} className={isActive ? "text-[var(--pb-honey-300)]" : "text-[var(--pb-text-subtle)] group-hover:text-[var(--pb-text-secondary)]"} />
           <span className="flex-1 text-sm font-medium">{label}</span>
           {badge !== undefined && badge > 0 && (
-            <span className="bg-[rgba(255,178,31,0.13)] text-[var(--pb-honey-text)] text-xs py-0.5 px-2 rounded-full font-medium border border-[rgba(255,178,31,0.26)]">
+            <span className="bg-[var(--accent-soft)] text-[var(--pb-honey-text)] text-xs py-0.5 px-2 rounded-full font-medium border border-[var(--accent-border)]">
               {badge}
             </span>
           )}
