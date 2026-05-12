@@ -147,10 +147,9 @@ function ComponentGallery({ tab, setTab, skillId, setSkillId }: { tab: "priority
 
 function SidebarNavPreview() {
   return (
-    <div className="rounded-[var(--radius-panel)] border border-[var(--border-subtle)] [background:var(--panel-sidebar)] p-3">
+    <div className="rounded-[var(--radius-panel)] border border-[var(--border-subtle)] bg-[var(--panel-sidebar)] p-3">
       <div className="mb-2 text-[11px] uppercase tracking-wider text-[var(--text-tertiary)]">Sidebar nav item</div>
-      <div className="relative flex h-10 items-center gap-3 rounded-[var(--radius-control)] bg-[var(--nav-active-bg)] px-3.5 text-sm font-medium text-[var(--text-primary)]">
-        <div className="absolute left-0 top-1/2 h-5 w-[2px] -translate-y-1/2 rounded-r-md bg-[var(--accent)]" />
+      <div className="flex h-10 items-center gap-3 rounded-[var(--radius-control)] bg-[var(--nav-active-bg)] px-3.5 text-sm font-medium text-[var(--text-primary)] shadow-[inset_2px_0_0_var(--accent)]">
         <MessageSquare size={18} className="text-[var(--accent)]" />
         <span className="flex-1">Agent</span>
         <Badge variant="accent">Active</Badge>
