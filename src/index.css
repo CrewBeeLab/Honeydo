@@ -31,7 +31,7 @@
   }
 
   ::selection {
-    background: rgba(255, 178, 31, 0.28);
+    background: var(--pb-honey-border);
     color: var(--pb-text-primary);
   }
 
@@ -90,8 +90,8 @@
     align-items: center;
     justify-content: center;
     overflow: hidden;
-    box-shadow: 0 1px 3px rgba(0,0,0,0.4);
-    border: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+    border: 1px solid var(--pb-border-subtle);
   }
 
   .pb-logo-mark img {
@@ -216,7 +216,7 @@
   }
 
   .pb-button-honey-subtle:hover {
-    background: rgba(210, 153, 34, 0.15);
+    background: var(--pb-honey-border-soft);
     border-color: var(--pb-honey-border);
   }
 

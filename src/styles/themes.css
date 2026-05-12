@@ -162,4 +162,25 @@
     --space-card: 20px;
     --space-section: 32px;
   }
+
+  :root[data-theme="light"],
+  [data-theme="light"] {
+    --panel-docs-list: rgba(0, 0, 0, 0.04);
+    --surface-selected: rgba(168, 118, 39, 0.08);
+    --surface-hover: rgba(0, 0, 0, 0.04);
+    --focus-ring: rgba(168, 118, 39, 0.4);
+    --nav-active-bg: rgba(168, 118, 39, 0.08);
+    --overlay-scrim: rgba(0, 0, 0, 0.40);
+    
+    --success-border: rgba(22, 163, 74, 0.20);
+    --warning-border: rgba(217, 119, 6, 0.20);
+    --danger-border: rgba(220, 38, 38, 0.22);
+    --info-border: rgba(37, 99, 235, 0.20);
+    
+    --ambient-violet-soft: rgba(102, 87, 126, 0.08);
+    --ambient-violet-border: rgba(102, 87, 126, 0.16);
+    --ambient-violet-glow: rgba(102, 87, 126, 0.05);
+
+    --agent-card-border: rgba(0, 0, 0, 0.08);
+  }
 }

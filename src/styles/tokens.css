@@ -155,4 +155,89 @@
     --pb-font-2xl: 24px;
     --pb-font-3xl: 32px;
   }
+
+  :root[data-theme="light"],
+  [data-theme="light"] {
+    color-scheme: light;
+
+    /* =========================================================
+       1. Light Industrial IDE Background
+       ========================================================= */
+    --pb-bg-root: #F2F4F7;
+    --pb-bg-app: #F9FAFB;
+    --pb-bg-canvas: #F9FAFB;
+    --pb-bg-sidebar: #F2F4F7;
+    --pb-bg-topbar: rgba(249, 250, 251, 0.85);
+
+    /* Light equivalents mapping directly to the "graphite" slots to fix index.css hardcoded vars */
+    /* Dark mode 950 is deepest dark. Light mode 950 should be pure white. */
+    --pb-graphite-950: #FFFFFF;
+    --pb-graphite-925: #FFFFFF; 
+    --pb-graphite-900: #F9FAFB; 
+    --pb-graphite-875: #FFFFFF;
+    --pb-graphite-850: #F2F4F7;
+    --pb-graphite-800: #E5E7EB;
+    --pb-graphite-750: #D1D5DB;
+    --pb-graphite-700: #9CA3AF;
+
+    --pb-core-950: #FFFFFF;
+    --pb-core-900: #F9FAFB;
+    --pb-core-850: #F2F4F7;
+
+    /* Champagne Gold for Light Mode (A bit deeper for contrast) */
+    --pb-honey-50: #FFFDF8;
+    --pb-honey-100: #FBF4E6;
+    --pb-honey-200: #F0DFC2;
+    --pb-honey-300: #E0C190;
+    --pb-honey-400: #C79A52;
+    --pb-honey-500: #A87627;
+    --pb-honey-600: #85591A;
+    --pb-honey-700: #634010;
+
+    --pb-honey-text: #A87627;
+    --pb-honey-strong: #85591A;
+    --pb-honey-soft: rgba(168, 118, 39, 0.1);
+    --pb-honey-softer: rgba(168, 118, 39, 0.05);
+    --pb-honey-border: rgba(168, 118, 39, 0.3);
+    --pb-honey-border-soft: rgba(168, 118, 39, 0.15);
+
+    /* Ivory/Cream */
+    --pb-ivory-50: #FFFFFF;
+    --pb-ivory-100: #F9FAFB;
+    --pb-ivory-200: #F3F4F6;
+    --pb-ivory-text: #4B5563;
+    --pb-ivory-soft: rgba(0, 0, 0, 0.03);
+    --pb-ivory-border: rgba(0, 0, 0, 0.06);
+
+    /* Text */
+    --pb-text-primary: #111827;
+    --pb-text-secondary: #4B5563;
+    --pb-text-muted: #6B7280;
+    --pb-text-subtle: #9CA3AF;
+    --pb-text-faint: #D1D5DB;
+    --pb-text-inverse: #FFFFFF;
+
+    /* Border */
+    --pb-border-hairline: rgba(0, 0, 0, 0.04);
+    --pb-border-subtle: rgba(0, 0, 0, 0.08);
+    --pb-border-default: rgba(0, 0, 0, 0.12);
+    --pb-border-strong: rgba(0, 0, 0, 0.20);
+    --pb-border-active: rgba(168, 118, 39, 0.4);
+
+    /* Status */
+    --pb-success: #16A34A;
+    --pb-success-soft: rgba(22, 163, 74, 0.12);
+    --pb-warning: #D97706;
+    --pb-warning-soft: rgba(217, 119, 6, 0.12);
+    --pb-danger: #DC2626;
+    --pb-danger-soft: rgba(220, 38, 38, 0.12);
+    --pb-info: #2563EB;
+    --pb-info-soft: rgba(37, 99, 235, 0.12);
+
+    /* Shadows */
+    --pb-shadow-subtle: 0 2px 8px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.02);
+    --pb-shadow-card: 0 4px 16px rgba(0, 0, 0, 0.06), 0 1px 3px rgba(0, 0, 0, 0.03);
+    --pb-shadow-panel: 0 8px 32px rgba(0, 0, 0, 0.08), 0 2px 6px rgba(0, 0, 0, 0.04);
+    --pb-shadow-honey-soft: 0 0 0 1px rgba(168, 118, 39, 0.25);
+  }
 }
