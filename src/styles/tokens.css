@@ -1,21 +1,158 @@
-@layer base {
-  :root {
-    /* Primitive tokens: never consume directly in components. */
-    --pb-carbon-950: #15181e;
-    --pb-carbon-900: #12151a;
-    --pb-carbon-850: #1a1f27;
-    --pb-carbon-800: #202630;
+﻿@layer base {
+  :root,
+  :root[data-theme="dark"],
+  [data-theme="dark"],
+  :root[data-theme="planbee-dark"],
+  [data-theme="planbee-dark"] {
+    color-scheme: dark;
 
-    --pb-slate-600: #5a6472;
-    --pb-slate-500: #758091;
-    --pb-slate-300: #b4bdca;
-    --pb-slate-100: #f2f5f8;
+    /* =========================================================
+       1. Icon-based Deep Graphite Background (IDE style)
+       ========================================================= */
 
-    --pb-honey-500: #c8943e;
-    --pb-honey-400: #d4a24a;
-    --pb-honey-300: #e0b45c;
+    --pb-bg-root: #0D1117;
+    --pb-bg-app: #0D1117;
+    --pb-bg-canvas: #0D1117;
+    --pb-bg-sidebar: #0D1117;
+    --pb-bg-topbar: rgba(13, 17, 23, 0.85);
 
-    --pb-cream-200: #e4d0b0;
-    --pb-cream-100: #f0dfc7;
+    --pb-graphite-950: #0A0D12;
+    --pb-graphite-925: #0D1117;
+    --pb-graphite-900: #12171F;
+    --pb-graphite-875: #161B22;
+    --pb-graphite-850: #1C2128;
+    --pb-graphite-800: #21262D;
+    --pb-graphite-750: #2D333B;
+    --pb-graphite-700: #3D444D;
+
+    /* Central Agent Core */
+    --pb-core-950: #0B0E14;
+    --pb-core-900: #11151C;
+    --pb-core-850: #161B22;
+
+    /* =========================================================
+       2. Bright Honey Amber (Restrained)
+       ========================================================= */
+
+    --pb-honey-50: #FFF7DC;
+    --pb-honey-100: #FFEAA6;
+    --pb-honey-200: #FFD767;
+    --pb-honey-300: #FFC43D;
+    --pb-honey-400: #E6B04A;
+    --pb-honey-500: #D29922;
+    --pb-honey-600: #9E6A03;
+    --pb-honey-700: #7A5302;
+
+    --pb-honey-text: #E6B04A;
+    --pb-honey-strong: #D29922;
+    --pb-honey-soft: rgba(210, 153, 34, 0.1);
+    --pb-honey-softer: rgba(210, 153, 34, 0.05);
+    --pb-honey-border: rgba(210, 153, 34, 0.25);
+    --pb-honey-border-soft: rgba(210, 153, 34, 0.15);
+    --pb-honey-glow: rgba(210, 153, 34, 0.15);
+
+    /* =========================================================
+       3. Warm Ivory / Pearl
+       ========================================================= */
+
+    --pb-ivory-50: #FFF8ED;
+    --pb-ivory-100: #F8EBD7;
+    --pb-ivory-200: #E5DAC9;
+    --pb-ivory-300: #D0C3AF;
+
+    --pb-ivory-soft: rgba(229, 218, 201, 0.08);
+    --pb-ivory-border: rgba(229, 218, 201, 0.12);
+
+    /* =========================================================
+       4. Text
+       ========================================================= */
+
+    --pb-text-primary: #E6EDF3;
+    --pb-text-secondary: #8B949E;
+    --pb-text-muted: #6E7681;
+    --pb-text-subtle: #484F58;
+    --pb-text-faint: #30363D;
+    --pb-text-inverse: #0D1117;
+
+    /* =========================================================
+       5. Border
+       ========================================================= */
+
+    --pb-border-hairline: rgba(255, 255, 255, 0.04);
+    --pb-border-subtle: rgba(255, 255, 255, 0.08);
+    --pb-border-default: rgba(255, 255, 255, 0.12);
+    --pb-border-strong: rgba(255, 255, 255, 0.20);
+    --pb-border-active: rgba(210, 153, 34, 0.25);
+
+    /* =========================================================
+       6. Status
+       ========================================================= */
+
+    --pb-success: #3FB950;
+    --pb-success-soft: rgba(63, 185, 80, 0.12);
+
+    --pb-warning: #D29922;
+    --pb-warning-soft: rgba(210, 153, 34, 0.12);
+
+    --pb-danger: #F85149;
+    --pb-danger-soft: rgba(248, 81, 73, 0.12);
+
+    --pb-info: #58A6FF;
+    --pb-info-soft: rgba(88, 166, 255, 0.12);
+
+    /* =========================================================
+       7. Radius
+       ========================================================= */
+
+    --pb-radius-xs: 4px;
+    --pb-radius-sm: 6px;
+    --pb-radius-md: 8px;
+    --pb-radius-lg: 12px;
+    --pb-radius-xl: 16px;
+    --pb-radius-2xl: 20px;
+    --pb-radius-organic: 24px;
+    --pb-radius-full: 999px;
+
+    /* =========================================================
+       8. Shadow / Material (Flattened)
+       ========================================================= */
+
+    --pb-shadow-subtle: 0 4px 12px rgba(0, 0, 0, 0.1);
+    --pb-shadow-card: 0 8px 24px rgba(0, 0, 0, 0.15);
+    --pb-shadow-panel: 0 16px 32px rgba(0, 0, 0, 0.2);
+    --pb-shadow-honey-soft: 0 0 0 1px rgba(210, 153, 34, 0.15);
+
+    /* =========================================================
+       9. Typography
+       ========================================================= */
+
+    --pb-font-sans:
+      Inter,
+      ui-sans-serif,
+      system-ui,
+      -apple-system,
+      BlinkMacSystemFont,
+      "SF Pro Text",
+      "PingFang SC",
+      "Noto Sans SC",
+      "Microsoft YaHei",
+      sans-serif;
+
+    --pb-font-mono:
+      "JetBrains Mono",
+      "SF Mono",
+      ui-monospace,
+      Menlo,
+      Monaco,
+      Consolas,
+      monospace;
+
+    --pb-font-xs: 12px;
+    --pb-font-sm: 13px;
+    --pb-font-md: 14px;
+    --pb-font-lg: 16px;
+    --pb-font-xl: 20px;
+    --pb-font-2xl: 24px;
+    --pb-font-3xl: 32px;
   }
 }
