@@ -14,7 +14,7 @@
 
     /* Panels */
     --panel-sidebar: var(--pb-bg-sidebar);
-    --panel-docs-list: rgba(5, 8, 11, 0.50);
+    --panel-docs-list: rgba(12, 14, 18, 0.6);
     --panel-topbar: var(--pb-bg-topbar);
     --panel-bottom: var(--pb-bg-app);
 

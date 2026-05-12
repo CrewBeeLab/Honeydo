@@ -85,16 +85,19 @@
   .pb-logo-mark {
     width: 28px;
     height: 28px;
-    border-radius: 9px;
-    background: var(--pb-graphite-900);
-    border: 1px solid var(--pb-border-default);
+    border-radius: 8px;
     display: flex;
     align-items: center;
     justify-content: center;
+    overflow: hidden;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.4);
+    border: 1px solid rgba(255, 255, 255, 0.08);
   }
 
-  .pb-logo-mark svg {
-    color: var(--pb-honey-400);
+  .pb-logo-mark img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
   }
 
   .pb-nav {

@@ -16,13 +16,13 @@ export function Sidebar() {
   if (!sidebarOpen) return null;
 
   return (
-    <aside className="pb-sidebar w-64 flex flex-col h-full overflow-y-auto shrink-0 relative z-[2]">
-      <div className="pb-sidebar-logo">
-        <div className="pb-logo-mark flex items-center justify-center">
-          <svg className="w-4 h-4 text-[#121B25]" fill="currentColor" viewBox="0 0 20 20"><path d="M10 12a2 2 0 100-4 2 2 0 000 4z"/><path fillRule="evenodd" d="M.458 10C1.732 5.943 5.522 3 10 3s8.268 2.943 9.542 7c-1.274 4.057-5.064 7-9.542 7S1.732 14.057.458 10zM14 10a4 4 0 11-8 0 4 4 0 018 0z" clipRule="evenodd"/></svg>
+      <aside className="pb-sidebar w-64 flex flex-col h-full overflow-y-auto shrink-0 relative z-[2]">
+        <div className="pb-sidebar-logo">
+          <div className="pb-logo-mark">
+            <img src="/PlanBeeIcon.png" alt="PlanBee Logo" className="w-full h-full object-cover rounded-[7px]" />
+          </div>
+          <span>PlanBee</span>
         </div>
-        <span>PlanBee</span>
-      </div>
 
       <nav className="pb-nav flex-1 px-2">
         <NavItem to="/todos" icon={CheckSquare} label="Todos" />

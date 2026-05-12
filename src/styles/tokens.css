@@ -10,45 +10,45 @@
        1. Icon-based Deep Graphite Background (IDE style)
        ========================================================= */
 
-    --pb-bg-root: #0D1117;
-    --pb-bg-app: #0D1117;
-    --pb-bg-canvas: #0D1117;
-    --pb-bg-sidebar: #0D1117;
-    --pb-bg-topbar: rgba(13, 17, 23, 0.85);
+    --pb-bg-root: #0F1115;
+    --pb-bg-app: #0F1115;
+    --pb-bg-canvas: #0F1115;
+    --pb-bg-sidebar: #13151A;
+    --pb-bg-topbar: rgba(15, 17, 21, 0.85);
 
-    --pb-graphite-950: #0A0D12;
-    --pb-graphite-925: #0D1117;
-    --pb-graphite-900: #12171F;
-    --pb-graphite-875: #161B22;
-    --pb-graphite-850: #1C2128;
-    --pb-graphite-800: #21262D;
-    --pb-graphite-750: #2D333B;
-    --pb-graphite-700: #3D444D;
+    --pb-graphite-950: #0B0D10;
+    --pb-graphite-925: #0F1115;
+    --pb-graphite-900: #16181D;
+    --pb-graphite-875: #1A1D24;
+    --pb-graphite-850: #20232A;
+    --pb-graphite-800: #272B34;
+    --pb-graphite-750: #2F343F;
+    --pb-graphite-700: #383E4B;
 
     /* Central Agent Core */
-    --pb-core-950: #0B0E14;
-    --pb-core-900: #11151C;
-    --pb-core-850: #161B22;
+    --pb-core-950: #0C0E12;
+    --pb-core-900: #12141A;
+    --pb-core-850: #181B22;
 
     /* =========================================================
-       2. Bright Honey Amber (Restrained)
+       2. Champagne Gold & Amber (Restrained)
        ========================================================= */
 
-    --pb-honey-50: #FFF7DC;
-    --pb-honey-100: #FFEAA6;
-    --pb-honey-200: #FFD767;
-    --pb-honey-300: #FFC43D;
-    --pb-honey-400: #E6B04A;
-    --pb-honey-500: #D29922;
-    --pb-honey-600: #9E6A03;
-    --pb-honey-700: #7A5302;
+    --pb-honey-50: #FCF8F2;
+    --pb-honey-100: #F4E8D4;
+    --pb-honey-200: #EAD0A5;
+    --pb-honey-300: #DFB570;
+    --pb-honey-400: #D09A40;
+    --pb-honey-500: #B88028;
+    --pb-honey-600: #8E5F1C;
+    --pb-honey-700: #6B4513;
 
-    --pb-honey-text: #E6B04A;
-    --pb-honey-strong: #D29922;
-    --pb-honey-soft: rgba(210, 153, 34, 0.1);
-    --pb-honey-softer: rgba(210, 153, 34, 0.05);
-    --pb-honey-border: rgba(210, 153, 34, 0.25);
-    --pb-honey-border-soft: rgba(210, 153, 34, 0.15);
+    --pb-honey-text: #D09A40;
+    --pb-honey-strong: #EAD0A5;
+    --pb-honey-soft: rgba(208, 154, 64, 0.1);
+    --pb-honey-softer: rgba(208, 154, 64, 0.05);
+    --pb-honey-border: rgba(208, 154, 64, 0.25);
+    --pb-honey-border-soft: rgba(208, 154, 64, 0.15);
     --pb-honey-glow: rgba(210, 153, 34, 0.15);
 
     /* =========================================================
