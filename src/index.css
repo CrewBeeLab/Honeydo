@@ -321,7 +321,7 @@
   .pb-filter-input {
     height: 34px;
     border-radius: var(--pb-radius-md);
-    background: var(--surface-1);
+    background: var(--pb-graphite-925);
     border: 1px solid var(--pb-border-subtle);
     color: var(--pb-text-primary);
   }
@@ -422,13 +422,13 @@
     padding: 0 12px;
     border-radius: var(--pb-radius-md);
     color: var(--pb-text-muted);
-    background: var(--surface-1);
+    background: var(--pb-graphite-925);
     border: 1px solid var(--pb-border-subtle);
     transition: background-color 140ms ease, border-color 140ms ease;
   }
 
   .pb-search:focus-within {
-    background: var(--surface-2);
+    background: var(--pb-graphite-900);
     border-color: var(--pb-border-default);
   }
 
