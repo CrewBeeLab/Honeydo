@@ -17,7 +17,7 @@ export function ItemDetail() {
            </span>
            {selectedItem.createdVia === 'agent' && (
              <span className="text-[10px] text-[var(--text-secondary)] font-medium flex items-center gap-1 border border-[var(--border-default)] px-2 py-0.5 rounded bg-[var(--surface-1)] uppercase tracking-wider">
-                  <Sparkles size={10} className="text-[var(--accent)]" /> Agent
+                  <Sparkles size={10} className="text-[var(--pb-honey-strong)]" /> Agent
              </span>
            )}
         </div>

@@ -45,12 +45,12 @@ export default function Todos() {
       toolbar={(
         <div className="flex shrink-0 items-center gap-3">
           <div className="relative max-w-sm flex-1">
-            <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
-            <Input placeholder="Filter todos..." className="pl-9" />
+            <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--pb-text-muted)]" />
+            <input type="text" placeholder="Filter todos..." className="pb-filter-input w-full pl-9 pr-3 outline-none" />
           </div>
           <Button variant="secondary" size="sm"><Filter size={14} /> Filters</Button>
           <div className="flex-1" />
-          <Button variant="secondary" size="sm"><Plus size={16} className="text-[var(--accent)]" /> Add Todo</Button>
+          <Button variant="secondary" size="sm"><Plus size={16} className="text-[var(--pb-honey-strong)]" /> Add Todo</Button>
         </div>
       )}
     >

@@ -14,15 +14,11 @@ export function DocCard({ doc, selected, onSelect }: DocCardProps) {
   return (
     <div
       onClick={onSelect}
-      className={cn(
-        "p-4 rounded-[var(--radius-card)] cursor-pointer border transition-colors relative",
-        selected
-          ? "bg-[var(--surface-1)] border-[var(--border-default)] shadow-[inset_2px_0_0_var(--accent)]"
-          : "bg-transparent border-transparent hover:bg-[var(--surface-hover)] hover:border-[var(--border-subtle)]"
-      )}
+      className={cn("pb-doc-item cursor-pointer", selected && "active")}
+      data-active={selected}
     >
-      <div className={cn("font-medium text-sm mb-2 line-clamp-1", selected ? "text-[var(--text-primary)]" : "text-[var(--text-secondary)]")}>{doc.title}</div>
-      <div className="flex items-center gap-2 text-[10px] text-[var(--text-muted)] uppercase tracking-wider">
+      <div className={cn("font-medium text-sm mb-2 line-clamp-1", selected ? "text-[var(--pb-text-primary)]" : "text-[var(--pb-text-secondary)]")}>{doc.title}</div>
+      <div className="flex items-center gap-2 text-[10px] text-[var(--pb-text-muted)] uppercase tracking-wider">
         <span className="truncate max-w-[80px]">{doc.source}</span>
         <span>•</span>
         <span>{doc.date}</span>

@@ -12,31 +12,27 @@ interface TodoCardProps {
 
 export function TodoCard({ todo, onSelect }: TodoCardProps) {
   return (
-    <Card
-      className="p-4 cursor-pointer hover:border-[var(--border-default)] transition-colors hover:bg-[var(--surface-2)] group relative"
+    <div
+      className="pb-todo-card cursor-pointer"
+      data-priority={todo.priority?.code}
       onClick={() => onSelect?.(todo)}
     >
-      <div className="flex items-start gap-4">
-        <Checkbox className="mt-0.5 bg-transparent hover:border-[var(--accent)]" aria-label={`Mark ${todo.title} as done`} />
-        <div className="flex-1 min-w-0">
-          <div className="flex items-start justify-between gap-2">
-            <h3 className="font-medium text-sm text-[var(--text-primary)] leading-tight">{todo.title}</h3>
-            <Badge>{todo.status}</Badge>
-          </div>
-          {todo.description && <p className="text-xs text-[var(--text-secondary)] mt-1.5 line-clamp-1">{todo.description}</p>}
-          <div className="flex items-center gap-2 mt-4 flex-wrap">
-            {todo.priority && (
-              <Badge>
-                {todo.priority.code === "P1" && <span className="inline-block h-1.5 w-1.5 rounded-full bg-[var(--accent)] shadow-[0_0_12px_var(--accent-glow)]" />}
-                {todo.priority.code}
-              </Badge>
-            )}
-            {todo.category && <Badge>{todo.category.name}</Badge>}
-            {todo.type && <Badge>{todo.type.name}</Badge>}
-            {todo.createdVia === "agent" && <Badge variant="accent">🤖 Agent</Badge>}
-          </div>
+      <Checkbox className="mt-0.5 bg-transparent hover:border-[var(--pb-honey-strong)]" aria-label={`Mark ${todo.title} as done`} />
+      <div className="min-w-0">
+        <h3 className="pb-todo-title">{todo.title}</h3>
+        {todo.description && <p className="pb-todo-desc line-clamp-1">{todo.description}</p>}
+        <div className="pb-todo-meta">
+          <Badge>{todo.status}</Badge>
+          {todo.priority && (
+            <span className={todo.priority.code === "P1" ? "is-priority" : ""}>
+              {todo.priority.code}
+            </span>
+          )}
+          {todo.category && <span>{todo.category.name}</span>}
+          {todo.type && <span>{todo.type.name}</span>}
+          {todo.createdVia === "agent" && <span className="is-priority">🤖 Agent</span>}
         </div>
       </div>
-    </Card>
+    </div>
   )
 }

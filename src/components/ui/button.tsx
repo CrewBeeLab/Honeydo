@@ -13,25 +13,25 @@ export type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
 }
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-[var(--radius-control)] text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] focus-visible:border-[var(--accent-border)] disabled:pointer-events-none disabled:opacity-50",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-[var(--pb-radius-md)] text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pb-honey-glow)] disabled:pointer-events-none disabled:opacity-50",
   {
     variants: {
       variant: {
-        primary: "btn-primary",
-        default: "btn-primary",
-        quiet: "btn-primary-quiet",
-        suggested: "btn-suggested",
-        secondary: "btn-secondary",
-        danger: "btn-danger",
-        ghost: "btn-ghost",
-        link: "text-[var(--text-secondary)] underline-offset-4 hover:underline hover:text-[var(--text-primary)]",
+        primary: "pb-button pb-button-primary",
+        default: "pb-button pb-button-primary",
+        quiet: "pb-button pb-button-honey-subtle",
+        suggested: "pb-button pb-button-honey-subtle",
+        secondary: "pb-button pb-button-secondary",
+        danger: "pb-button bg-[var(--pb-danger-soft)] text-[var(--pb-danger)] border-[rgba(224,106,95,0.22)] hover:bg-[rgba(224,106,95,0.18)]",
+        ghost: "pb-button pb-button-ghost",
+        link: "text-[var(--pb-text-secondary)] underline-offset-4 hover:underline hover:text-[var(--pb-text-primary)]",
       },
       size: {
-        default: "h-9 px-4 py-2",
-        md: "h-9 px-4 py-2",
+        default: "h-[34px] px-[14px]",
+        md: "h-[34px] px-[14px]",
         sm: "h-8 px-3 text-xs",
         lg: "h-10 px-8",
-        icon: "h-9 w-9",
+        icon: "h-8 w-8 px-0",
       },
     },
     defaultVariants: {

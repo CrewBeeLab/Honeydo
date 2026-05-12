@@ -40,11 +40,11 @@ interface DocEditorProps {
 
 export function DocEditor({ doc, previewMode }: DocEditorProps) {
   if (!previewMode) {
-    return <textarea value={doc.markdown} readOnly className="h-[500px] w-full resize-none rounded-[var(--radius-page)] border border-[var(--border-subtle)] bg-[var(--document-reader-bg)] p-8 font-mono text-sm leading-relaxed text-[var(--text-secondary)] shadow-[var(--shadow-card)] focus:outline-none" />
+    return <textarea value={doc.markdown} readOnly className="h-[500px] w-full resize-none rounded-[var(--pb-radius-2xl)] border border-[var(--pb-border-subtle)] bg-transparent p-8 font-mono text-sm leading-relaxed text-[var(--pb-text-secondary)] shadow-[var(--pb-shadow-card)] focus:outline-none" />
   }
 
   return (
-    <div className="mx-auto max-w-[var(--content-max-md)]">
+    <div className="pb-doc-reader">
       <MarkdownPreview>
         <h1>{doc.title}</h1>
         <h2>决策问题</h2>
