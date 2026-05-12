@@ -21,12 +21,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, [location.pathname, closeRightPanel]);
 
   return (
-    <div className="flex h-screen w-full bg-[var(--bg-app)] text-[var(--text-primary)] overflow-hidden">
+    <div className="flex h-screen w-full text-[var(--text-primary)] overflow-hidden [background:var(--app-bg-gradient)]">
       <div className="app-grain" />
       <Sidebar />
       <div className="flex-1 flex flex-col min-w-0">
         <Topbar />
-        <main className="flex-1 overflow-auto flex relative bg-[var(--bg-workbench)]">
+        <main className="flex-1 overflow-auto flex relative [background:var(--workbench-bg-gradient)]">
           <div className="flex-1 min-w-0 relative z-[1]">
             {children}
           </div>

@@ -12,7 +12,7 @@ interface AgentComposerProps {
 
 export function AgentComposer({ value, onChange, placeholder = "Type a command to manage todos...", showAttach = true }: AgentComposerProps) {
   return (
-    <Surface variant="raised" radius="panel" className="relative mx-auto flex w-full max-w-[var(--content-max-md)] flex-col gap-2 bg-[var(--composer-bg)] p-3 focus-within:border-[var(--accent-border)] focus-within:ring-2 focus-within:ring-[var(--focus-ring)]">
+    <Surface variant="raised" radius="panel" className="relative mx-auto flex w-full max-w-[var(--content-max-md)] flex-col gap-2 bg-[var(--composer-bg)] p-3 focus-within:border-[var(--accent-border)] focus-within:ring-2 focus-within:ring-[var(--accent-focus-ring)]">
       <Textarea
         value={value}
         onChange={(event) => onChange(event.target.value)}

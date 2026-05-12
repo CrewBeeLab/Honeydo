@@ -29,7 +29,7 @@ export default function Settings() {
                <div>
                   <div className="font-medium text-[14px] mb-1">Default AI Model</div>
                   <div className="text-[13px] text-[var(--text-muted)] mb-3">Select the primary model used for generating tasks and conclusions.</div>
-                   <select className="bg-[var(--input-bg)] border border-[var(--border-default)] rounded-[var(--radius-control)] px-3 py-1.5 text-sm outline-none text-[var(--text-primary)] focus:border-[var(--accent-border)] focus:ring-2 focus:ring-[var(--focus-ring)] transition-colors">
+                   <select className="bg-[var(--input-bg)] border border-[var(--border-default)] rounded-[var(--radius-control)] px-3 py-1.5 text-sm outline-none text-[var(--text-primary)] focus:border-[var(--focus-border)] focus:ring-2 focus:ring-[var(--focus-ring)] transition-colors">
                     <option>Gemini 1.5 Pro</option>
                     <option>Gemini 1.5 Flash</option>
                   </select>

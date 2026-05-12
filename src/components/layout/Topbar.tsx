@@ -6,14 +6,14 @@ export function Topbar() {
   const { theme, toggleTheme } = useAppStore();
 
   return (
-    <header className="h-16 bg-[var(--panel-topbar)] border-b border-[var(--border-hairline)] flex items-center justify-between px-10 sticky top-0 z-10 shrink-0">
+    <header className="h-16 border-b border-[var(--border-hairline)] [background:var(--panel-topbar)] backdrop-blur-xl flex items-center justify-between px-10 sticky top-0 z-10 shrink-0">
       <div className="flex-1 max-w-[560px]">
         <div className="relative group">
           <Search size={16} className="absolute inset-y-0 left-0 pl-3 flex items-center text-[var(--text-muted)] h-full transition-colors group-focus-within:text-[var(--text-secondary)]" />
           <input 
             type="text" 
             placeholder="Search tasks, ideas, or commands..." 
-            className="block h-[38px] w-full bg-[var(--search-bg)] border border-[var(--border-default)] rounded-[14px] pl-10 pr-3 text-sm focus:outline-none focus:border-[var(--accent-border)] focus:ring-2 focus:ring-[var(--focus-ring)] transition-colors text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+            className="block h-[38px] w-full bg-[var(--search-bg)] border border-[var(--border-default)] rounded-[14px] pl-10 pr-3 text-sm shadow-[inset_0_1px_0_rgba(255,255,255,0.03)] focus:outline-none focus:border-[var(--focus-border)] focus:ring-2 focus:ring-[var(--focus-ring)] transition-colors text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
           />
         </div>
       </div>

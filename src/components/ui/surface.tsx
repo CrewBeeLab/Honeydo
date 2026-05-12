@@ -7,11 +7,11 @@ const surfaceVariants = cva(
   {
     variants: {
       variant: {
-        default: "border-[var(--border-subtle)] bg-[var(--surface-1)]",
+        default: "border-[var(--border-default)] [background:var(--card-bg)] shadow-[var(--shadow-card)]",
         subtle: "border-[var(--border-hairline)] bg-[var(--surface-2)]",
         raised: "border-[var(--border-default)] bg-[var(--surface-raised)] shadow-[var(--shadow-card)]",
-        selected: "border-[var(--border-default)] bg-[var(--surface-selected)] shadow-[inset_2px_0_0_var(--accent)]",
-        attention: "border-[var(--accent-border)] bg-[var(--surface-1)] shadow-[inset_2px_0_0_var(--accent)]",
+        selected: "border-[var(--accent-border)] bg-[var(--card-elevated-bg)] shadow-[var(--selected-card-shadow)]",
+        attention: "border-[var(--accent-border)] [background:var(--agent-review-bg)] shadow-[var(--shadow-agent)]",
       },
       radius: {
         control: "rounded-[var(--radius-control)]",
