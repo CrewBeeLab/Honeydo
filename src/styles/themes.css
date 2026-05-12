@@ -14,16 +14,16 @@
 
     /* Panels */
     --panel-sidebar: var(--pb-bg-sidebar);
-    --panel-docs-list: rgba(12, 14, 18, 0.6);
+    --panel-docs-list: rgba(0, 0, 0, 0.2);
     --panel-topbar: var(--pb-bg-topbar);
     --panel-bottom: var(--pb-bg-app);
 
     /* Surfaces */
     --surface-0: var(--pb-bg-app);
-    --surface-1: var(--pb-graphite-900);
-    --surface-2: var(--pb-graphite-875);
-    --surface-3: var(--pb-graphite-850);
-    --surface-raised: var(--pb-graphite-800);
+    --surface-1: var(--pb-graphite-875);
+    --surface-2: var(--pb-graphite-850);
+    --surface-3: var(--pb-graphite-800);
+    --surface-raised: var(--pb-graphite-750);
     --surface-selected: rgba(210, 153, 34, 0.08);
     --surface-hover: rgba(255, 255, 255, 0.04);
 
@@ -95,14 +95,14 @@
     /* Component semantic tokens */
     --card-bg: var(--surface-1);
     --card-elevated-bg: var(--surface-2);
-    --input-bg: var(--pb-graphite-900);
+    --input-bg: var(--pb-graphite-925);
     --search-bg: var(--input-bg);
     --composer-bg: var(--surface-1);
     --message-user-bg: var(--surface-2);
     --message-agent-bg: var(--surface-1);
     --document-reader-bg: transparent;
     --document-list-bg: var(--panel-docs-list);
-    --code-bg: var(--pb-graphite-900);
+    --code-bg: var(--pb-graphite-925);
     --agent-card-bg: var(--surface-1);
     --agent-card-border: var(--border-subtle);
     --agent-card-shadow: var(--shadow-card);
