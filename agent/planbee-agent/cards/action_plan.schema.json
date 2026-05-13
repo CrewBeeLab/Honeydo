@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ActionPlanCard",
+  "type": "object",
+  "required": ["actionPlanId", "summary", "riskLevel", "actions"],
+  "properties": {
+    "actionPlanId": { "type": "string" },
+    "summary": { "type": "string" },
+    "riskLevel": { "enum": ["low", "medium", "high"] },
+    "actions": { "type": "array", "items": { "type": "object" } }
+  }
+}

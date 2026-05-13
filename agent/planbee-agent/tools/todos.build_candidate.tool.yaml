@@ -1,0 +1,17 @@
+name: todos.build_candidate
+description: Build editable Todo candidates from natural language before confirmation.
+method: POST
+path: /internal/agent-tools/v1/todos.build_candidate
+input:
+  type: object
+  required: [sourceRawText]
+  properties:
+    sourceRawText:
+      type: string
+output:
+  type: object
+  properties:
+    candidates:
+      type: array
+      items:
+        type: object

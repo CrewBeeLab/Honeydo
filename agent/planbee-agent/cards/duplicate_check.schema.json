@@ -1,0 +1,10 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DuplicateCheckCard",
+  "type": "object",
+  "required": ["candidate", "matches"],
+  "properties": {
+    "candidate": { "type": "object" },
+    "matches": { "type": "array", "items": { "type": "object" } }
+  }
+}

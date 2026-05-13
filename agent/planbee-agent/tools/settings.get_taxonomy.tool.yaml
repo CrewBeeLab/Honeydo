@@ -1,0 +1,8 @@
+name: settings.get_taxonomy
+description: Read configured priorities and Todo types.
+method: POST
+path: /internal/agent-tools/v1/settings.get_taxonomy
+input:
+  type: object
+output:
+  type: object

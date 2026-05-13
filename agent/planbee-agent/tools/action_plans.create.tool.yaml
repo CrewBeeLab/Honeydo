@@ -1,0 +1,26 @@
+name: action_plans.create
+description: Create a pending ActionPlan for user confirmation. Does not write product data.
+method: POST
+path: /internal/agent-tools/v1/action_plans.create
+input:
+  type: object
+  required: [workspaceId, userMessage, understanding, summary, riskLevel, actions]
+  properties:
+    workspaceId:
+      type: string
+    sessionId:
+      type: string
+    userMessage:
+      type: string
+    understanding:
+      type: string
+    summary:
+      type: string
+    riskLevel:
+      enum: [low, medium, high]
+    actions:
+      type: array
+      items:
+        type: object
+output:
+  type: object

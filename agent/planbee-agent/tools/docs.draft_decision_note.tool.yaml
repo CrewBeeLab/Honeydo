@@ -1,0 +1,13 @@
+name: docs.draft_decision_note
+description: Draft a Decision Note Markdown document from Council chat.
+method: POST
+path: /internal/agent-tools/v1/docs.draft_decision_note
+input:
+  type: object
+  properties:
+    sessionId:
+      type: string
+    title:
+      type: string
+output:
+  type: object

@@ -1,14 +1,24 @@
 {
-  "name": "react-example",
+  "name": "planbee",
   "private": true,
   "version": "0.0.0",
   "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
   "scripts": {
-    "dev": "vite --port=3000 --host=0.0.0.0",
-    "build": "vite build",
+    "dev": "npm run dev:web",
+    "dev:web": "vite --port=3000 --host=0.0.0.0",
+    "dev:api": "tsx apps/api/src/main.ts",
+    "build": "npm run build:web && npm run build:api",
+    "build:web": "vite build",
+    "build:api": "tsc -p apps/api/tsconfig.json",
     "preview": "vite preview",
-    "clean": "rm -rf dist",
-    "lint": "tsc --noEmit"
+    "clean": "node scripts/clean.mjs",
+    "lint": "tsc --noEmit && tsc -p apps/api/tsconfig.json",
+    "typecheck": "npm run lint",
+    "test": "tsx apps/api/src/domain/action-plan.service.test.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",

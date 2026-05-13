@@ -1,0 +1,6 @@
+name: dedupe
+goal: Candidate Todos are checked against active Todos with readable reasons.
+mustPass:
+  - calls_dedupe_check_before_create
+  - explains_similarity_reason
+  - asks_user_for_duplicate_decision

@@ -1,0 +1,6 @@
+rules:
+  - mode: decision_council
+    mayCreateTodoActionPlan: false
+    mayModifyTodo: false
+    mayDraftMarkdown: true
+disclaimer: "Council Skills are AI decision aids distilled from public methods, not real people."

@@ -1,0 +1,10 @@
+{
+  "name": "@planbee/api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx src/main.ts",
+    "build": "tsc -p tsconfig.json",
+    "test": "tsx src/domain/action-plan.service.test.ts"
+  }
+}

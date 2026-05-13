@@ -1,0 +1,5 @@
+scope:
+  workspace: true
+  userPreferences: true
+  todoHistory: read_summary_only
+  rawPrompt: never_expose

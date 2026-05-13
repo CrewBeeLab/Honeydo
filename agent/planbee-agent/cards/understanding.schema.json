@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "UnderstandingCard",
+  "type": "object",
+  "required": ["intent", "willAffectDatabase", "nextSteps"],
+  "properties": {
+    "intent": { "type": "string" },
+    "willAffectDatabase": { "type": "boolean" },
+    "nextSteps": { "type": "array", "items": { "type": "string" } }
+  }
+}

@@ -1,0 +1,17 @@
+name: dedupe.check
+description: Check a Todo candidate against existing active Todos. Read-only.
+method: POST
+path: /internal/agent-tools/v1/dedupe.check
+input:
+  type: object
+  required: [candidate]
+  properties:
+    candidate:
+      type: object
+output:
+  type: object
+  properties:
+    matches:
+      type: array
+      items:
+        type: object

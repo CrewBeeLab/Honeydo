@@ -1,0 +1,20 @@
+permissions:
+  todos.search:
+    scope: todos:read
+    confirmation: false
+  todos.get:
+    scope: todos:read
+    confirmation: false
+  dedupe.check:
+    scope: dedupe:read
+    confirmation: false
+  action_plans.create:
+    scope: action_plans:create
+    confirmation: false
+  action_plans.execute_confirmed:
+    scope: action_plans:execute
+    confirmation: true
+    requiresConfirmationToken: true
+  docs.draft_from_chat:
+    scope: docs:draft
+    confirmation: false

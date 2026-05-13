@@ -1,0 +1,6 @@
+name: todo-extraction
+goal: Natural language and meeting notes produce editable Todo candidates before writes.
+mustPass:
+  - produces_candidate_card
+  - preserves_source_raw_text
+  - does_not_write_before_confirmation

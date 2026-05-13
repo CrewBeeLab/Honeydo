@@ -1,0 +1,16 @@
+name: docs.propose_link_todos
+description: Propose Todo links for a Markdown draft. Does not write links.
+method: POST
+path: /internal/agent-tools/v1/docs.propose_link_todos
+input:
+  type: object
+  properties:
+    content:
+      type: string
+output:
+  type: object
+  properties:
+    todoIds:
+      type: array
+      items:
+        type: string

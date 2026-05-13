@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DocPreviewCard",
+  "type": "object",
+  "required": ["title", "content", "sourceType"],
+  "properties": {
+    "title": { "type": "string" },
+    "content": { "type": "string" },
+    "sourceType": { "enum": ["agent_chat", "decision_council", "manual", "idea_note"] }
+  }
+}

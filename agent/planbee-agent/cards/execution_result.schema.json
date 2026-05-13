@@ -1,0 +1,10 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ExecutionResultCard",
+  "type": "object",
+  "required": ["status", "results"],
+  "properties": {
+    "status": { "enum": ["executed", "failed", "partial"] },
+    "results": { "type": "array", "items": { "type": "object" } }
+  }
+}

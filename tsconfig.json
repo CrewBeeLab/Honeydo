@@ -18,8 +18,16 @@
     "paths": {
       "@/*": [
         "./src/*"
+      ],
+      "@planbee/shared": [
+        "./packages/shared/src/index.ts"
+      ],
+      "@planbee/shared/*": [
+        "./packages/shared/src/*"
       ]
     },
+    "esModuleInterop": true,
+    "allowSyntheticDefaultImports": true,
     "allowImportingTsExtensions": true,
     "noEmit": true
   }

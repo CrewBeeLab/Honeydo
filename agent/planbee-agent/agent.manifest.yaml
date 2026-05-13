@@ -1,0 +1,48 @@
+id: planbee-agent
+version: 0.1.0
+displayName: PlanBeeAgent
+ownerProduct: PlanBee
+runtime:
+  preferred: pi
+  compatibleHarnessVersion: ">=0.1.0"
+profile:
+  role: "可信、克制、可解释的待办管理与决策辅助 Agent"
+  defaultMode: todo_manager
+modes:
+  todo_manager:
+    prompt: prompts/todo-manager.md
+    tools:
+      - todos.search
+      - todos.get
+      - settings.get_taxonomy
+      - todos.build_candidate
+      - dedupe.check
+      - action_plans.create
+      - docs.draft_from_chat
+    policies:
+      - policies/confirmation-policy.yaml
+      - policies/permissions.yaml
+  decision_council:
+    prompt: prompts/decision-council.md
+    tools:
+      - docs.draft_decision_note
+    policies:
+      - policies/council-no-write-policy.yaml
+  doc_summarizer:
+    prompt: prompts/doc-summarizer.md
+    tools:
+      - docs.draft_from_chat
+      - docs.propose_link_todos
+uiCards:
+  - cards/understanding.schema.json
+  - cards/candidate_todo.schema.json
+  - cards/duplicate_check.schema.json
+  - cards/action_plan.schema.json
+  - cards/execution_result.schema.json
+  - cards/doc_preview.schema.json
+memory:
+  scope: memory/memory-scope.yaml
+evals:
+  - evals/todo-extraction.eval.yaml
+  - evals/dedupe.eval.yaml
+  - evals/confirmation.eval.yaml
