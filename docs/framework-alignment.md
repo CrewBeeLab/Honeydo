@@ -1,0 +1,62 @@
+# Framework Alignment Rules
+
+This document translates the product positioning into repository and runtime constraints.
+
+## Repository ownership
+
+```text
+apps/web                 Ordinary user product UI: Todos / Agent / Council / Docs / Settings
+apps/api                 PlanBee product backend, BFF, ActionPlan executor, internal Agent Tool API
+packages/shared          Product contracts shared across apps
+packages/db              Database schema boundary owned by PlanBee backend
+packages/api-client      Frontend API client boundary
+packages/ui-contracts    Persisted chat card payload contracts
+agent/planbee-agent      Product-level SaaA Agent package for external Harness runtime
+docs                     Product and architecture source of truth
+```
+
+## Web framework rules
+
+1. `apps/web` is self-contained and must own its own `src`, `public`, `index.html`, `vite.config.ts`, and `tsconfig.json`.
+2. Root-level Web source is forbidden. Reusable logic must move to `packages/*`, not to a new root `src`.
+3. Main navigation must be sourced from a product-shell constant and stay within Todos / Agent / Council / Docs, with Settings as a weak entry.
+4. Ordinary routes must not expose Dashboard, Candidates, Reviews, Harness, Packages, Tools, Run Trace, or Ideas.
+5. Developer-only surfaces must be gated through Settings Developer Mode before being exposed.
+
+## Backend framework rules
+
+1. `apps/api` owns product data and deterministic writes.
+2. Agent Harness must not access the PlanBee database directly.
+3. Frontend API and internal Agent Tool API must remain separate namespaces.
+4. Internal Agent tools may read/search/build drafts/create pending ActionPlans, but must not bypass confirmation.
+5. The ActionPlan executor is the only write path for confirmed Agent actions.
+6. Council endpoints must not return Todo write ActionPlans.
+
+## Agent package rules
+
+1. `agent/planbee-agent` is a product-level SaaA package: profile + prompts + tools + policies + card schemas + evals.
+2. `todo_manager` mode can propose Todo actions only through pending ActionPlans.
+3. `decision_council` mode is read/advisory-only for Todo data.
+4. `doc_summarizer` mode drafts Markdown; saving or linking documents requires user confirmation.
+5. Tool manifests must map to `apps/api` internal Agent Tool API contracts.
+
+## Documentation rules
+
+1. `docs/product-positioning.md` is the product boundary source of truth.
+2. `docs/prd.md` is the PRD/FRD engineering contract.
+3. `docs/prd-traceability.md` maps requirements to current framework owners.
+4. `docs/backend-architecture.md` explains the backend/Harness split.
+5. `docs/framework-alignment.md` explains engineering constraints derived from product positioning.
+6. New modules should update docs in the same change when they modify product boundaries.
+
+## Product acceptance checklist for framework changes
+
+Before merging framework changes, verify:
+
+- `/` redirects to `/todos`.
+- Sidebar ordinary nav contains exactly Todos, Agent, Council, Docs.
+- Settings is visually separated as a weak entry.
+- No ordinary route exposes Dashboard, Candidates, Reviews, Harness, Packages, Tools, Run Trace, or Ideas.
+- Agent write paths use pending ActionPlans before execution.
+- Council code paths do not call Todo mutation APIs.
+- Shared contracts live in `packages/*` and app-specific UI remains under `apps/web`.

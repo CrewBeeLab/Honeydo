@@ -117,7 +117,7 @@ function ComponentGallery({ tab, setTab, skillId, setSkillId }: { tab: "priority
           <Surface variant="attention" className="p-4">Attention card</Surface>
         </div>
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-          <Input placeholder="Search tasks, ideas, or commands..." />
+          <Input placeholder="Search Todos, Docs, or commands..." />
           <Tabs value={tab} onValueChange={setTab} items={[{ value: "priority", label: "Priority" }, { value: "type", label: "Type" }]} />
           <Textarea placeholder="Type a command to manage todos..." />
           <div className="flex items-center gap-3"><Checkbox defaultChecked /><span className="text-sm text-[var(--text-secondary)]">Checkbox</span></div>

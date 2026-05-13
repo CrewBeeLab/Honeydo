@@ -16,7 +16,7 @@ const types: TypeConfig[] = [
   { id: "type决策", name: "决策", sortOrder: 4 },
 ];
 
-export function createSettingsRouter(_store: PlanBeeStore): Router {
+export function createSettingsRouter(store: PlanBeeStore): Router {
   const router = Router();
 
   router.get("/", (_request: Request, response: Response) => {
@@ -29,6 +29,56 @@ export function createSettingsRouter(_store: PlanBeeStore): Router {
 
   router.get("/types", (_request: Request, response: Response) => {
     response.json({ items: types });
+  });
+
+  router.patch("/", (_request: Request, response: Response) => {
+    response.json({ priorities, types, agentBehavior: { dedupeThreshold: 0.82, writeConfirmationRequired: true } });
+  });
+
+  router.patch("/priorities", (request: Request, response: Response) => {
+    const body = request.body as { priorities?: PriorityConfig[] };
+    if (Array.isArray(body.priorities) && body.priorities.length > 0) {
+      priorities.splice(0, priorities.length, ...body.priorities);
+    }
+    response.json({ items: priorities });
+  });
+
+  router.post("/types", (request: Request, response: Response) => {
+    const body = request.body as Partial<TypeConfig>;
+    if (!body.name?.trim()) {
+      response.status(400).json({ error: { code: "VALIDATION_ERROR", message: "type name is required" } });
+      return;
+    }
+    const type: TypeConfig = { id: body.id ?? `type_${Date.now()}`, name: body.name.trim(), sortOrder: body.sortOrder ?? types.length + 1, description: body.description };
+    types.push(type);
+    response.status(201).json(type);
+  });
+
+  router.patch("/types/:typeId", (request: Request, response: Response) => {
+    const index = types.findIndex((type) => type.id === request.params.typeId);
+    if (index < 0) {
+      response.status(404).json({ error: { code: "TYPE_NOT_FOUND", message: "Type not found" } });
+      return;
+    }
+    const body = request.body as Partial<TypeConfig>;
+    types[index] = { ...types[index], ...body, id: types[index].id };
+    response.json(types[index]);
+  });
+
+  router.delete("/types/:typeId", (request: Request, response: Response) => {
+    const index = types.findIndex((type) => type.id === request.params.typeId);
+    if (index < 0) {
+      response.status(404).json({ error: { code: "TYPE_NOT_FOUND", message: "Type not found" } });
+      return;
+    }
+    const type = types[index];
+    const inUse = Array.from(store.todos.values()).some((todo) => todo.type === type.name || todo.type === type.id);
+    if (inUse) {
+      response.status(409).json({ error: { code: "TYPE_IN_USE", message: "Cannot delete a type that is used by existing Todos" } });
+      return;
+    }
+    const [removed] = types.splice(index, 1);
+    response.json(removed);
   });
 
   return router;

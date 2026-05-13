@@ -34,5 +34,26 @@ export function createActionPlanRouter(store: PlanBeeStore): Router {
     response.json(cancelled);
   });
 
+  router.post("/:planId/revise", (request: Request, response: Response) => {
+    const plan = store.actionPlans.get(request.params.planId);
+    if (!plan) {
+      response.status(404).json({ error: { code: "ACTION_PLAN_NOT_FOUND", message: "ActionPlan not found" } });
+      return;
+    }
+    if (plan.status !== "pending_confirmation") {
+      response.status(409).json({ error: { code: "ACTION_PLAN_NOT_REVISABLE", message: "Only pending ActionPlans can be revised" } });
+      return;
+    }
+    const body = request.body as Partial<typeof plan>;
+    const revised = {
+      ...plan,
+      understanding: body.understanding ?? plan.understanding,
+      summary: body.summary ?? plan.summary,
+      actions: body.actions ?? plan.actions,
+    };
+    store.actionPlans.set(plan.id, revised);
+    response.json(revised);
+  });
+
   return router;
 }

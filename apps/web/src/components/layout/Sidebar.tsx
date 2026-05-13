@@ -9,6 +9,15 @@ import {
   Settings,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { MAIN_PRODUCT_ROUTES, SETTINGS_ROUTE } from '@/config/product-shell';
+
+const navIcons = {
+  Todos: CheckSquare,
+  Agent: MessageSquare,
+  Council: Lightbulb,
+  Docs: FileText,
+  Settings,
+} as const;
 
 export function Sidebar() {
   const { sidebarOpen } = useAppStore();
@@ -25,14 +34,13 @@ export function Sidebar() {
         </div>
 
       <nav className="pb-nav flex-1 px-2">
-        <NavItem to="/todos" icon={CheckSquare} label="Todos" />
-        <NavItem to="/agent" icon={MessageSquare} label="Agent" />
-        <NavItem to="/council" icon={Lightbulb} label="Council" />
-        <NavItem to="/docs" icon={FileText} label="Docs" />
+        {MAIN_PRODUCT_ROUTES.map((route) => (
+          <NavItem key={route.path} to={route.path} icon={navIcons[route.label]} label={route.label} />
+        ))}
       </nav>
 
       <div className="p-4 border-t border-[var(--pb-border-hairline)] space-y-2">
-        <NavItem to="/settings" icon={Settings} label="Settings" />
+        <NavItem to={SETTINGS_ROUTE.path} icon={navIcons.Settings} label={SETTINGS_ROUTE.label} />
         <div className="text-[11px] flex items-center gap-2 text-[var(--pb-text-muted)] mt-2 opacity-80">
           <div className="w-1.5 h-1.5 rounded-full bg-[var(--pb-success)] opacity-70"></div>
           Agent Connected
@@ -42,7 +50,7 @@ export function Sidebar() {
   );
 }
 
-function NavItem({ to, icon: Icon, label, badge }: { to: string, icon: React.ElementType, label: string, badge?: number }) {
+function NavItem({ to, icon: Icon, label, badge }: { key?: React.Key, to: string, icon: React.ElementType, label: string, badge?: number }) {
   return (
     <NavLink
       to={to}

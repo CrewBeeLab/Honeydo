@@ -12,7 +12,7 @@ export function Topbar() {
           <Search size={16} />
           <input 
             type="text" 
-            placeholder="Search tasks, ideas, or commands..." 
+            placeholder="Search Todos, Docs, or commands..." 
             className="flex-1 bg-transparent border-none outline-none text-sm text-[var(--pb-text-primary)] placeholder-[var(--pb-text-faint)]"
           />
         </div>

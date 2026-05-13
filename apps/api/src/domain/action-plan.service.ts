@@ -68,21 +68,24 @@ function executeAction(store: PlanBeeStore, workspaceId: string, action: AgentAc
 
   if (action.type === "create_todo") {
     const payload = action.payload;
+    if (typeof payload.title !== "string" || !payload.title.trim()) {
+      return { ...action, status: "failed", error: "create_todo payload.title is required", executedAt: now };
+    }
     const todo: TodoItem = {
       id: payload.id ?? `todo_${randomUUID()}`,
       workspaceId,
-      title: payload.title,
-      description: payload.description,
+      title: payload.title.trim(),
+      description: typeof payload.description === "string" ? payload.description : undefined,
       status: payload.status ?? "active",
       priority: payload.priority ?? "P3",
-      type: payload.type ?? "整理",
-      dueAt: payload.dueAt,
-      links: payload.links ?? [],
-      sourceRawText: payload.sourceRawText,
-      sourceSessionId: payload.sourceSessionId,
-      sourceDocId: payload.sourceDocId,
+      type: typeof payload.type === "string" ? payload.type : "整理",
+      dueAt: typeof payload.dueAt === "string" ? payload.dueAt : undefined,
+      links: Array.isArray(payload.links) ? payload.links : [],
+      sourceRawText: typeof payload.sourceRawText === "string" ? payload.sourceRawText : undefined,
+      sourceSessionId: typeof payload.sourceSessionId === "string" ? payload.sourceSessionId : undefined,
+      sourceDocId: typeof payload.sourceDocId === "string" ? payload.sourceDocId : undefined,
       createdVia: "agent",
-      linkedDocIds: payload.linkedDocIds ?? [],
+      linkedDocIds: Array.isArray(payload.linkedDocIds) ? payload.linkedDocIds.filter((id): id is string => typeof id === "string") : [],
       createdAt: now,
       updatedAt: now,
     };

@@ -6,10 +6,29 @@ export function createAgentRouter(store: PlanBeeStore): Router {
   const router = Router();
 
   router.post("/sessions", (_request: Request, response: Response) => {
-    response.status(201).json({ id: `session_${Date.now()}`, mode: "todo_agent" });
+    response.status(201).json({ id: `session_${Date.now()}`, mode: "todo-agent" });
+  });
+
+  router.post("/messages", (request: Request, response: Response) => {
+    const body = request.body as { sessionId?: string; message?: string };
+    request.params.sessionId = body.sessionId ?? `session_${Date.now()}`;
+    handleAgentMessage(store, request, response);
   });
 
   router.post("/sessions/:sessionId/messages", (request: Request, response: Response) => {
+    handleAgentMessage(store, request, response);
+  });
+
+  router.get("/sessions/:sessionId/events", (_request: Request, response: Response) => {
+    response.setHeader("Content-Type", "text/event-stream");
+    response.write("event: ready\ndata: {}\n\n");
+    response.end();
+  });
+
+  return router;
+}
+
+function handleAgentMessage(store: PlanBeeStore, request: Request, response: Response): void {
     const body = request.body as { message?: string };
     const title = body.message?.trim() || "未命名待办";
     const plan = createActionPlan(store, {
@@ -37,13 +56,4 @@ export function createAgentRouter(store: PlanBeeStore): Router {
       ],
       actionPlanId: plan.id,
     });
-  });
-
-  router.get("/sessions/:sessionId/events", (_request: Request, response: Response) => {
-    response.setHeader("Content-Type", "text/event-stream");
-    response.write("event: ready\ndata: {}\n\n");
-    response.end();
-  });
-
-  return router;
 }

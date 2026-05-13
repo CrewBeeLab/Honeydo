@@ -2,6 +2,8 @@
 
 Agent-facing cards are persisted in `ChatMessage.payload` and rendered inline in the Agent/Council chat surfaces.
 
+These cards are the product replacement for standalone Candidates and Reviews pages. Candidate review, duplicate handling, write confirmation, document preview, and execution feedback must remain in chat context unless a future product decision changes the MVP boundary.
+
 MVP card families:
 
 - `understanding`

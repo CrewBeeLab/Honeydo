@@ -11,7 +11,6 @@ import AgentWorkspace from '@/pages/AgentWorkspace';
 import Council from '@/pages/Council';
 import Docs from '@/pages/Docs';
 import Settings from '@/pages/Settings';
-import DevUiLab from '@/pages/DevUiLab';
 
 export default function App() {
   return (
@@ -24,7 +23,6 @@ export default function App() {
           <Route path="/council" element={<Council />} />
           <Route path="/docs" element={<Docs />} />
           <Route path="/settings" element={<Settings />} />
-          <Route path="/dev/ui-lab" element={<DevUiLab />} />
           <Route path="*" element={<div className="p-8 text-[var(--text-muted)]">Page not found or under construction</div>} />
         </Routes>
       </AppShell>

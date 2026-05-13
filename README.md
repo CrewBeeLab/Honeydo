@@ -1,6 +1,26 @@
 # PlanBee
 
-PlanBee is an Agent-native Todo Workbench: Todos + Agent + Council + Docs, with Settings as a weak entry.
+PlanBee is an Agent-native Todo and decision-assistance workbench. It turns scattered input into confirmable, deduplicated, traceable action items and preserves important conversations as Markdown documents.
+
+The product promise is: **把混乱想法，变成清晰行动。**
+
+## Product boundary
+
+The ordinary user surface is intentionally limited:
+
+```text
+Todos -> Agent -> Council -> Docs
+```
+
+`Settings` is a weak entry. Dashboard, Candidates, Reviews, Harness, Packages, Tool Registry, Run Trace, and Ideas are not ordinary-user primary navigation items.
+
+Key red lines:
+
+- Agent writes require an ActionPlan and explicit user confirmation.
+- New Todo creation requires dedupe before final write.
+- Council may advise and draft Markdown, but must not directly modify Todos.
+- Candidate/review/confirmation states are Agent chat cards, not standalone ordinary pages.
+- Harness internals belong behind Settings Developer Mode.
 
 ## Repository layout
 
@@ -16,6 +36,14 @@ docs                     Architecture notes
 ```
 
 The Web app is self-contained under `apps/web`; root-level files only orchestrate workspaces and shared tooling.
+
+Important docs:
+
+- `docs/product-positioning.md`: product boundary source of truth.
+- `docs/prd.md`: PRD/FRD engineering contract.
+- `docs/prd-traceability.md`: requirement-to-framework mapping.
+- `docs/framework-alignment.md`: engineering rules derived from positioning.
+- `docs/backend-architecture.md`: backend/API/Harness split.
 
 ## Run locally
 
