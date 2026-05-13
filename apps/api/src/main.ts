@@ -5,6 +5,8 @@ import { createCouncilRouter } from "./modules/council/routes";
 import { createDocsRouter } from "./modules/docs/routes";
 import { createDedupeRouter } from "./modules/dedupe/routes";
 import { createSettingsRouter } from "./modules/settings/routes";
+import { createDevRouter } from "./modules/dev/routes";
+import { createHarnessCallbacksRouter } from "./modules/harness-callbacks/routes";
 import { createTodosRouter } from "./modules/todos/routes";
 import { createInternalAgentToolsRouter } from "./internal-agent-tools/routes";
 import { createInMemoryStore } from "./store/in-memory-store";
@@ -34,6 +36,8 @@ app.use("/api/agent/action-plans", createActionPlanRouter(store));
 app.use("/api/council", createCouncilRouter(store));
 app.use("/api/settings", createSettingsRouter(store));
 app.use("/internal/agent-tools/v1", createInternalAgentToolsRouter(store));
+app.use("/internal/harness-callbacks/v1", createHarnessCallbacksRouter(store));
+app.use("/dev/api/v1", createDevRouter(store));
 
 if (process.env.NODE_ENV !== "test") {
   app.listen(port, () => {

@@ -44,6 +44,8 @@ Important docs:
 - `docs/prd-traceability.md`: requirement-to-framework mapping.
 - `docs/framework-alignment.md`: engineering rules derived from positioning.
 - `docs/backend-architecture.md`: backend/API/Harness split.
+- `docs/api-contracts.md`: frontend API, Agent Tool API, callback, and dev API boundaries.
+- `docs/agent-harness-integration.md`: external Harness and PI adapter contract.
 
 ## Run locally
 

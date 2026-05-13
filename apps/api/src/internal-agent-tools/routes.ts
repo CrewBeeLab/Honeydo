@@ -2,9 +2,27 @@ import { Router, type Request, type Response } from "express";
 import { createActionPlan } from "../domain/action-plan.service";
 import type { CreateActionPlanInput } from "@planbee/shared";
 import type { PlanBeeStore } from "../store/in-memory-store";
+import { requireAgentToolAuth } from "./auth";
+import { assertPlanBeeAgent, getAgentToolContext } from "./tool-context";
+import { claimIdempotencyKey } from "../shared/idempotency";
 
 export function createInternalAgentToolsRouter(store: PlanBeeStore): Router {
   const router = Router();
+  router.use(requireAgentToolAuth);
+  router.use((request: Request, response: Response, next) => {
+    try {
+      const context = getAgentToolContext(request);
+      assertPlanBeeAgent(context);
+      if (!claimIdempotencyKey(context.idempotencyKey)) {
+        response.status(409).json({ error: { code: "IDEMPOTENCY_CONFLICT", message: "Duplicate idempotency key" } });
+        return;
+      }
+      next();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Tool context rejected";
+      response.status(403).json({ error: { code: "TOOL_CALL_DENIED", message } });
+    }
+  });
 
   router.post("/todos.search", (request: Request, response: Response) => {
     const body = request.body as { query?: string; limit?: number };

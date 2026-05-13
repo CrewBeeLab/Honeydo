@@ -27,6 +27,7 @@ model TodoItem {
   completedAt     DateTime?
   archivedAt      DateTime?
   deletedAt       DateTime?
+  embedding        Unsupported("vector")?
 }
 
 model MarkdownDocument {
@@ -102,4 +103,76 @@ model AgentAction {
   idempotencyKey String
   createdAt      DateTime @default(now())
   executedAt     DateTime?
+}
+
+model AgentRun {
+  id          String   @id
+  workspaceId String
+  sessionId   String?
+  harnessRunId String?
+  agentId     String
+  mode        String
+  status      String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model DedupeMatch {
+  id               String   @id
+  workspaceId      String
+  candidateHash    String
+  candidatePayload Json
+  existingTodoId   String?
+  similarity       Decimal?
+  reason           String?
+  matchedFields    Json     @default("[]")
+  suggestedAction  String
+  userDecision     String?
+  actionPlanId     String?
+  createdAt        DateTime @default(now())
+  decidedAt        DateTime?
+}
+
+model AdvisorSkill {
+  id          String  @id
+  name        String
+  shortName   String
+  description String
+  bestFor     Json    @default("[]")
+  style       String
+  disclaimer  String
+  enabled     Boolean @default(true)
+}
+
+model PriorityConfig {
+  code      String  @id
+  name      String
+  rank      Int
+  isDefault Boolean @default(false)
+}
+
+model TypeConfig {
+  id          String  @id
+  name        String
+  sortOrder   Int
+  description String?
+}
+
+model AgentBehaviorConfig {
+  id                        String  @id
+  workspaceId               String
+  dedupeThreshold           Decimal @default(0.82)
+  writeConfirmationRequired Boolean @default(true)
+  deleteSecondConfirm       Boolean @default(true)
+}
+
+model AuditLog {
+  id          String   @id
+  workspaceId String
+  actorUserId String?
+  eventType   String
+  targetType  String?
+  targetId    String?
+  payload     Json?
+  createdAt   DateTime @default(now())
 }
