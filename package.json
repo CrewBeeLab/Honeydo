@@ -9,14 +9,14 @@
   ],
   "scripts": {
     "dev": "npm run dev:web",
-    "dev:web": "vite --port=3000 --host=0.0.0.0",
+    "dev:web": "npm --workspace @planbee/web run dev",
     "dev:api": "tsx apps/api/src/main.ts",
     "build": "npm run build:web && npm run build:api",
-    "build:web": "vite build",
+    "build:web": "npm --workspace @planbee/web run build",
     "build:api": "tsc -p apps/api/tsconfig.json",
-    "preview": "vite preview",
+    "preview": "npm --workspace @planbee/web run preview",
     "clean": "node scripts/clean.mjs",
-    "lint": "tsc --noEmit && tsc -p apps/api/tsconfig.json",
+    "lint": "tsc -p apps/web/tsconfig.json && tsc -p apps/api/tsconfig.json",
     "typecheck": "npm run lint",
     "test": "tsx apps/api/src/domain/action-plan.service.test.ts"
   },

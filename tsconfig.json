@@ -5,20 +5,14 @@
     "useDefineForClassFields": false,
     "module": "ESNext",
     "lib": [
-      "ES2022",
-      "DOM",
-      "DOM.Iterable"
+      "ES2022"
     ],
     "skipLibCheck": true,
     "moduleResolution": "bundler",
     "isolatedModules": true,
     "moduleDetection": "force",
-    "allowJs": true,
-    "jsx": "react-jsx",
+    "allowJs": false,
     "paths": {
-      "@/*": [
-        "./src/*"
-      ],
       "@planbee/shared": [
         "./packages/shared/src/index.ts"
       ],
@@ -28,7 +22,7 @@
     },
     "esModuleInterop": true,
     "allowSyntheticDefaultImports": true,
-    "allowImportingTsExtensions": true,
     "noEmit": true
-  }
+  },
+  "include": []
 }

@@ -5,7 +5,7 @@ PlanBee is an Agent-native Todo Workbench: Todos + Agent + Council + Docs, with 
 ## Repository layout
 
 ```text
-apps/web                 React/Vite product UI boundary
+apps/web                 React/Vite product UI workspace
 apps/api                 PlanBee backend API and internal Agent Tool API
 packages/shared          Shared domain types and DTOs
 packages/db              Prisma/PostgreSQL schema boundary
@@ -15,7 +15,7 @@ agent/planbee-agent      PlanBeeAgent SaaA package manifest/prompts/policies/car
 docs                     Architecture notes
 ```
 
-The current UI implementation still lives in root `src/` while `apps/web` marks the workspace boundary for future extraction.
+The Web app is self-contained under `apps/web`; root-level files only orchestrate workspaces and shared tooling.
 
 ## Run locally
 

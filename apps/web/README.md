@@ -1,6 +1,6 @@
 # PlanBee Web
 
-PlanBee Web is the product-facing React/Vite application for the four-entry MVP surface:
+PlanBee Web is the product-facing React/Vite workspace application for the four-entry MVP surface:
 
 - Todos
 - Agent
@@ -8,4 +8,4 @@ PlanBee Web is the product-facing React/Vite application for the four-entry MVP 
 - Docs
 - Settings as a weak entry
 
-The current implementation still lives in the repository root `src/` so existing Vite aliases and visual work remain stable. This `apps/web` folder is the forward-compatible workspace boundary for future extraction; root scripts already expose `dev:web` and `build:web`.
+This package owns its own `src/`, `public/`, `index.html`, `vite.config.ts`, and `tsconfig.json`. It must not import from a root-level web `src`; shared cross-app contracts belong in `packages/*`.
