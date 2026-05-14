@@ -9,7 +9,7 @@
     "declaration": true,
     "emitDeclarationOnly": true,
     "allowImportingTsExtensions": true,
-    "types": ["node", "express"]
+    "types": ["node"]
   },
   "include": [
     "src/**/*.ts",

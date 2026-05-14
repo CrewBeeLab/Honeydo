@@ -2,9 +2,9 @@
 
 Version: v0.4 PRD baseline
 
-This repository uses the PRD as an engineering contract for the MVP framework. The goal is not to implement every behavior in the first scaffold, but every module, route family, data contract, and red line must have a clear owner and no framework decision may contradict the PRD.
+This repository uses the PRD as an engineering contract for the unified PlanBee framework. The goal is not to implement every behavior in the first scaffold, but every module, route family, data contract, and red line must have a clear owner and no framework decision may contradict the PRD or the v0.2 backend architecture.
 
-## MVP product scope
+## Product scope
 
 ```text
 Todos + Agent + Council + Docs
@@ -35,17 +35,17 @@ Todos + Agent + Council + Docs
 
 ## API route families
 
-The backend exposes versioned routes for implementation stability and compatibility aliases for the PRD examples:
+The backend exposes canonical versioned routes only. Legacy `/api/*` compatibility aliases must not be reintroduced.
 
-| PRD family | Versioned route | Compatibility alias | Purpose |
-| --- | --- | --- | --- |
-| Todo API | `/api/v1/todos` | `/api/todos` | Todo CRUD/search/filter/archive |
-| Agent Chat API | `/api/v1/agent` | `/api/agent` | Agent sessions/messages/events |
-| ActionPlan API | `/api/v1/agent/action-plans` | `/api/agent/action-plans` | confirm/cancel/revise ActionPlans |
-| Dedupe API | `/api/v1/dedupe/check` | `/api/dedupe/check` | candidate duplicate checks |
-| Council API | `/api/v1/council` | `/api/council` | Skill list and advisory chat |
-| Docs API | `/api/v1/docs` | `/api/docs` | Markdown docs, from-chat, link Todo |
-| Settings API | `/api/v1/settings` | `/api/settings` | priorities/types/Agent settings |
+| PRD family | Canonical route | Purpose |
+| --- | --- | --- |
+| Todo API | `/api/v1/todos` | Todo CRUD/search/filter/archive |
+| Agent Chat API | `/api/v1/agent` | Agent sessions/messages/events |
+| ActionPlan API | `/api/v1/agent/action-plans` | confirm/cancel/revise ActionPlans |
+| Dedupe API | `/api/v1/dedupe/check` | candidate duplicate checks |
+| Council API | `/api/v1/council` | Skill list and advisory chat |
+| Docs API | `/api/v1/docs` | Markdown docs, from-chat, link Todo |
+| Settings API | `/api/v1/settings` | priorities/types/Agent settings |
 
 Internal Agent tools remain separate under `/internal/agent-tools/v1/*`.
 
@@ -63,7 +63,7 @@ Internal Agent tools remain separate under `/internal/agent-tools/v1/*`.
 ## Implementation status labels
 
 - `framework`: route/type/module exists with PRD-compatible boundary.
-- `mock`: in-memory or static behavior used for MVP scaffolding.
+- `mock`: in-memory or static behavior used for framework scaffolding.
 - `pending`: requires product-grade persistence, UI completion, model/Harness integration, or evals.
 
 See `docs/prd-traceability.md` for module-level mapping.

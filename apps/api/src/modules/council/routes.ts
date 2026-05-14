@@ -1,35 +1,34 @@
-import { Router, type Request, type Response } from "express";
-import type { PlanBeeStore } from "../../store/in-memory-store";
+import type { FastifyInstance, FastifyRequest } from "fastify";
+import type { PlanBeeProductStore } from "../../product-store/in-memory-product-store";
 
-export function createCouncilRouter(store: PlanBeeStore): Router {
-  const router = Router();
-
-  router.get("/skills", (_request: Request, response: Response) => {
-    response.json({ items: Array.from(store.skills.values()).filter((skill) => skill.enabled) });
+export function registerCouncilRoutes(app: FastifyInstance, productStore: PlanBeeProductStore): void {
+  app.get("/skills", async () => {
+    return { items: Array.from(productStore.skills.values()).filter((skill) => skill.enabled) };
   });
 
-  router.post("/sessions", (_request: Request, response: Response) => {
-    response.status(201).json({ id: `council_${Date.now()}`, mode: "decision-skill" });
+  app.get("/sessions", async () => ({ items: [] }));
+
+  app.post("/sessions", async (_request, reply) => {
+    reply.status(201).send({ id: `council_${Date.now()}`, mode: "decision-skill" });
   });
 
-  router.post("/messages", (request: Request, response: Response) => {
-    request.params.sessionId = (request.body as { sessionId?: string }).sessionId ?? `council_${Date.now()}`;
-    handleCouncilMessage(request, response);
+  app.post("/messages", async (request) => {
+    const sessionId = (request.body as { sessionId?: string }).sessionId ?? `council_${Date.now()}`;
+    return createCouncilSkillResponse(sessionId, request);
   });
 
-  router.post("/sessions/:sessionId/messages", (request: Request, response: Response) => {
-    handleCouncilMessage(request, response);
+  app.post("/sessions/:sessionId/messages", async (request) => {
+    const { sessionId } = request.params as { sessionId: string };
+    return createCouncilSkillResponse(sessionId, request);
   });
-
-  return router;
 }
 
-function handleCouncilMessage(request: Request, response: Response): void {
+function createCouncilSkillResponse(sessionId: string, request: FastifyRequest): Record<string, unknown> {
   const body = request.body as { message?: string; skillId?: string };
-  response.json({
-    sessionId: request.params.sessionId,
+  return {
+    sessionId,
     skillId: body.skillId,
     role: "skill",
     content: "我的建议是先明确用户价值与风险，再决定是否进入行动项；Council 不会直接修改 Todo。",
-  });
+  };
 }

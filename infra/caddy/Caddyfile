@@ -1,0 +1,19 @@
+{$PLANBEE_DOMAIN} {
+  encode zstd gzip
+
+  route /internal/* {
+    respond "Not found" 404
+  }
+
+  route /api/v1/* {
+    reverse_proxy planbee-api:4000
+  }
+
+  route /dev/api/v1/* {
+    reverse_proxy planbee-api:4000
+  }
+
+  route /* {
+    reverse_proxy planbee-web:3000
+  }
+}

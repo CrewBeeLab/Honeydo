@@ -1,6 +1,6 @@
 # PlanBee Web
 
-PlanBee Web is the product-facing React/Vite workspace application for the four-entry MVP surface:
+PlanBee Web is the product-facing React/Vite workspace application for the four-entry ordinary product surface:
 
 - Todos
 - Agent

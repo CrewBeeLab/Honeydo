@@ -1,20 +1,36 @@
 permissions:
-  todos.search:
-    scope: todos:read
-    confirmation: false
-  todos.get:
-    scope: todos:read
-    confirmation: false
-  dedupe.check:
-    scope: dedupe:read
-    confirmation: false
-  action_plans.create:
-    scope: action_plans:create
-    confirmation: false
-  action_plans.execute_confirmed:
-    scope: action_plans:execute
-    confirmation: true
-    requiresConfirmationToken: true
-  docs.draft_from_chat:
-    scope: docs:draft
-    confirmation: false
+  default: deny
+
+  allow:
+    todo_manager:
+      - todos.search
+      - todos.get
+      - settings.get_taxonomy
+      - todos.build_candidate
+      - dedupe.check
+      - action_plans.create
+      - docs.draft_from_chat
+
+    decision_council:
+      - docs.draft_decision_note
+
+    doc_summarizer:
+      - docs.draft_from_chat
+      - docs.propose_link_todos
+
+  deny:
+    all_modes:
+      - fs.*
+      - shell.*
+      - network.*
+      - database.*
+      - redis.*
+      - object_store.*
+      - settings.update
+      - harness.*
+      - beeloop.*
+      - agent_package.*
+      - prompt.update
+      - tool_manifest.update
+      - permission_policy.update
+      - action_plans.execute_confirmed

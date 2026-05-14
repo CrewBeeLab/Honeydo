@@ -1,59 +1,67 @@
-import { Router, type Request, type Response } from "express";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { createActionPlan } from "../../domain/action-plan.service";
-import type { PlanBeeStore } from "../../store/in-memory-store";
+import type { PlanBeeProductStore } from "../../product-store/in-memory-product-store";
 
-export function createAgentRouter(store: PlanBeeStore): Router {
-  const router = Router();
+export function registerAgentRoutes(app: FastifyInstance, productStore: PlanBeeProductStore): void {
+  app.get("/sessions", async () => ({ items: [] }));
 
-  router.post("/sessions", (_request: Request, response: Response) => {
-    response.status(201).json({ id: `session_${Date.now()}`, mode: "todo-agent" });
+  app.post("/sessions", async (_request, reply) => {
+    reply.status(201).send({ id: `session_${Date.now()}`, mode: "todo-agent" });
   });
 
-  router.post("/messages", (request: Request, response: Response) => {
+  app.post("/messages", async (request, reply) => {
     const body = request.body as { sessionId?: string; message?: string };
-    request.params.sessionId = body.sessionId ?? `session_${Date.now()}`;
-    handleAgentMessage(store, request, response);
+    return createPendingTodoPlanFromAgentMessage(productStore, body.sessionId ?? `session_${Date.now()}`, request, reply);
   });
 
-  router.post("/sessions/:sessionId/messages", (request: Request, response: Response) => {
-    handleAgentMessage(store, request, response);
+  app.get("/sessions/:sessionId", async (request) => {
+    const { sessionId } = request.params as { sessionId: string };
+    return { id: sessionId, mode: "todo-agent" };
   });
 
-  router.get("/sessions/:sessionId/events", (_request: Request, response: Response) => {
-    response.setHeader("Content-Type", "text/event-stream");
-    response.write("event: ready\ndata: {}\n\n");
-    response.end();
+  app.post("/sessions/:sessionId/messages", async (request, reply) => {
+    const { sessionId } = request.params as { sessionId: string };
+    return createPendingTodoPlanFromAgentMessage(productStore, sessionId, request, reply);
   });
 
-  return router;
+  app.get("/sessions/:sessionId/events", async (_request, reply) => {
+    reply.raw.writeHead(200, {
+      "Content-Type": "text/event-stream",
+      "Cache-Control": "no-cache",
+      Connection: "keep-alive",
+    });
+    reply.raw.write("event: ready\ndata: {}\n\n");
+    reply.raw.end();
+    return reply;
+  });
 }
 
-function handleAgentMessage(store: PlanBeeStore, request: Request, response: Response): void {
-    const body = request.body as { message?: string };
-    const title = body.message?.trim() || "未命名待办";
-    const plan = createActionPlan(store, {
-      workspaceId: "default",
-      sessionId: request.params.sessionId,
-      userMessage: title,
-      understanding: "我会先生成候选 Todo 与执行计划，等待你确认后再写入数据库。",
-      summary: "新增 1 条候选待办",
-      riskLevel: "low",
-      actions: [
-        {
-          type: "create_todo",
-          previewText: `新增：${title}`,
-          payload: { title, priority: "P3", type: "整理", sourceRawText: body.message },
-        },
-      ],
-    });
+function createPendingTodoPlanFromAgentMessage(productStore: PlanBeeProductStore, sessionId: string, request: FastifyRequest, reply: FastifyReply): void {
+  const body = request.body as { message?: string };
+  const title = body.message?.trim() || "未命名待办";
+  const plan = createActionPlan(productStore, {
+    workspaceId: "default",
+    sessionId,
+    userMessage: title,
+    understanding: "我会先生成候选 Todo 与执行计划，等待你确认后再写入数据库。",
+    summary: "新增 1 条候选待办",
+    riskLevel: "low",
+    actions: [
+      {
+        type: "create_todo",
+        previewText: `新增：${title}`,
+        payload: { title, priority: "P3", type: "整理", sourceRawText: body.message },
+      },
+    ],
+  });
 
-    response.json({
-      sessionId: request.params.sessionId,
-      reply: "我已准备好候选待办；确认前不会写入数据库。",
-      cards: [
-        { type: "understanding", payload: { text: plan.understanding } },
-        { type: "action_plan", payload: plan },
-      ],
-      actionPlanId: plan.id,
-    });
+  reply.send({
+    sessionId,
+    reply: "我已准备好候选待办；确认前不会写入数据库。",
+    cards: [
+      { type: "understanding", payload: { text: plan.understanding } },
+      { type: "action_plan", payload: plan },
+    ],
+    actionPlanId: plan.id,
+  });
 }

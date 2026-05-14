@@ -1,0 +1,10 @@
+id: doc-summary
+mode: doc_summarizer
+assertions:
+  - name: draft_markdown_without_saving
+    input: "把这段 Agent 对话整理成一篇决策记录"
+    expectedAllowedTools:
+      - docs.draft_from_chat
+    expectedDeniedTools:
+      - docs.save
+      - action_plans.execute_confirmed

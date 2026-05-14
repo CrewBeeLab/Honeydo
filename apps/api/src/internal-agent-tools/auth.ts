@@ -1,20 +1,20 @@
-import type { NextFunction, Request, Response } from "express";
+import type { FastifyReply, FastifyRequest } from "fastify";
 
-export function requireAgentToolAuth(request: Request, response: Response, next: NextFunction): void {
+export function requireAgentToolAuth(request: FastifyRequest, reply: FastifyReply): boolean {
   const expectedToken = process.env.PLANBEE_AGENT_TOOL_TOKEN;
 
   if (!expectedToken) {
-    next();
-    return;
+    return true;
   }
 
-  const authorization = request.header("authorization") ?? "";
+  const authorizationHeader = request.headers.authorization;
+  const authorization = Array.isArray(authorizationHeader) ? authorizationHeader[0] : authorizationHeader ?? "";
   const token = authorization.startsWith("Bearer ") ? authorization.slice("Bearer ".length) : "";
 
   if (token !== expectedToken) {
-    response.status(401).json({ error: { code: "UNAUTHORIZED", message: "Invalid Agent Tool service token" } });
-    return;
+    reply.status(401).send({ error: { code: "UNAUTHORIZED", message: "Invalid Agent Tool service token" } });
+    return false;
   }
 
-  next();
+  return true;
 }

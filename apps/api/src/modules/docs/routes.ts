@@ -1,20 +1,18 @@
-import { Router, type Request, type Response } from "express";
+import type { FastifyInstance } from "fastify";
 import { randomUUID } from "node:crypto";
 import type { MarkdownDocument, MarkdownDocumentSourceType } from "@planbee/shared";
-import type { PlanBeeStore } from "../../store/in-memory-store";
+import type { PlanBeeProductStore } from "../../product-store/in-memory-product-store";
 
-export function createDocsRouter(store: PlanBeeStore): Router {
-  const router = Router();
-
-  router.get("/", (_request: Request, response: Response) => {
-    const docs = Array.from(store.docs.values()).filter((doc) => !doc.deletedAt);
-    response.json({ items: docs, total: docs.length });
+export function registerDocsRoutes(app: FastifyInstance, productStore: PlanBeeProductStore): void {
+  app.get("/", async () => {
+    const docs = Array.from(productStore.docs.values()).filter((doc) => !doc.deletedAt);
+    return { items: docs, total: docs.length };
   });
 
-  router.post("/", (request: Request, response: Response) => {
+  app.post("/", async (request, reply) => {
     const body = request.body as Partial<MarkdownDocument>;
     if (!body.title?.trim()) {
-      response.status(400).json({ error: { code: "VALIDATION_ERROR", message: "title is required" } });
+      reply.status(400).send({ error: { code: "VALIDATION_ERROR", message: "title is required" } });
       return;
     }
     const now = new Date().toISOString();
@@ -30,52 +28,55 @@ export function createDocsRouter(store: PlanBeeStore): Router {
       createdAt: now,
       updatedAt: now,
     };
-    store.docs.set(doc.id, doc);
-    response.status(201).json(doc);
+    productStore.docs.set(doc.id, doc);
+    reply.status(201).send(doc);
   });
 
-  router.get("/:docId", (request: Request, response: Response) => {
-    const doc = store.docs.get(request.params.docId);
+  app.get("/:docId", async (request, reply) => {
+    const { docId } = request.params as { docId: string };
+    const doc = productStore.docs.get(docId);
     if (!doc || doc.deletedAt) {
-      response.status(404).json({ error: { code: "DOC_NOT_FOUND", message: "Doc not found" } });
+      reply.status(404).send({ error: { code: "DOC_NOT_FOUND", message: "Doc not found" } });
       return;
     }
-    response.json(doc);
+    return doc;
   });
 
-  router.patch("/:docId", (request: Request, response: Response) => {
-    const doc = store.docs.get(request.params.docId);
+  app.patch("/:docId", async (request, reply) => {
+    const { docId } = request.params as { docId: string };
+    const doc = productStore.docs.get(docId);
     if (!doc || doc.deletedAt) {
-      response.status(404).json({ error: { code: "DOC_NOT_FOUND", message: "Doc not found" } });
+      reply.status(404).send({ error: { code: "DOC_NOT_FOUND", message: "Doc not found" } });
       return;
     }
     const body = request.body as Partial<MarkdownDocument>;
     const updated = { ...doc, ...body, id: doc.id, updatedAt: new Date().toISOString() };
-    store.docs.set(doc.id, updated);
-    response.json(updated);
+    productStore.docs.set(doc.id, updated);
+    return updated;
   });
 
-  router.delete("/:docId", (request: Request, response: Response) => {
-    const doc = store.docs.get(request.params.docId);
+  app.delete("/:docId", async (request, reply) => {
+    const { docId } = request.params as { docId: string };
+    const doc = productStore.docs.get(docId);
     if (!doc || doc.deletedAt) {
-      response.status(404).json({ error: { code: "DOC_NOT_FOUND", message: "Doc not found" } });
+      reply.status(404).send({ error: { code: "DOC_NOT_FOUND", message: "Doc not found" } });
       return;
     }
     const archived = { ...doc, deletedAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
-    store.docs.set(doc.id, archived);
-    response.json(archived);
+    productStore.docs.set(doc.id, archived);
+    return archived;
   });
 
-  router.post("/from-chat/draft", (request: Request, response: Response) => {
+  app.post("/from-chat/draft", async (request) => {
     const body = request.body as { title?: string; summary?: string };
-    response.json({
+    return {
       title: body.title ?? "PlanBee Chat Summary",
       content: `# ${body.title ?? "PlanBee Chat Summary"}\n\n## 摘要\n\n${body.summary ?? "待补充聊天总结。"}\n`,
       sourceType: "agent_chat",
-    });
+    };
   });
 
-  router.post("/from-chat", (request: Request, response: Response) => {
+  app.post("/from-chat", async (request, reply) => {
     const body = request.body as { title?: string; content?: string; sourceType?: MarkdownDocumentSourceType; sourceSessionId?: string; linkedTodoIds?: string[] };
     const now = new Date().toISOString();
     const title = body.title?.trim() || "PlanBee Chat Summary";
@@ -91,47 +92,47 @@ export function createDocsRouter(store: PlanBeeStore): Router {
       createdAt: now,
       updatedAt: now,
     };
-    store.docs.set(doc.id, doc);
-    response.status(201).json(doc);
+    productStore.docs.set(doc.id, doc);
+    reply.status(201).send(doc);
   });
 
-  router.post("/:docId/link-todo", (request: Request, response: Response) => {
-    const doc = store.docs.get(request.params.docId);
+  app.post("/:docId/link-todo", async (request, reply) => {
+    const { docId } = request.params as { docId: string };
+    const doc = productStore.docs.get(docId);
     const todoId = (request.body as { todoId?: string }).todoId;
     if (!doc || doc.deletedAt) {
-      response.status(404).json({ error: { code: "DOC_NOT_FOUND", message: "Doc not found" } });
+      reply.status(404).send({ error: { code: "DOC_NOT_FOUND", message: "Doc not found" } });
       return;
     }
-    if (!todoId || !store.todos.has(todoId)) {
-      response.status(404).json({ error: { code: "TODO_NOT_FOUND", message: "Todo not found" } });
+    if (!todoId || !productStore.todos.has(todoId)) {
+      reply.status(404).send({ error: { code: "TODO_NOT_FOUND", message: "Todo not found" } });
       return;
     }
     const linkedTodoIds = Array.from(new Set([...doc.linkedTodoIds, todoId]));
     const updated = { ...doc, linkedTodoIds, updatedAt: new Date().toISOString() };
-    store.docs.set(doc.id, updated);
+    productStore.docs.set(doc.id, updated);
 
-    const todo = store.todos.get(todoId);
+    const todo = productStore.todos.get(todoId);
     if (todo) {
-      store.todos.set(todo.id, { ...todo, linkedDocIds: Array.from(new Set([...todo.linkedDocIds, doc.id])), updatedAt: new Date().toISOString() });
+      productStore.todos.set(todo.id, { ...todo, linkedDocIds: Array.from(new Set([...todo.linkedDocIds, doc.id])), updatedAt: new Date().toISOString() });
     }
 
-    response.json(updated);
+    return updated;
   });
 
-  router.delete("/:docId/link-todo/:todoId", (request: Request, response: Response) => {
-    const doc = store.docs.get(request.params.docId);
+  app.delete("/:docId/link-todo/:todoId", async (request, reply) => {
+    const { docId, todoId } = request.params as { docId: string; todoId: string };
+    const doc = productStore.docs.get(docId);
     if (!doc || doc.deletedAt) {
-      response.status(404).json({ error: { code: "DOC_NOT_FOUND", message: "Doc not found" } });
+      reply.status(404).send({ error: { code: "DOC_NOT_FOUND", message: "Doc not found" } });
       return;
     }
     const updated = {
       ...doc,
-      linkedTodoIds: doc.linkedTodoIds.filter((id) => id !== request.params.todoId),
+      linkedTodoIds: doc.linkedTodoIds.filter((id) => id !== todoId),
       updatedAt: new Date().toISOString(),
     };
-    store.docs.set(doc.id, updated);
-    response.json(updated);
+    productStore.docs.set(doc.id, updated);
+    return updated;
   });
-
-  return router;
 }

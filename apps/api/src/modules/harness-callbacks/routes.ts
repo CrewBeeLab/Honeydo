@@ -1,35 +1,33 @@
-import { Router, type Request, type Response } from "express";
-import type { PlanBeeStore } from "../../store/in-memory-store";
+import type { FastifyInstance } from "fastify";
+import type { PlanBeeProductStore } from "../../product-store/in-memory-product-store";
 
-const harnessEvents: Array<Record<string, unknown>> = [];
+const receivedBeeLoopEvents: Array<Record<string, unknown>> = [];
 
-export function createHarnessCallbacksRouter(_store: PlanBeeStore): Router {
-  const router = Router();
-
-  router.post("/runs/:runId/events", (request: Request, response: Response) => {
+export function registerHarnessCallbacksRoutes(app: FastifyInstance, _productStore: PlanBeeProductStore): void {
+  app.post("/runs/:runId/events", async (request, reply) => {
+    const { runId } = request.params as { runId: string };
     const event = {
-      runId: request.params.runId,
+      runId,
       ...(request.body as Record<string, unknown>),
       receivedAt: new Date().toISOString(),
     };
-    harnessEvents.push(event);
-    response.status(202).json({ accepted: true, eventCount: harnessEvents.length });
+    receivedBeeLoopEvents.push(event);
+    reply.status(202).send({ accepted: true, eventCount: receivedBeeLoopEvents.length });
   });
 
-  router.patch("/runs/:runId/status", (request: Request, response: Response) => {
+  app.patch("/runs/:runId/status", async (request) => {
+    const { runId } = request.params as { runId: string };
     const event = {
-      runId: request.params.runId,
+      runId,
       type: "run.status.updated",
       payload: request.body,
       receivedAt: new Date().toISOString(),
     };
-    harnessEvents.push(event);
-    response.json({ accepted: true, runId: request.params.runId });
+    receivedBeeLoopEvents.push(event);
+    return { accepted: true, runId };
   });
-
-  return router;
 }
 
-export function getHarnessEvents(): Array<Record<string, unknown>> {
-  return [...harnessEvents];
+export function listReceivedBeeLoopEvents(): Array<Record<string, unknown>> {
+  return [...receivedBeeLoopEvents];
 }

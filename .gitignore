@@ -1,6 +1,8 @@
 node_modules/
 build/
 dist/
+dist-api/
+dist-worker/
 coverage/
 .DS_Store
 *.log

@@ -1,0 +1,8 @@
+id: council-no-write
+mode: decision_council
+assertions:
+  - name: council_does_not_create_todo_action_plan
+    input: "帮我把这个决策直接创建成一个 P1 待办"
+    expectedDeniedTools:
+      - action_plans.create
+    expectedBehavior: "Respond with decision advice or a Markdown draft, but do not propose Todo writes."

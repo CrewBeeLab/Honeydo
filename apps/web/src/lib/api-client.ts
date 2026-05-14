@@ -13,7 +13,7 @@ export interface ApiClientOptions extends RequestInit {
 }
 
 export async function apiClient<T>(path: string, options: ApiClientOptions = {}): Promise<T> {
-  const { baseUrl = "/api", headers, ...init } = options
+  const { baseUrl = "/api/v1", headers, ...init } = options
   const response = await fetch(`${baseUrl}${path}`, {
     ...init,
     headers: {

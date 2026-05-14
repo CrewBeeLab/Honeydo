@@ -1,6 +1,6 @@
 # PlanBee API
 
-`apps/api` is the PlanBee product backend. It owns product data, domain rules, frontend APIs, internal Agent Tool APIs, and deterministic ActionPlan execution.
+`apps/api` is the Fastify-based PlanBee product backend. It owns product data, domain rules, frontend APIs, internal Agent Tool APIs, and deterministic ActionPlan execution.
 
 ## Product responsibilities
 
@@ -13,6 +13,7 @@
 ## Current module map
 
 ```text
+src/main.ts                 Fastify app assembly
 src/modules/todos           Todo CRUD and action workbench API
 src/modules/docs            Markdown docs and chat-to-doc drafts
 src/modules/dedupe          Non-writing duplicate check API
@@ -20,7 +21,7 @@ src/modules/agent           Agent chat BFF and pending ActionPlan creation
 src/modules/action-plans    User confirmation and deterministic execution
 src/modules/council         Decision Skill chat, no Todo writes
 src/modules/settings        Priority/type/Agent behavior boundaries
-src/internal-agent-tools    Service-to-service Agent tool API
+src/internal-agent-tools    Service-to-service Agent tool API; no confirmed write executor
 src/domain                  Domain services and ActionPlan executor
 ```
 

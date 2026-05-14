@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { AgentAction, AgentActionPlan, AgentActionPlanStatus, CreateActionPlanInput, TodoItem } from "@planbee/shared";
-import type { PlanBeeStore } from "../store/in-memory-store";
+import type { PlanBeeProductStore } from "../product-store/in-memory-product-store";
 
 export class ActionPlanStateError extends Error {
   constructor(message: string) {
@@ -9,7 +9,7 @@ export class ActionPlanStateError extends Error {
   }
 }
 
-export function createActionPlan(store: PlanBeeStore, input: CreateActionPlanInput): AgentActionPlan {
+export function createActionPlan(productStore: PlanBeeProductStore, input: CreateActionPlanInput): AgentActionPlan {
   const now = new Date().toISOString();
   const plan: AgentActionPlan = {
     id: `plan_${randomUUID()}`,
@@ -29,12 +29,12 @@ export function createActionPlan(store: PlanBeeStore, input: CreateActionPlanInp
     createdAt: now,
   };
 
-  store.actionPlans.set(plan.id, plan);
+  productStore.actionPlans.set(plan.id, plan);
   return plan;
 }
 
-export function confirmAndExecuteActionPlan(store: PlanBeeStore, planId: string): AgentActionPlan {
-  const plan = store.actionPlans.get(planId);
+export function confirmAndExecuteActionPlan(productStore: PlanBeeProductStore, planId: string): AgentActionPlan {
+  const plan = productStore.actionPlans.get(planId);
   if (!plan) {
     throw new ActionPlanStateError("ActionPlan not found.");
   }
@@ -47,7 +47,7 @@ export function confirmAndExecuteActionPlan(store: PlanBeeStore, planId: string)
     ...plan,
     status: "executing",
     confirmedAt: now,
-    actions: plan.actions.map((action) => executeAction(store, plan.workspaceId, action, now)),
+    actions: plan.actions.map((action) => executeConfirmedAction(productStore, plan.workspaceId, action, now)),
   };
 
   const failed = confirmedPlan.actions.some((action) => action.status === "failed");
@@ -57,11 +57,11 @@ export function confirmAndExecuteActionPlan(store: PlanBeeStore, planId: string)
     status: finalStatus,
     executedAt: new Date().toISOString(),
   };
-  store.actionPlans.set(planId, executedPlan);
+  productStore.actionPlans.set(planId, executedPlan);
   return executedPlan;
 }
 
-function executeAction(store: PlanBeeStore, workspaceId: string, action: AgentAction, now: string): AgentAction {
+function executeConfirmedAction(productStore: PlanBeeProductStore, workspaceId: string, action: AgentAction, now: string): AgentAction {
   if (action.status === "executed") {
     return action;
   }
@@ -89,7 +89,7 @@ function executeAction(store: PlanBeeStore, workspaceId: string, action: AgentAc
       createdAt: now,
       updatedAt: now,
     };
-    store.todos.set(todo.id, todo);
+    productStore.todos.set(todo.id, todo);
     return { ...action, status: "executed", result: { todoId: todo.id }, executedAt: now };
   }
 

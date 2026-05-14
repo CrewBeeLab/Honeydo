@@ -18,7 +18,7 @@ It turns scattered input into confirmable, deduplicated, traceable action items 
 - AI-native Action Management Workspace
 - Agent-assisted Personal Operating Workbench
 
-## MVP information architecture
+## Product information architecture
 
 The ordinary product surface is intentionally small:
 
@@ -57,7 +57,7 @@ Todos -> Agent -> Council -> Docs
 6. New Todo creation must run dedupe before final write.
 7. Council may draft Markdown and provide recommendations, but it must not directly create, update, archive, delete, or merge Todos.
 8. Docs are action context, not a full knowledge-base product.
-9. Ideas are lightweight: Idea Note or `kind/type=idea`; no first-class Ideas navigation in the MVP.
+9. Ideas are lightweight: Idea Note or `kind/type=idea`; no first-class Ideas navigation in the ordinary product shell.
 10. Harness/Packages/Tools/Run Trace belong behind Settings Developer Mode only.
 
 ## Core loop

@@ -1,0 +1,6 @@
+apiVersion: v2
+name: planbee
+description: PlanBee Web/API/Worker private deployment chart. BeeLoop is referenced as an external Harness service.
+type: application
+version: 0.2.0
+appVersion: "0.2.0"

@@ -1,65 +1,168 @@
-# PlanBee API Contracts
+# PlanBee API Contracts v0.2
 
-PlanBee exposes two API classes with different callers and security assumptions.
+This document defines PlanBee-owned APIs. BeeLoop APIs are external and documented only as integration expectations.
 
-## Frontend APIs
+## 1. API classes
 
-Canonical namespace: `/api/v1/*`.
+| API | Caller | Route prefix | Public? | Purpose |
+| --- | --- | --- | ---: | --- |
+| Frontend API | PlanBee Web | `/api/v1/*` | yes | Business resources and UI cards |
+| Agent BFF API | PlanBee Web | `/api/v1/agent/*` | yes | Agent sessions, messages, events, ActionPlan confirmation |
+| Internal Agent Tool API | BeeLoop | `/internal/agent-tools/v1/*` | no | Product capabilities for PlanBeeAgent |
+| Harness Callback API | BeeLoop | `/internal/harness-callbacks/v1/*` | no | Run/tool/card event ingestion |
+| Developer API | Developer Mode UI | `/dev/api/v1/*` | restricted | Redacted package/tool/run diagnostics |
 
-These APIs are called by `apps/web` and return UI-friendly resources, cards, and errors.
+## 2. Frontend resource APIs
 
-Families:
-
-- `/api/v1/todos`
-- `/api/v1/docs`
-- `/api/v1/dedupe`
-- `/api/v1/agent`
-- `/api/v1/agent/action-plans`
-- `/api/v1/council`
-- `/api/v1/settings`
-
-Compatibility aliases under `/api/*` exist in the MVP scaffold for PRD examples.
-
-## Agent Tool APIs
-
-Canonical namespace: `/internal/agent-tools/v1/*`.
-
-These APIs are called only by Agent Harness. Browser access is forbidden.
-
-Required headers in production:
+### Todos
 
 ```http
-Authorization: Bearer <service-token>
+GET    /api/v1/todos
+POST   /api/v1/todos
+GET    /api/v1/todos/{todoId}
+PATCH  /api/v1/todos/{todoId}
+POST   /api/v1/todos/{todoId}/complete
+POST   /api/v1/todos/{todoId}/archive
+DELETE /api/v1/todos/{todoId}
+POST   /api/v1/todos/{todoId}/link-doc        # target contract
+DELETE /api/v1/todos/{todoId}/link-doc/{docId} # target contract
+```
+
+Manual user CRUD can call this API directly. Agent runs cannot.
+
+### Docs
+
+```http
+GET    /api/v1/docs
+POST   /api/v1/docs
+GET    /api/v1/docs/{docId}
+PATCH  /api/v1/docs/{docId}
+DELETE /api/v1/docs/{docId}
+POST   /api/v1/docs/from-chat/draft
+POST   /api/v1/docs/from-chat
+POST   /api/v1/docs/{docId}/link-todo
+DELETE /api/v1/docs/{docId}/link-todo/{todoId}
+```
+
+### Agent BFF and ActionPlan confirmation
+
+```http
+GET    /api/v1/agent/sessions
+POST   /api/v1/agent/sessions
+GET    /api/v1/agent/sessions/{sessionId}
+POST   /api/v1/agent/sessions/{sessionId}/messages
+GET    /api/v1/agent/sessions/{sessionId}/events
+
+GET    /api/v1/agent/action-plans/{planId}
+POST   /api/v1/agent/action-plans/{planId}/confirm
+POST   /api/v1/agent/action-plans/{planId}/cancel
+POST   /api/v1/agent/action-plans/{planId}/revise
+```
+
+Only PlanBee Backend executes confirmed ActionPlans. Agent Tool API cannot execute final writes.
+
+### Council
+
+```http
+GET    /api/v1/council/skills
+GET    /api/v1/council/sessions
+POST   /api/v1/council/sessions
+POST   /api/v1/council/sessions/{sessionId}/messages
+GET    /api/v1/council/sessions/{sessionId}/events # target contract
+POST   /api/v1/council/sessions/{sessionId}/summarize/draft # target contract
+POST   /api/v1/council/sessions/{sessionId}/summarize/save  # target contract
+```
+
+Council must not create Todo ActionPlans or mutate Todos.
+
+### Settings
+
+```http
+GET    /api/v1/settings
+PATCH  /api/v1/settings
+GET    /api/v1/settings/priorities
+PATCH  /api/v1/settings/priorities
+GET    /api/v1/settings/types
+POST   /api/v1/settings/types
+PATCH  /api/v1/settings/types/{typeId}
+DELETE /api/v1/settings/types/{typeId}
+GET    /api/v1/settings/agent-behavior       # target contract
+PATCH  /api/v1/settings/agent-behavior       # target contract
+GET    /api/v1/settings/council-skills       # target contract
+PATCH  /api/v1/settings/council-skills/{id}  # target contract
+```
+
+Agent may read taxonomy through `settings.get_taxonomy` only. Agent cannot update settings.
+
+## 3. Internal Agent Tool API
+
+Required production headers:
+
+```http
+Authorization: Bearer <beeloop-service-token>
+X-Capability-Token: <run-scoped-capability-token>
 X-Agent-Id: planbee-agent
 X-Agent-Run-Id: run_123
 X-Workspace-Id: ws_1
 X-Actor-User-Id: user_1
+X-Session-Id: session_123
 X-Idempotency-Key: run_123:tool_call_456
 ```
 
-Tools:
+Allowed tools:
 
-- `todos.search`
-- `todos.get`
-- `settings.get_taxonomy`
-- `todos.build_candidate`
-- `dedupe.check`
-- `action_plans.create`
-- `docs.draft_from_chat`
-- `docs.draft_decision_note`
-- `docs.propose_link_todos`
+```http
+POST /internal/agent-tools/v1/todos.search
+POST /internal/agent-tools/v1/todos.get
+POST /internal/agent-tools/v1/settings.get_taxonomy
+POST /internal/agent-tools/v1/todos.build_candidate
+POST /internal/agent-tools/v1/dedupe.check
+POST /internal/agent-tools/v1/action_plans.create
+POST /internal/agent-tools/v1/docs.draft_from_chat
+POST /internal/agent-tools/v1/docs.draft_decision_note
+POST /internal/agent-tools/v1/docs.propose_link_todos
+```
 
-Tool APIs may create pending ActionPlans but must not execute unconfirmed writes.
+Denied by design:
 
-## Harness callbacks
+```text
+todos.create / todos.update / todos.delete / todos.complete / todos.archive
+docs.save / settings.update / action_plans.execute_confirmed
+database.query / shell.exec / fs.read / fs.write / http.fetch_any
+```
 
-Namespace: `/internal/harness-callbacks/v1/*`.
+## 4. Harness callbacks
 
-- `POST /runs/{runId}/events`
-- `PATCH /runs/{runId}/status`
+```http
+POST  /internal/harness-callbacks/v1/runs/{runId}/events
+PATCH /internal/harness-callbacks/v1/runs/{runId}/status
+```
 
-## Developer APIs
+Expected event names:
 
-Namespace: `/dev/api/v1/*`.
+- `run.started`
+- `message.delta`
+- `message.completed`
+- `tool.call.started`
+- `tool.call.completed`
+- `tool.call.denied`
+- `tool.call.failed`
+- `card.created`
+- `action_plan.created`
+- `dedupe.match_found`
+- `doc.draft_created`
+- `run.completed`
+- `run.failed`
 
-Developer APIs are for Settings Developer Mode only and should return redacted prompt/tool/run details.
+Callbacks must be signed or service-token protected in production.
+
+## 5. Developer APIs
+
+```http
+GET /dev/api/v1/agent-package/planbee-agent
+GET /dev/api/v1/tools
+GET /dev/api/v1/runs
+GET /dev/api/v1/action-plans/{planId}/trace
+```
+
+Developer APIs are not ordinary navigation. They must redact hidden prompts, provider keys and service tokens.

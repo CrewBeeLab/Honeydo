@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { createActionPlan, confirmAndExecuteActionPlan } from "./action-plan.service";
-import { createInMemoryStore } from "../store/in-memory-store";
+import { createInMemoryProductStore } from "../product-store/in-memory-product-store";
 
-const store = createInMemoryStore();
+const store = createInMemoryProductStore();
 const initialTodoCount = store.todos.size;
 
 const plan = createActionPlan(store, {

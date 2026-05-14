@@ -1,112 +1,79 @@
-import { Router, type Request, type Response } from "express";
-import { createActionPlan } from "../domain/action-plan.service";
+import type { FastifyInstance } from "fastify";
 import type { CreateActionPlanInput } from "@planbee/shared";
-import type { PlanBeeStore } from "../store/in-memory-store";
+import type { PlanBeeProductStore } from "../product-store/in-memory-product-store";
 import { requireAgentToolAuth } from "./auth";
 import { assertPlanBeeAgent, getAgentToolContext } from "./tool-context";
 import { claimIdempotencyKey } from "../shared/idempotency";
+import {
+  buildTodoCandidatesFromText,
+  checkTodoDuplicatesForAgent,
+  createPendingActionPlanForAgent,
+  draftDecisionNoteFromCouncil,
+  draftDocumentFromAgentChat,
+  getAgentReadableTaxonomy,
+  getTodoForAgent,
+  proposeTodoLinksForDocument,
+  searchTodosForAgent,
+} from "./tool-implementations";
 
-export function createInternalAgentToolsRouter(store: PlanBeeStore): Router {
-  const router = Router();
-  router.use(requireAgentToolAuth);
-  router.use((request: Request, response: Response, next) => {
+export function registerInternalAgentToolsRoutes(app: FastifyInstance, productStore: PlanBeeProductStore): void {
+  app.addHook("preHandler", async (request, reply) => {
+    if (!requireAgentToolAuth(request, reply)) {
+      return reply;
+    }
     try {
       const context = getAgentToolContext(request);
       assertPlanBeeAgent(context);
       if (!claimIdempotencyKey(context.idempotencyKey)) {
-        response.status(409).json({ error: { code: "IDEMPOTENCY_CONFLICT", message: "Duplicate idempotency key" } });
-        return;
+        reply.status(409).send({ error: { code: "IDEMPOTENCY_CONFLICT", message: "Duplicate idempotency key" } });
+        return reply;
       }
-      next();
     } catch (error) {
       const message = error instanceof Error ? error.message : "Tool context rejected";
-      response.status(403).json({ error: { code: "TOOL_CALL_DENIED", message } });
+      reply.status(403).send({ error: { code: "TOOL_CALL_DENIED", message } });
+      return reply;
     }
   });
 
-  router.post("/todos.search", (request: Request, response: Response) => {
-    const body = request.body as { query?: string; limit?: number };
-    const query = body.query?.toLowerCase() ?? "";
-    const limit = body.limit ?? 10;
-    const items = Array.from(store.todos.values())
-      .filter((todo) => !query || todo.title.toLowerCase().includes(query) || (todo.description ?? "").toLowerCase().includes(query))
-      .slice(0, limit);
-    response.json({ items });
+  app.post("/todos.search", async (request) => {
+    return searchTodosForAgent(productStore, request.body as { query?: string; limit?: number });
   });
 
-  router.post("/todos.get", (request: Request, response: Response) => {
-    const todoId = (request.body as { todoId?: string }).todoId;
-    const todo = todoId ? store.todos.get(todoId) : undefined;
+  app.post("/todos.get", async (request, reply) => {
+    const todo = getTodoForAgent(productStore, request.body as { todoId?: string });
     if (!todo || todo.deletedAt) {
-      response.status(404).json({ error: { code: "TODO_NOT_FOUND", message: "Todo not found" } });
+      reply.status(404).send({ error: { code: "TODO_NOT_FOUND", message: "Todo not found" } });
       return;
     }
-    response.json(todo);
+    return todo;
   });
 
-  router.post("/settings.get_taxonomy", (_request: Request, response: Response) => {
-    response.json({
-      priorities: ["P1", "P2", "P3", "P4"],
-      types: ["整理", "开发", "沟通", "评审", "决策"],
-      writeConfirmationRequired: true,
-      dedupeRequiredBeforeCreate: true,
-    });
+  app.post("/settings.get_taxonomy", async () => {
+    return getAgentReadableTaxonomy();
   });
 
-  router.post("/todos.build_candidate", (request: Request, response: Response) => {
-    const sourceRawText = (request.body as { sourceRawText?: string }).sourceRawText?.trim() ?? "";
-    response.json({
-      candidates: sourceRawText
-        ? [
-            {
-              id: `candidate_${Date.now()}`,
-              title: sourceRawText.slice(0, 80),
-              description: sourceRawText,
-              priority: "P3",
-              type: "整理",
-              sourceRawText,
-              confidence: 0.72,
-              status: "pending",
-            },
-          ]
-        : [],
-    });
+  app.post("/todos.build_candidate", async (request) => {
+    return buildTodoCandidatesFromText(request.body as { sourceRawText?: string });
   });
 
-  router.post("/dedupe.check", (request: Request, response: Response) => {
-    const body = request.body as { candidate?: { title?: string } };
-    const candidateTitle = body.candidate?.title?.toLowerCase() ?? "";
-    const matches = Array.from(store.todos.values())
-      .filter((todo) => candidateTitle && todo.title.toLowerCase() === candidateTitle)
-      .map((todo) => ({
-        existingTodoId: todo.id,
-        existingTitle: todo.title,
-        similarity: 0.95,
-        reason: "标题完全一致，需用户确认是否重复。",
-        matchedFields: ["title"],
-        suggestedAction: "ask_user",
-      }));
-    response.json({ matches });
+  app.post("/dedupe.check", async (request) => {
+    return checkTodoDuplicatesForAgent(productStore, request.body as { candidate?: { title?: string } });
   });
 
-  router.post("/action_plans.create", (request: Request, response: Response) => {
-    const plan = createActionPlan(store, request.body as CreateActionPlanInput);
-    response.status(201).json(plan);
+  app.post("/action_plans.create", async (request, reply) => {
+    const plan = createPendingActionPlanForAgent(productStore, request.body as CreateActionPlanInput);
+    reply.status(201).send(plan);
   });
 
-  router.post("/docs.draft_from_chat", (request: Request, response: Response) => {
-    const title = (request.body as { title?: string }).title ?? "PlanBee Agent Summary";
-    response.json({ title, content: `# ${title}\n\n## 摘要\n\n待根据聊天内容补充。\n`, sourceType: "agent_chat" });
+  app.post("/docs.draft_from_chat", async (request) => {
+    return draftDocumentFromAgentChat(request.body as { title?: string });
   });
 
-  router.post("/docs.draft_decision_note", (request: Request, response: Response) => {
-    const title = (request.body as { title?: string }).title ?? "Decision Note";
-    response.json({ title, content: `# ${title}\n\n## 决策问题\n\n## 关键判断\n\n## 风险\n\n## 后续建议\n`, sourceType: "decision_council" });
+  app.post("/docs.draft_decision_note", async (request) => {
+    return draftDecisionNoteFromCouncil(request.body as { title?: string });
   });
 
-  router.post("/docs.propose_link_todos", (_request: Request, response: Response) => {
-    response.json({ todoIds: [] });
+  app.post("/docs.propose_link_todos", async () => {
+    return proposeTodoLinksForDocument();
   });
-
-  return router;
 }

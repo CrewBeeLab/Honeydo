@@ -26,12 +26,16 @@ Key red lines:
 
 ```text
 apps/web                 React/Vite product UI workspace
-apps/api                 PlanBee backend API and internal Agent Tool API
+apps/api                 Fastify backend API and internal Agent Tool API
+apps/worker              Async PlanBee worker boundary
 packages/shared          Shared domain types and DTOs
 packages/db              Prisma/PostgreSQL schema boundary
 packages/api-client      Typed API client boundary
 packages/ui-contracts    Agent chat card contract boundary
+packages/policy-contracts Capability/policy contract boundary
 agent/planbee-agent      PlanBeeAgent SaaA package manifest/prompts/policies/cards/evals
+charts/planbee           PlanBee Helm chart skeleton
+infra                    Caddy/K3s deployment helpers
 docs                     Architecture notes
 ```
 
@@ -45,7 +49,9 @@ Important docs:
 - `docs/framework-alignment.md`: engineering rules derived from positioning.
 - `docs/backend-architecture.md`: backend/API/Harness split.
 - `docs/api-contracts.md`: frontend API, Agent Tool API, callback, and dev API boundaries.
-- `docs/agent-harness-integration.md`: external Harness and PI adapter contract.
+- `docs/agent-integration.md`: external BeeLoop Harness and PI adapter contract.
+- `docs/security-permissions.md`: Agent capability, confirmation, and internal route guard rules.
+- `docs/deployment.md`: K3s/Helm/Caddy private deployment baseline.
 
 ## Run locally
 
@@ -55,6 +61,7 @@ Important docs:
 npm install
 npm run dev:web
 npm run dev:api
+npm run dev:worker
 ```
 
 ## Checks

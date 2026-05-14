@@ -18,6 +18,12 @@
       ],
       "@planbee/shared/*": [
         "./packages/shared/src/*"
+      ],
+      "@planbee/policy-contracts": [
+        "./packages/policy-contracts/src/index.ts"
+      ],
+      "@planbee/policy-contracts/*": [
+        "./packages/policy-contracts/src/*"
       ]
     },
     "esModuleInterop": true,

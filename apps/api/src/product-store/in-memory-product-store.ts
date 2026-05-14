@@ -1,6 +1,6 @@
 import type { AgentActionPlan, AdvisorSkill, MarkdownDocument, TodoItem } from "@planbee/shared";
 
-export interface PlanBeeStore {
+export interface PlanBeeProductStore {
   todos: Map<string, TodoItem>;
   docs: Map<string, MarkdownDocument>;
   actionPlans: Map<string, AgentActionPlan>;
@@ -9,7 +9,7 @@ export interface PlanBeeStore {
 
 const now = new Date().toISOString();
 
-export function createInMemoryStore(): PlanBeeStore {
+export function createInMemoryProductStore(): PlanBeeProductStore {
   return {
     todos: new Map<string, TodoItem>([
       [
@@ -17,7 +17,7 @@ export function createInMemoryStore(): PlanBeeStore {
         {
           id: "todo_seed_1",
           workspaceId: "default",
-          title: "完成 PlanBee MVP 框架搭建",
+          title: "完成 PlanBee v0.2 框架搭建",
           description: "建立 Todos、Agent、Council、Docs 与 Settings 的后端边界。",
           status: "active",
           priority: "P1",

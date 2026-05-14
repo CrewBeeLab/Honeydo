@@ -1,26 +1,25 @@
-import { Router, type Request, type Response } from "express";
+import type { FastifyInstance, FastifyReply } from "fastify";
 import { randomUUID } from "node:crypto";
 import type { TodoItem, TodoPriority, TodoStatus } from "@planbee/shared";
-import type { PlanBeeStore } from "../../store/in-memory-store";
+import type { PlanBeeProductStore } from "../../product-store/in-memory-product-store";
 
-export function createTodosRouter(store: PlanBeeStore): Router {
-  const router = Router();
-
-  router.get("/", (request: Request, response: Response) => {
-    const search = String(request.query.search ?? "").toLowerCase();
-    const status = String(request.query.status ?? "");
-    const todos = Array.from(store.todos.values()).filter((todo) => {
+export function registerTodosRoutes(app: FastifyInstance, productStore: PlanBeeProductStore): void {
+  app.get("/", async (request) => {
+    const query = request.query as { search?: string; status?: string };
+    const search = String(query.search ?? "").toLowerCase();
+    const status = String(query.status ?? "");
+    const todos = Array.from(productStore.todos.values()).filter((todo) => {
       const matchesSearch = !search || todo.title.toLowerCase().includes(search) || (todo.description ?? "").toLowerCase().includes(search);
       const matchesStatus = !status || status.split(",").includes(todo.status);
       return matchesSearch && matchesStatus && !todo.deletedAt;
     });
-    response.json({ items: todos, total: todos.length });
+    return { items: todos, total: todos.length };
   });
 
-  router.post("/", (request: Request, response: Response) => {
+  app.post("/", async (request, reply) => {
     const body = request.body as Partial<TodoItem>;
     if (!body.title?.trim()) {
-      response.status(400).json({ error: { code: "VALIDATION_ERROR", message: "title is required" } });
+      reply.status(400).send({ error: { code: "VALIDATION_ERROR", message: "title is required" } });
       return;
     }
 
@@ -40,23 +39,25 @@ export function createTodosRouter(store: PlanBeeStore): Router {
       createdAt: now,
       updatedAt: now,
     };
-    store.todos.set(todo.id, todo);
-    response.status(201).json(todo);
+    productStore.todos.set(todo.id, todo);
+    reply.status(201).send(todo);
   });
 
-  router.get("/:todoId", (request: Request, response: Response) => {
-    const todo = store.todos.get(request.params.todoId);
+  app.get("/:todoId", async (request, reply) => {
+    const { todoId } = request.params as { todoId: string };
+    const todo = productStore.todos.get(todoId);
     if (!todo || todo.deletedAt) {
-      response.status(404).json({ error: { code: "TODO_NOT_FOUND", message: "Todo not found" } });
+      reply.status(404).send({ error: { code: "TODO_NOT_FOUND", message: "Todo not found" } });
       return;
     }
-    response.json(todo);
+    return todo;
   });
 
-  router.patch("/:todoId", (request: Request, response: Response) => {
-    const todo = store.todos.get(request.params.todoId);
+  app.patch("/:todoId", async (request, reply) => {
+    const { todoId } = request.params as { todoId: string };
+    const todo = productStore.todos.get(todoId);
     if (!todo || todo.deletedAt) {
-      response.status(404).json({ error: { code: "TODO_NOT_FOUND", message: "Todo not found" } });
+      reply.status(404).send({ error: { code: "TODO_NOT_FOUND", message: "Todo not found" } });
       return;
     }
     const body = request.body as Partial<TodoItem>;
@@ -70,30 +71,31 @@ export function createTodosRouter(store: PlanBeeStore): Router {
       dueAt: body.dueAt ?? todo.dueAt,
       updatedAt: new Date().toISOString(),
     };
-    store.todos.set(updated.id, updated);
-    response.json(updated);
+    productStore.todos.set(updated.id, updated);
+    return updated;
   });
 
-  router.post("/:todoId/complete", (request: Request, response: Response) => {
-    updateStatus(store, request.params.todoId, "done", response);
+  app.post("/:todoId/complete", async (request, reply) => {
+    const { todoId } = request.params as { todoId: string };
+    return updateTodoStatus(productStore, todoId, "done", reply);
   });
 
-  router.post("/:todoId/archive", (request: Request, response: Response) => {
-    updateStatus(store, request.params.todoId, "archived", response);
+  app.post("/:todoId/archive", async (request, reply) => {
+    const { todoId } = request.params as { todoId: string };
+    return updateTodoStatus(productStore, todoId, "archived", reply);
   });
 
-  router.delete("/:todoId", (request: Request, response: Response) => {
-    updateStatus(store, request.params.todoId, "archived", response);
+  app.delete("/:todoId", async (request, reply) => {
+    const { todoId } = request.params as { todoId: string };
+    return updateTodoStatus(productStore, todoId, "archived", reply);
   });
-
-  return router;
 }
 
-function updateStatus(store: PlanBeeStore, todoId: string, status: TodoStatus, response: Response): void {
-  const todo = store.todos.get(todoId);
+function updateTodoStatus(productStore: PlanBeeProductStore, todoId: string, status: TodoStatus, reply: FastifyReply): TodoItem | undefined {
+  const todo = productStore.todos.get(todoId);
   if (!todo || todo.deletedAt) {
-    response.status(404).json({ error: { code: "TODO_NOT_FOUND", message: "Todo not found" } });
-    return;
+    reply.status(404).send({ error: { code: "TODO_NOT_FOUND", message: "Todo not found" } });
+    return undefined;
   }
   const now = new Date().toISOString();
   const updated: TodoItem = {
@@ -103,6 +105,6 @@ function updateStatus(store: PlanBeeStore, todoId: string, status: TodoStatus, r
     archivedAt: status === "archived" ? now : todo.archivedAt,
     updatedAt: now,
   };
-  store.todos.set(todo.id, updated);
-  response.json(updated);
+  productStore.todos.set(todo.id, updated);
+  return updated;
 }

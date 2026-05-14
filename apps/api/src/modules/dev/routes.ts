@@ -1,47 +1,33 @@
-import { Router, type Request, type Response } from "express";
-import { getHarnessEvents } from "../harness-callbacks/routes";
-import type { PlanBeeStore } from "../../store/in-memory-store";
+import type { FastifyInstance } from "fastify";
+import { PLANBEE_AGENT_TOOL_NAMES } from "../../internal-agent-tools/tool-names";
+import { listReceivedBeeLoopEvents } from "../harness-callbacks/routes";
+import type { PlanBeeProductStore } from "../../product-store/in-memory-product-store";
 
-export function createDevRouter(store: PlanBeeStore): Router {
-  const router = Router();
-
-  router.get("/agent-package/planbee-agent", (_request: Request, response: Response) => {
-    response.json({
+export function registerDevRoutes(app: FastifyInstance, productStore: PlanBeeProductStore): void {
+  app.get("/agent-package/planbee-agent", async () => {
+    return {
       id: "planbee-agent",
       packagePath: "agent/planbee-agent/agent.manifest.yaml",
       modes: ["todo_manager", "decision_council", "doc_summarizer"],
       promptVisibility: "redacted",
-    });
+    };
   });
 
-  router.get("/tools", (_request: Request, response: Response) => {
-    response.json({
-      items: [
-        "todos.search",
-        "todos.get",
-        "settings.get_taxonomy",
-        "todos.build_candidate",
-        "dedupe.check",
-        "action_plans.create",
-        "docs.draft_from_chat",
-        "docs.draft_decision_note",
-        "docs.propose_link_todos",
-      ],
-    });
+  app.get("/tools", async () => {
+    return { items: PLANBEE_AGENT_TOOL_NAMES };
   });
 
-  router.get("/runs", (_request: Request, response: Response) => {
-    response.json({ items: getHarnessEvents() });
+  app.get("/runs", async () => {
+    return { items: listReceivedBeeLoopEvents() };
   });
 
-  router.get("/action-plans/:planId/trace", (request: Request, response: Response) => {
-    const plan = store.actionPlans.get(request.params.planId);
+  app.get("/action-plans/:planId/trace", async (request, reply) => {
+    const { planId } = request.params as { planId: string };
+    const plan = productStore.actionPlans.get(planId);
     if (!plan) {
-      response.status(404).json({ error: { code: "ACTION_PLAN_NOT_FOUND", message: "ActionPlan not found" } });
+      reply.status(404).send({ error: { code: "ACTION_PLAN_NOT_FOUND", message: "ActionPlan not found" } });
       return;
     }
-    response.json({ plan, prompt: "redacted", toolCalls: "redacted" });
+    return { plan, prompt: "redacted", toolCalls: "redacted" };
   });
-
-  return router;
 }

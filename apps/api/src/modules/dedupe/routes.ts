@@ -1,14 +1,12 @@
-import { Router, type Request, type Response } from "express";
+import type { FastifyInstance } from "fastify";
 import type { DuplicateMatch } from "@planbee/shared";
-import type { PlanBeeStore } from "../../store/in-memory-store";
+import type { PlanBeeProductStore } from "../../product-store/in-memory-product-store";
 
-export function createDedupeRouter(store: PlanBeeStore): Router {
-  const router = Router();
-
-  router.post("/check", (request: Request, response: Response) => {
+export function registerDedupeRoutes(app: FastifyInstance, productStore: PlanBeeProductStore): void {
+  app.post("/check", async (request) => {
     const body = request.body as { candidate?: { title?: string; description?: string; sourceRawText?: string } };
     const candidateTitle = body.candidate?.title?.trim().toLowerCase() ?? "";
-    const matches: DuplicateMatch[] = Array.from(store.todos.values())
+    const matches: DuplicateMatch[] = Array.from(productStore.todos.values())
       .filter((todo) => candidateTitle.length > 0 && !todo.deletedAt && todo.status !== "archived")
       .filter((todo) => todo.title.trim().toLowerCase() === candidateTitle)
       .map((todo) => ({
@@ -20,8 +18,6 @@ export function createDedupeRouter(store: PlanBeeStore): Router {
         suggestedAction: "ask_user",
       }));
 
-    response.json({ matches });
+    return { matches };
   });
-
-  return router;
 }

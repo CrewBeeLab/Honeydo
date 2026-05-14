@@ -1,126 +1,206 @@
-# PlanBee Backend Architecture
+# PlanBee Backend Framework Design v0.2
 
-Version: v0.1 Backend Architecture Draft  
-Basis: `docs/product-positioning.md`, `docs/prd.md`, current Web implementation, and PlanBeeAgent SaaA package contract.
+Version: v0.2  
+Scope: PlanBee repository only. BeeLoop is an external reusable Agent Harness repository and is not implemented in this project.
 
-## Core conclusion
+## 0. Final architecture
 
-PlanBee Backend is the sole owner of PlanBee product data and business rules. Agent Harness is an independent reusable Agent runtime. PlanBeeAgent is a SaaA Agent Package loaded by Agent Harness and can operate PlanBee only through controlled internal Agent Tool APIs.
-
-## 0. Architecture summary
-
-PlanBee is converged to:
+PlanBee is an Agent-native Web App with a controlled product backend:
 
 ```text
-Todos + Agent + Council + Docs
+PlanBee Web
+  -> PlanBee Backend API
+  -> PlanBee Domain Services
+  -> PostgreSQL / Redis / Object Storage
+
+PlanBee Backend API
+  -> external BeeLoop Agent Harness
+  -> PI runtime adapter inside BeeLoop
+  -> PlanBeeAgent SaaA package
+  -> PlanBee Internal Agent Tool API
+  -> PlanBee Domain Services
 ```
 
-The backend must protect this loop:
+Core rule: **PlanBee Backend owns business data. BeeLoop runs agents. Agent writes only become product writes through ActionPlan confirmation and deterministic backend execution.**
+
+## 1. Technology baseline
+
+| Layer | Decision |
+| --- | --- |
+| Language | TypeScript |
+| Web | React + Vite |
+| API framework | Fastify v5 |
+| Schema boundary | Zod 4 and TypeScript contracts |
+| ORM target | Prisma ORM |
+| Database target | PostgreSQL 18 + pgvector |
+| Queue/cache target | Redis 8 + BullMQ |
+| Object storage target | MinIO / S3-compatible |
+| Event stream | SSE from PlanBee API to Web |
+| Reverse proxy | Caddy |
+| Deployment baseline | K3s + Helm |
+| Agent runtime | BeeLoop external harness using PI adapter |
+| Observability target | OpenTelemetry + structured logs |
+
+The current API uses an in-memory store as a framework scaffold, but the HTTP shell is already Fastify and all persistent state belongs behind `packages/db` / future repositories.
+
+## 2. Repository boundary
 
 ```text
-Natural language / meeting notes / ideas
-  -> PlanBeeAgent understanding, candidates, dedupe, ActionPlan
-  -> user confirms in Web UI
-  -> PlanBee Backend deterministic executor writes data
-  -> Todos / Docs / ChatSession / ActionPlan are persisted
-  -> Web UI shows traceable results and recovery paths
+apps/web                 React/Vite product UI
+apps/api                 Fastify product backend and Internal Agent Tool API
+apps/worker              Async worker boundary for embeddings, dedupe and docs jobs
+packages/shared          Product DTOs and red-line constants
+packages/db              Prisma/PostgreSQL schema boundary
+packages/api-client      Typed frontend API client boundary
+packages/ui-contracts    Persisted chat card contract boundary
+packages/policy-contracts Capability/policy contract boundary
+agent/planbee-agent      PlanBeeAgent SaaA package consumed by BeeLoop
+charts/planbee           PlanBee Helm chart skeleton
+infra                    Caddy/K3s deployment helpers for PlanBee
+docs                     Product, backend, API, security and deployment source of truth
 ```
 
-Non-negotiable backend principles:
+BeeLoop code must not be added to this repository. PlanBee may only define the expected BeeLoop API, callback contracts and `agent/planbee-agent` package.
 
-1. PlanBee Backend and Agent Harness are separate systems.
-2. Frontend API and Agent Tool API are separate namespaces, callers, auth models, and contracts.
-3. PlanBeeAgent is a broad SaaA package: profile + prompts + tool manifests + policies + card schemas + memory scope + evals.
-4. Agent can propose writes, but cannot bypass user confirmation.
-5. PlanBee Web and PlanBee API live in this repository; CrewBeeLab Agent Harness lives in a separate reusable repository and is expected to be PI-based first.
+## 3. API namespaces
 
-## 1. System boundary
+| Namespace | Caller | Exposure | Auth model | Purpose |
+| --- | --- | ---: | --- | --- |
+| `/api/v1/*` | PlanBee Web | public | user session | Product frontend APIs |
+| `/api/v1/agent/*` | PlanBee Web | public | user session | Agent chat BFF, ActionPlan confirmation, SSE |
+| `/internal/agent-tools/v1/*` | BeeLoop | cluster-internal only | service token + capability token | Agent capabilities |
+| `/internal/harness-callbacks/v1/*` | BeeLoop | cluster-internal only | signed callback / service token | Run events and tool events |
+| `/dev/api/v1/*` | Settings Developer Mode | restricted | user + developer flag | Redacted traces and package/tool status |
 
-```text
-PlanBee repo
-├─ apps/web                  React/Vite product UI
-├─ apps/api                  Product backend, BFF, domain rules, tool APIs
-├─ packages/shared           Shared product contracts
-├─ packages/db               Prisma/PostgreSQL schema boundary
-├─ packages/api-client       Typed frontend API client boundary
-├─ packages/ui-contracts     Persisted chat card contracts
-└─ agent/planbee-agent       SaaA Agent Package consumed by Harness
+Rules:
 
-CrewBeeLab Agent Harness repo
-├─ PI-based runtime adapter
-├─ Agent package registry
-├─ Tool registry and permission guard
-├─ Model provider adapters
-├─ Memory adapter
-├─ Event stream and run trace
-└─ Package eval runner
-```
+- Browser must not call `/internal/*`.
+- BeeLoop must not call frontend CRUD APIs.
+- BeeLoop and PlanBeeAgent must not connect to PlanBee DB, Redis, MinIO admin, file system, source tree or runtime config.
 
-Forbidden coupling:
-
-```text
-Frontend -> internal Agent Tool API
-Agent Harness -> PlanBee database
-Agent Harness -> Frontend API
-Model output -> direct SQL / direct DB write
-Council -> Todo mutation
-Unconfirmed Agent action -> write service
-```
-
-Allowed call paths:
-
-```text
-Frontend -> /api/v1/* -> domain services -> DB
-Frontend -> /api/v1/agent/* -> AgentHarnessClient -> Harness -> /internal/agent-tools/v1/* -> domain services
-Harness -> /internal/harness-callbacks/v1/* -> persisted run events -> SSE to Frontend
-```
-
-## 2. API namespaces
-
-| Namespace | Caller | Auth model | Purpose |
-| --- | --- | --- | --- |
-| `/api/v1/*` | Web UI | user session/JWT | Product resources, UI-friendly responses |
-| `/api/v1/agent/*` | Web UI | user session/JWT | Agent BFF, sessions, messages, ActionPlan confirm/cancel/revise, SSE |
-| `/internal/agent-tools/v1/*` | Agent Harness | service token + delegated workspace/user scope | Controlled tools PlanBeeAgent can call |
-| `/internal/harness-callbacks/v1/*` | Agent Harness | signed webhook / service token | Run events, tool events, status callbacks |
-| `/dev/api/v1/*` | Settings Developer Mode | user + developer flag | Debug traces, package/tool status, redacted prompts |
-
-PRD compatibility aliases (`/api/todos`, `/api/docs`, etc.) may exist during MVP scaffolding, but `/api/v1/*` is the canonical frontend API.
-
-## 3. PlanBee API module map
+## 4. PlanBee Backend modules
 
 ```text
 apps/api/src/
-├─ main.ts
+├─ main.ts                         Fastify app assembly
 ├─ modules/
-│  ├─ todos/                 Todo CRUD/search/filter/complete/archive
-│  ├─ docs/                  Markdown docs, from-chat drafts, Todo links
-│  ├─ dedupe/                Non-writing duplicate check API
-│  ├─ agent/                 Agent chat BFF, session/message/event boundary
-│  ├─ council/               Skill list and advisory chat, no Todo writes
-│  ├─ action-plans/          confirm/cancel/revise/get ActionPlans
-│  ├─ settings/              priorities/types/Agent behavior boundaries
-│  ├─ dev/                   Developer Mode debug APIs
-│  └─ harness-callbacks/     Harness run event callbacks
-├─ internal-agent-tools/
-│  ├─ routes.ts              Tool API routes
-│  ├─ auth.ts                service-token middleware
-│  └─ tool-context.ts        delegated actor/workspace/run context
-├─ domain/
-│  └─ action-plan.service.ts deterministic ActionPlan executor
-├─ integrations/
-│  └─ agent-harness.client.ts stable Harness API client boundary
-└─ shared/
-   ├─ errors.ts
-   ├─ idempotency.ts
-   └─ permissions.ts
+│  ├─ todos/                       Todo CRUD/search/filter/complete/archive
+│  ├─ docs/                        Markdown docs, drafts and Todo links
+│  ├─ dedupe/                      Non-writing duplicate check API
+│  ├─ agent/                       Agent chat BFF and SSE boundary
+│  ├─ action-plans/                Confirm/cancel/revise/get ActionPlans
+│  ├─ council/                     Advisory skill chat, no Todo writes
+│  ├─ settings/                    Priority/type/Agent behavior settings
+│  ├─ dev/                         Developer Mode debug APIs
+│  └─ harness-callbacks/           BeeLoop callbacks
+├─ internal-agent-tools/            Capability-oriented tool API
+├─ domain/                          Domain services and deterministic executors
+├─ integrations/                    BeeLoop/object-storage/embedding/event clients
+├─ shared/                          Errors, idempotency, permissions
+└─ product-store/                   Temporary in-memory product store scaffold
 ```
 
-The current scaffold uses Express to keep the MVP lightweight. The architecture remains framework-portable: Fastify or NestJS can replace the HTTP shell without changing domain, contracts, package, or API boundaries.
+## 5. Frontend API contract
 
-## 4. Data model ownership
+Canonical frontend API list:
 
-Core entities owned by PlanBee Backend:
+```http
+GET    /api/v1/todos
+POST   /api/v1/todos
+GET    /api/v1/todos/{todoId}
+PATCH  /api/v1/todos/{todoId}
+POST   /api/v1/todos/{todoId}/complete
+POST   /api/v1/todos/{todoId}/archive
+DELETE /api/v1/todos/{todoId}
+
+GET    /api/v1/docs
+POST   /api/v1/docs
+GET    /api/v1/docs/{docId}
+PATCH  /api/v1/docs/{docId}
+DELETE /api/v1/docs/{docId}
+POST   /api/v1/docs/from-chat/draft
+POST   /api/v1/docs/from-chat
+POST   /api/v1/docs/{docId}/link-todo
+DELETE /api/v1/docs/{docId}/link-todo/{todoId}
+
+GET    /api/v1/agent/sessions
+POST   /api/v1/agent/sessions
+GET    /api/v1/agent/sessions/{sessionId}
+POST   /api/v1/agent/sessions/{sessionId}/messages
+GET    /api/v1/agent/sessions/{sessionId}/events
+GET    /api/v1/agent/action-plans/{planId}
+POST   /api/v1/agent/action-plans/{planId}/confirm
+POST   /api/v1/agent/action-plans/{planId}/cancel
+POST   /api/v1/agent/action-plans/{planId}/revise
+
+GET    /api/v1/council/skills
+GET    /api/v1/council/sessions
+POST   /api/v1/council/sessions
+POST   /api/v1/council/sessions/{sessionId}/messages
+
+GET    /api/v1/settings
+PATCH  /api/v1/settings
+GET    /api/v1/settings/priorities
+PATCH  /api/v1/settings/priorities
+GET    /api/v1/settings/types
+POST   /api/v1/settings/types
+PATCH  /api/v1/settings/types/{typeId}
+DELETE /api/v1/settings/types/{typeId}
+```
+
+Frontend APIs are UI/resource-oriented. They must not return service tokens, hidden prompts, model provider keys, raw package contents or internal tool credentials.
+
+## 6. Internal Agent Tool API
+
+PlanBeeAgent tools are capability-oriented, not CRUD endpoints:
+
+```http
+POST /internal/agent-tools/v1/todos.search
+POST /internal/agent-tools/v1/todos.get
+POST /internal/agent-tools/v1/settings.get_taxonomy
+POST /internal/agent-tools/v1/todos.build_candidate
+POST /internal/agent-tools/v1/dedupe.check
+POST /internal/agent-tools/v1/action_plans.create
+POST /internal/agent-tools/v1/docs.draft_from_chat
+POST /internal/agent-tools/v1/docs.draft_decision_note
+POST /internal/agent-tools/v1/docs.propose_link_todos
+```
+
+Required production context:
+
+```http
+Authorization: Bearer <beeloop-service-token>
+X-Capability-Token: <run-scoped-capability-token>
+X-Agent-Id: planbee-agent
+X-Agent-Run-Id: run_123
+X-Workspace-Id: ws_1
+X-Actor-User-Id: user_1
+X-Idempotency-Key: run_123:tool_call_456
+```
+
+The Agent Tool API intentionally does **not** expose `todos.create`, `todos.update`, `todos.delete`, `settings.update`, `database.query`, `shell.exec`, `fs.read`, `fs.write`, or `action_plans.execute_confirmed`.
+
+## 7. ActionPlan safety boundary
+
+State machine:
+
+```text
+drafting -> pending_confirmation
+pending_confirmation -> cancelled | expired | confirmed
+confirmed -> executing -> executed | failed
+```
+
+Implementation rules:
+
+1. Agent tools can only create `pending_confirmation` ActionPlans.
+2. User confirmation happens through `/api/v1/agent/action-plans/{planId}/confirm`.
+3. Final writes are performed by PlanBee Backend deterministic executor code.
+4. Delete, merge, overwrite and archive are medium/high risk and require explicit UI display; delete/merge/overwrite require second confirmation.
+5. Executed, cancelled or expired plans cannot execute again.
+
+## 8. Data ownership
+
+Core product entities are PlanBee Backend-owned:
 
 - User
 - Workspace
@@ -139,272 +219,60 @@ Core entities owned by PlanBee Backend:
 - AgentBehaviorConfig
 - AuditLog
 
-PlanBeeAgent and Agent Harness can reference these objects only through API/tool contracts. Harness never owns or directly queries product tables.
+`packages/db/prisma/schema.prisma` is the persistence boundary. BeeLoop may reference IDs only through API/tool contracts and callbacks.
 
-## 5. Frontend API contract
+## 9. PlanBeeAgent SaaA package
 
-Frontend APIs are UI/resource oriented:
-
-- `GET/POST/PATCH/DELETE /api/v1/todos`
-- `POST /api/v1/todos/:todoId/complete`
-- `POST /api/v1/todos/:todoId/archive`
-- `GET/POST/PATCH/DELETE /api/v1/docs`
-- `POST /api/v1/docs/from-chat/draft`
-- `POST /api/v1/docs/from-chat`
-- `POST /api/v1/docs/:docId/link-todo`
-- `GET/POST /api/v1/agent/sessions`
-- `POST /api/v1/agent/sessions/:sessionId/messages`
-- `GET /api/v1/agent/sessions/:sessionId/events`
-- `GET/POST /api/v1/agent/action-plans/:planId/*`
-- `GET/POST /api/v1/council/*`
-- `GET/PATCH /api/v1/settings/*`
-
-Frontend APIs may return UI cards, paginated resources, form errors, or retryable user-facing errors. They must not expose service tokens, hidden prompts, provider keys, raw run traces, or internal tool credentials.
-
-## 6. Agent Tool API contract
-
-Agent Tool APIs are capability-oriented and service-to-service only:
-
-- `todos.search`
-- `todos.get`
-- `settings.get_taxonomy`
-- `todos.build_candidate`
-- `dedupe.check`
-- `dedupe.record_user_feedback` (planned)
-- `action_plans.create`
-- `action_plans.get` (planned)
-- `action_plans.execute_confirmed` (planned; requires confirmation token)
-- `docs.draft_from_chat`
-- `docs.draft_decision_note`
-- `docs.propose_link_todos`
-
-Each tool call should carry:
+`agent/planbee-agent` is a product-level SaaA package:
 
 ```text
-Authorization: Bearer <service-token>
-X-Agent-Id: planbee-agent
-X-Agent-Run-Id: run_123
-X-Workspace-Id: ws_1
-X-Actor-User-Id: user_1
-X-Idempotency-Key: run_123:tool_call_456
-```
-
-MVP scaffolding may run with auth disabled when `PLANBEE_AGENT_TOOL_TOKEN` is unset, but production must enforce service-token auth and scope checks.
-
-## 7. Agent Harness integration
-
-PlanBee Backend talks to Harness through `AgentHarnessClient`, not through PI directly.
-
-Stable Harness API boundary:
-
-```http
-POST /harness/v1/runs
-GET  /harness/v1/runs/{runId}
-POST /harness/v1/runs/{runId}/resume
-POST /harness/v1/runs/{runId}/cancel
-GET  /harness/v1/runs/{runId}/events
-```
-
-Harness callback boundary:
-
-```http
-POST  /internal/harness-callbacks/v1/runs/{runId}/events
-PATCH /internal/harness-callbacks/v1/runs/{runId}/status
-```
-
-Expected events:
-
-- `run.started`
-- `message.delta`
-- `message.completed`
-- `tool.call.started`
-- `tool.call.completed`
-- `tool.call.failed`
-- `card.created`
-- `action_plan.created`
-- `dedupe.match_found`
-- `doc.draft_created`
-- `run.completed`
-- `run.failed`
-
-Harness may be PI-based internally, but PlanBee depends only on this stable Harness API.
-
-## 8. PlanBeeAgent SaaA package
-
-`agent/planbee-agent` is a product-level SaaA package, not a narrow `skill.md` file.
-
-```text
-PlanBeeAgent = Profile + Prompts + Tool Manifest + Confirmation Policy + UI Card Schema + Memory Scope + Evals
+Profile + Prompts + Tool Manifest + Permission Policy + Confirmation Policy + Sandbox Policy + UI Card Schema + Memory Scope + Evals
 ```
 
 Modes:
 
-| Mode | Purpose | Todo write permission |
+| Mode | Purpose | Write permission |
 | --- | --- | --- |
-| `todo_manager` | Natural-language Todo management, candidates, dedupe, ActionPlan | only through confirmed ActionPlan |
-| `decision_council` | Method-oriented decision assistance | none |
-| `doc_summarizer` | Markdown draft generation | draft only; save/link requires confirmation |
+| `todo_manager` | Todo extraction, search, dedupe and ActionPlan proposal | only pending ActionPlans |
+| `decision_council` | Advisory decision assistance | no Todo writes |
+| `doc_summarizer` | Markdown draft and link suggestions | draft/propose only |
 
-The package is stored in the PlanBee repo because prompts, tool contracts, UI cards, policy, and evals are product-specific. Harness loads it by path, Git package, or future registry.
+## 10. Worker boundary
 
-## 9. Confirmation and deterministic execution
+`apps/worker` is reserved for asynchronous PlanBee-owned jobs:
 
-ActionPlan state machine:
+- `embedding.generate`
+- `dedupe.batch_check`
+- `doc.summarize`
+- `chat.to_markdown`
+- `agent_event.retry`
+- `audit.archive`
+- `object_export`
 
-```text
-drafting -> pending_confirmation
-pending_confirmation -> cancelled | expired | confirmed
-confirmed -> executing -> executed | failed
-```
+The worker may use Redis/BullMQ in production. It must not host BeeLoop runtime logic.
 
-Rules:
+## 11. Deployment baseline
 
-1. Agent tools may create only pending ActionPlans.
-2. User confirmation happens through frontend API.
-3. Confirmed execution is deterministic backend code.
-4. Delete, merge, overwrite, and archive carry medium/high risk and require clear UI confirmation; delete/merge/overwrite require second confirmation.
-5. Every action must be idempotent.
-6. Executed/cancelled/expired plans cannot be executed again.
+The product deployment baseline is K3s + Helm from day one. This repository owns the PlanBee chart skeleton and Caddy routing rules. BeeLoop is installed from its own chart/repo and referenced through values.
 
-## 10. Dedupe service
+PlanBee workloads:
 
-MVP scaffolding may use exact/title matching. Production dedupe should use:
+- `planbee-web`
+- `planbee-api`
+- `planbee-worker`
+- `migration-job`
+- optional dependencies in customer/self-hosted installs: PostgreSQL, Redis, MinIO, Caddy
 
-```text
-candidate -> normalization -> full-text prefilter -> pgvector similarity -> rule weighting -> optional LLM rerank/reason -> card-ready DuplicateMatch
-```
+Ingress must block `/internal/*` from public access.
 
-Threshold guidance:
+## 12. Acceptance checklist
 
-- `>= 0.90`: strong duplicate, must ask user.
-- `0.75 - 0.90`: weak duplicate, show warning.
-- `0.60 - 0.75`: reference only.
-- `< 0.60`: no duplicate.
+The PlanBee repo is aligned with v0.2 when:
 
-Dedupe never writes product data by itself.
-
-## 11. Security and audit
-
-Required production controls:
-
-1. User auth for frontend APIs.
-2. Service-token or mTLS auth for Agent Tool APIs.
-3. Signed Harness callbacks.
-4. Workspace and actor scoping on every tool call.
-5. Idempotency keys for writes and tool callbacks.
-6. Redacted dev traces.
-7. Audit logs for ActionPlan creation/confirmation/execution, Todo changes, Docs saves, Dedupe decisions, Settings changes, and tool failures.
-
-Security red lines:
-
-- Do not return service tokens or provider keys to frontend.
-- Do not expose full system prompts or hidden policies to ordinary users.
-- Do not allow browser calls to Agent Tool APIs.
-- Do not let LLM output decide permissions.
-- Do not allow cross-workspace read/write.
-
-## 12. OpenAPI and contract management
-
-Target flow:
-
-```text
-Zod/TypeBox schema -> TypeScript types -> OpenAPI -> API client -> Agent tool schema -> contract tests
-```
-
-Shared packages:
-
-- `packages/shared`: product DTOs/enums/contracts.
-- `packages/ui-contracts`: card payload schemas for persisted chat replay.
-- `agent/planbee-agent/tools`: tool manifests consumed by Harness.
-
-## 13. Local development
-
-```text
-npm run dev:web      # apps/web localhost:3000
-npm run dev:api      # apps/api localhost:4000
-docker compose up    # postgres + redis
-Harness repo         # localhost:5000, loads ../PlanBee/agent/planbee-agent
-```
-
-Useful environment:
-
-```text
-PLANBEE_API_PORT=4000
-DATABASE_URL=postgresql://planbee:planbee@localhost:5432/planbee
-HARNESS_BASE_URL=http://localhost:5000
-HARNESS_SERVICE_TOKEN=...
-PLANBEE_AGENT_TOOL_TOKEN=...
-PLANBEE_AGENT_PACKAGE_PATH=./agent/planbee-agent
-```
-
-## 14. Test strategy
-
-Minimum test layers:
-
-1. Unit: ActionPlan state machine, executor, permission guard, idempotency, settings validation.
-2. Integration: frontend CRUD APIs, Agent Tool auth, Harness callbacks, confirmed execution, unconfirmed write protection.
-3. Contract: frontend OpenAPI, Agent tool schemas, card payload schemas, Harness event schemas.
-4. Agent evals: extraction, dedupe, confirmation, council-no-write, doc-summary.
-
-## 15. OpenClaw and SaaA boundary
-
-OpenClaw-style systems are useful references for run loop, tool registry, memory, permissions, and traces. PlanBee should not copy user-facing console concepts into the product. Harness is infrastructure; PlanBee ordinary users see Todos, Agent, Council, Docs.
-
-PlanBee's SaaA choice:
-
-```text
-OpenClaw-style skill: often a tool/instruction folder
-PlanBee SaaA package: product-level Agent capability package
-```
-
-CrewBeeLab Agent Harness should provide:
-
-```text
-AgentPackageRegistry
-ToolRegistry
-RunRuntime
-ModelProviderAdapter
-MemoryAdapter
-PermissionGuard
-EventStream
-RunTrace
-PackageEvalRunner
-PiRuntimeAdapter
-```
-
-PlanBeeAgent is the first business package on that base.
-
-## 16. Acceptance checklist
-
-Architecture is aligned when:
-
-1. PlanBee Web and API remain in this repo.
-2. Agent Harness remains a separate reusable repo.
-3. PlanBee Backend does not implement the generic Agent runtime.
-4. Harness does not access PlanBee DB.
-5. Frontend API and Agent Tool API have separate namespaces and auth assumptions.
-6. PlanBeeAgent package contains prompts, tools, policies, cards, memory, and evals.
-7. Agent writes cannot execute before user confirmation.
-8. Council mode cannot produce Todo writes.
-9. Harness callbacks and dev APIs are infrastructure boundaries, not ordinary navigation.
-
-## 17. Current scaffold status
-
-Implemented as framework/mock:
-
-- `apps/web` self-contained product UI workspace.
-- `apps/api` Express scaffold with product APIs, ActionPlan executor, internal tools, dedupe, docs links.
-- `packages/shared` shared DTOs and red lines.
-- `packages/db` Prisma schema boundary.
-- `agent/planbee-agent` SaaA package skeleton.
-
-Pending production work:
-
-- Persistent repositories and migrations.
-- Auth/session/service-token enforcement.
-- Signed callbacks.
-- Real Harness client integration.
-- Real ChatSession/AgentRun persistence.
-- pgvector dedupe and embedding workers.
-- OpenAPI generation and contract tests.
-- Audit log storage.
+1. Web/API/Worker live in this repo; BeeLoop implementation does not.
+2. API shell is Fastify and canonical frontend calls use `/api/v1/*`.
+3. Internal Agent tools are separate and cannot execute confirmed writes.
+4. PlanBeeAgent package declares tools, prompts, permissions, sandbox policy, cards, memory and evals.
+5. Docs explicitly state BeeLoop is external, PlanBee owns product data and ActionPlan gates writes.
+6. K3s/Helm/Caddy deployment docs and skeleton exist without embedding BeeLoop code.
+7. Diagnostics, tests and build pass for the current PlanBee scaffold.

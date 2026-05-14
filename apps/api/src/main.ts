@@ -1,47 +1,43 @@
-import express, { type Request, type Response } from "express";
-import { createActionPlanRouter } from "./modules/action-plans/routes";
-import { createAgentRouter } from "./modules/agent/routes";
-import { createCouncilRouter } from "./modules/council/routes";
-import { createDocsRouter } from "./modules/docs/routes";
-import { createDedupeRouter } from "./modules/dedupe/routes";
-import { createSettingsRouter } from "./modules/settings/routes";
-import { createDevRouter } from "./modules/dev/routes";
-import { createHarnessCallbacksRouter } from "./modules/harness-callbacks/routes";
-import { createTodosRouter } from "./modules/todos/routes";
-import { createInternalAgentToolsRouter } from "./internal-agent-tools/routes";
-import { createInMemoryStore } from "./store/in-memory-store";
+import Fastify, { type FastifyInstance } from "fastify";
+import { registerActionPlanRoutes } from "./modules/action-plans/routes";
+import { registerAgentRoutes } from "./modules/agent/routes";
+import { registerCouncilRoutes } from "./modules/council/routes";
+import { registerDocsRoutes } from "./modules/docs/routes";
+import { registerDedupeRoutes } from "./modules/dedupe/routes";
+import { registerSettingsRoutes } from "./modules/settings/routes";
+import { registerDevRoutes } from "./modules/dev/routes";
+import { registerHarnessCallbacksRoutes } from "./modules/harness-callbacks/routes";
+import { registerTodosRoutes } from "./modules/todos/routes";
+import { registerInternalAgentToolsRoutes } from "./internal-agent-tools/routes";
+import { createInMemoryProductStore, type PlanBeeProductStore } from "./product-store/in-memory-product-store";
 
-const app = express();
 const port = Number(process.env.PLANBEE_API_PORT ?? 4000);
-const store = createInMemoryStore();
 
-app.use(express.json({ limit: "2mb" }));
+export function buildApp(productStore: PlanBeeProductStore = createInMemoryProductStore()): FastifyInstance {
+  const app = Fastify({ logger: true, bodyLimit: 2 * 1024 * 1024 });
 
-app.get("/health", (_request: Request, response: Response) => {
-  response.json({ status: "ok", service: "planbee-api" });
-});
+  app.get("/health", async () => ({ status: "ok", service: "planbee-api" }));
 
-app.use("/api/v1/todos", createTodosRouter(store));
-app.use("/api/v1/docs", createDocsRouter(store));
-app.use("/api/v1/dedupe", createDedupeRouter(store));
-app.use("/api/v1/agent", createAgentRouter(store));
-app.use("/api/v1/agent/action-plans", createActionPlanRouter(store));
-app.use("/api/v1/council", createCouncilRouter(store));
-app.use("/api/v1/settings", createSettingsRouter(store));
-app.use("/api/todos", createTodosRouter(store));
-app.use("/api/docs", createDocsRouter(store));
-app.use("/api/dedupe", createDedupeRouter(store));
-app.use("/api/agent", createAgentRouter(store));
-app.use("/api/agent/action-plans", createActionPlanRouter(store));
-app.use("/api/council", createCouncilRouter(store));
-app.use("/api/settings", createSettingsRouter(store));
-app.use("/internal/agent-tools/v1", createInternalAgentToolsRouter(store));
-app.use("/internal/harness-callbacks/v1", createHarnessCallbacksRouter(store));
-app.use("/dev/api/v1", createDevRouter(store));
+  app.register(async (routes) => registerTodosRoutes(routes, productStore), { prefix: "/api/v1/todos" });
+  app.register(async (routes) => registerDocsRoutes(routes, productStore), { prefix: "/api/v1/docs" });
+  app.register(async (routes) => registerDedupeRoutes(routes, productStore), { prefix: "/api/v1/dedupe" });
+  app.register(async (routes) => registerAgentRoutes(routes, productStore), { prefix: "/api/v1/agent" });
+  app.register(async (routes) => registerActionPlanRoutes(routes, productStore), { prefix: "/api/v1/agent/action-plans" });
+  app.register(async (routes) => registerCouncilRoutes(routes, productStore), { prefix: "/api/v1/council" });
+  app.register(async (routes) => registerSettingsRoutes(routes, productStore), { prefix: "/api/v1/settings" });
+  app.register(async (routes) => registerInternalAgentToolsRoutes(routes, productStore), { prefix: "/internal/agent-tools/v1" });
+  app.register(async (routes) => registerHarnessCallbacksRoutes(routes, productStore), { prefix: "/internal/harness-callbacks/v1" });
+  app.register(async (routes) => registerDevRoutes(routes, productStore), { prefix: "/dev/api/v1" });
+
+  return app;
+}
+
+const app = buildApp();
 
 if (process.env.NODE_ENV !== "test") {
-  app.listen(port, () => {
-    console.log(`PlanBee API listening on http://localhost:${port}`);
+  app.listen({ port, host: "0.0.0.0" }).catch((error) => {
+    app.log.error(error);
+    process.exit(1);
   });
 }
 

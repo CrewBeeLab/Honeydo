@@ -1,0 +1,24 @@
+sandbox:
+  required: true
+  elevatedModeAllowed: false
+  hostFilesystemAllowed: false
+  dockerSocketAllowed: false
+  kubernetesApiAllowed: false
+  planbeeRepoMountAllowed: false
+  planbeeDatabaseNetworkAllowed: false
+  arbitraryNetworkAllowed: false
+  writablePaths:
+    - /scratch
+  allowedDestinations:
+    - beeloop-control-plane
+    - beeloop-model-gateway
+    - planbee-api.internal-agent-tools
+  deniedDestinations:
+    - postgres
+    - redis
+    - minio-admin
+    - kubernetes.default.svc
+    - cloud-metadata
+redLines:
+  - PlanBeeAgent must run in a BeeLoop-managed sandbox.
+  - PlanBeeAgent must not receive PI built-in filesystem, shell, edit, write, or arbitrary network tools.

@@ -11,12 +11,14 @@
     "dev": "npm run dev:web",
     "dev:web": "npm --workspace @planbee/web run dev",
     "dev:api": "tsx apps/api/src/main.ts",
-    "build": "npm run build:web && npm run build:api",
+    "dev:worker": "tsx apps/worker/src/main.ts",
+    "build": "npm run build:web && npm run build:api && npm run build:worker",
     "build:web": "npm --workspace @planbee/web run build",
     "build:api": "tsc -p apps/api/tsconfig.json",
+    "build:worker": "tsc -p apps/worker/tsconfig.json",
     "preview": "npm --workspace @planbee/web run preview",
     "clean": "node scripts/clean.mjs",
-    "lint": "tsc -p apps/web/tsconfig.json && tsc -p apps/api/tsconfig.json",
+    "lint": "tsc -p apps/web/tsconfig.json && tsc -p apps/api/tsconfig.json && tsc -p apps/worker/tsconfig.json",
     "typecheck": "npm run lint",
     "test": "tsx apps/api/src/domain/action-plan.service.test.ts"
   },
@@ -30,7 +32,7 @@
     "clsx": "^2.1.1",
     "date-fns": "^4.1.0",
     "dotenv": "^17.2.3",
-    "express": "^4.21.2",
+    "fastify": "^5.0.0",
     "lucide-react": "^0.546.0",
     "motion": "^12.23.24",
     "react": "^19.0.1",
@@ -43,7 +45,6 @@
     "zustand": "^5.0.13"
   },
   "devDependencies": {
-    "@types/express": "^4.17.21",
     "@types/node": "^22.14.0",
     "autoprefixer": "^10.4.21",
     "tailwindcss": "^4.1.14",

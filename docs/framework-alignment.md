@@ -6,12 +6,16 @@ This document translates the product positioning into repository and runtime con
 
 ```text
 apps/web                 Ordinary user product UI: Todos / Agent / Council / Docs / Settings
-apps/api                 PlanBee product backend, BFF, ActionPlan executor, internal Agent Tool API
+apps/api                 Fastify product backend, BFF, ActionPlan executor, internal Agent Tool API
+apps/worker              PlanBee-owned async jobs; no Harness runtime logic
 packages/shared          Product contracts shared across apps
 packages/db              Database schema boundary owned by PlanBee backend
 packages/api-client      Frontend API client boundary
 packages/ui-contracts    Persisted chat card payload contracts
+packages/policy-contracts Capability and policy contracts shared by PlanBee-side code
 agent/planbee-agent      Product-level SaaA Agent package for external Harness runtime
+charts/planbee           PlanBee Helm chart skeleton; references external BeeLoop only
+infra                    PlanBee Caddy/K3s helpers
 docs                     Product and architecture source of truth
 ```
 
@@ -25,12 +29,14 @@ docs                     Product and architecture source of truth
 
 ## Backend framework rules
 
-1. `apps/api` owns product data and deterministic writes.
+1. `apps/api` uses Fastify v5 and owns product data and deterministic writes.
 2. Agent Harness must not access the PlanBee database directly.
 3. Frontend API and internal Agent Tool API must remain separate namespaces.
 4. Internal Agent tools may read/search/build drafts/create pending ActionPlans, but must not bypass confirmation.
 5. The ActionPlan executor is the only write path for confirmed Agent actions.
 6. Council endpoints must not return Todo write ActionPlans.
+7. `/api/v1/*` is canonical; legacy `/api/*` aliases must not be reintroduced.
+8. `apps/worker` may run PlanBee async jobs, but must not host BeeLoop run-loop or PI runtime code.
 
 ## Agent package rules
 
@@ -39,6 +45,7 @@ docs                     Product and architecture source of truth
 3. `decision_council` mode is read/advisory-only for Todo data.
 4. `doc_summarizer` mode drafts Markdown; saving or linking documents requires user confirmation.
 5. Tool manifests must map to `apps/api` internal Agent Tool API contracts.
+6. Tool manifests and permissions must not expose `action_plans.execute_confirmed`; final execution is backend-only.
 
 ## Documentation rules
 
@@ -47,7 +54,10 @@ docs                     Product and architecture source of truth
 3. `docs/prd-traceability.md` maps requirements to current framework owners.
 4. `docs/backend-architecture.md` explains the backend/Harness split.
 5. `docs/framework-alignment.md` explains engineering constraints derived from product positioning.
-6. New modules should update docs in the same change when they modify product boundaries.
+6. `docs/agent-integration.md` explains the external BeeLoop / PI adapter contract.
+7. `docs/security-permissions.md` explains capability, confirmation, sandbox and internal route rules.
+8. `docs/deployment.md` explains the K3s/Helm/Caddy deployment baseline.
+9. New modules should update docs in the same change when they modify product boundaries.
 
 ## Product acceptance checklist for framework changes
 

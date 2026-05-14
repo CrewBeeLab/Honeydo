@@ -7,7 +7,7 @@ export const mockDocs: MarkdownDocument[] = [
     date: "2026-05-12",
     source: "Decision Council",
     todosCount: 2,
-    tags: ["Design", "MVP"],
+    tags: ["Design", "Framework"],
     markdown: `# PlanBee 前端简化设计决策
 
 ## 决策问题
