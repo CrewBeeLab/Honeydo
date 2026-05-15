@@ -47,6 +47,7 @@ Important docs:
 - `docs/prd.md`: PRD/FRD engineering contract.
 - `docs/prd-traceability.md`: requirement-to-framework mapping.
 - `docs/framework-alignment.md`: engineering rules derived from positioning.
+- `docs/engineering-quality.md`: architecture quality and equivalent-refactoring contract.
 - `docs/backend-architecture.md`: backend/API/Harness split.
 - `docs/api-contracts.md`: frontend API, Agent Tool API, callback, and dev API boundaries.
 - `docs/agent-integration.md`: external BeeLoop Harness and PI adapter contract.

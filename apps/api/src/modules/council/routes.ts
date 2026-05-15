@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
-import type { PlanBeeProductStore } from "../../product-store/in-memory-product-store";
+import type { PlanBeeProductStore } from "../../product-store/product-store";
+import { createTimestampedId } from "../../shared/ids";
 
 export function registerCouncilRoutes(app: FastifyInstance, productStore: PlanBeeProductStore): void {
   app.get("/skills", async () => {
@@ -9,7 +10,7 @@ export function registerCouncilRoutes(app: FastifyInstance, productStore: PlanBe
   app.get("/sessions", async () => ({ items: [] }));
 
   app.post("/sessions", async (_request, reply) => {
-    reply.status(201).send({ id: `council_${Date.now()}`, mode: "decision-skill" });
+    reply.status(201).send({ id: createTimestampedId("council"), mode: "decision-skill" });
   });
 
   app.post("/sessions/:sessionId/messages", async (request) => {

@@ -1,6 +1,7 @@
 import { createActionPlan } from "../domain/action-plan.service";
 import type { AgentActionPlan, CreateActionPlanInput, TodoItem } from "@planbee/shared";
-import type { PlanBeeProductStore } from "../product-store/in-memory-product-store";
+import type { PlanBeeProductStore } from "../product-store/product-store";
+import { createTimestampedId } from "../shared/ids";
 
 export function searchTodosForAgent(productStore: PlanBeeProductStore, input: { query?: string; limit?: number }): { items: TodoItem[] } {
   const query = input.query?.toLowerCase() ?? "";
@@ -30,7 +31,7 @@ export function buildTodoCandidatesFromText(input: { sourceRawText?: string }): 
     candidates: sourceRawText
       ? [
           {
-            id: `candidate_${Date.now()}`,
+            id: createTimestampedId("candidate"),
             title: sourceRawText.slice(0, 80),
             description: sourceRawText,
             priority: "P3",

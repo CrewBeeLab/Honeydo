@@ -1,13 +1,14 @@
 import type { FastifyInstance } from "fastify";
 import { confirmAndExecuteActionPlan } from "../../domain/action-plan.service";
-import type { PlanBeeProductStore } from "../../product-store/in-memory-product-store";
+import type { PlanBeeProductStore } from "../../product-store/product-store";
+import { apiError } from "../../shared/errors";
 
 export function registerActionPlanRoutes(app: FastifyInstance, productStore: PlanBeeProductStore): void {
   app.get("/:planId", async (request, reply) => {
     const { planId } = request.params as { planId: string };
     const plan = productStore.actionPlans.get(planId);
     if (!plan) {
-      reply.status(404).send({ error: { code: "ACTION_PLAN_NOT_FOUND", message: "ActionPlan not found" } });
+      reply.status(404).send(apiError("ACTION_PLAN_NOT_FOUND", "ActionPlan not found"));
       return;
     }
     return plan;
@@ -19,7 +20,7 @@ export function registerActionPlanRoutes(app: FastifyInstance, productStore: Pla
       return confirmAndExecuteActionPlan(productStore, planId);
     } catch (error) {
       const message = error instanceof Error ? error.message : "ActionPlan confirmation failed";
-      reply.status(409).send({ error: { code: "ACTION_PLAN_NOT_CONFIRMABLE", message } });
+      reply.status(409).send(apiError("ACTION_PLAN_NOT_CONFIRMABLE", message));
       return;
     }
   });
@@ -28,7 +29,7 @@ export function registerActionPlanRoutes(app: FastifyInstance, productStore: Pla
     const { planId } = request.params as { planId: string };
     const plan = productStore.actionPlans.get(planId);
     if (!plan) {
-      reply.status(404).send({ error: { code: "ACTION_PLAN_NOT_FOUND", message: "ActionPlan not found" } });
+      reply.status(404).send(apiError("ACTION_PLAN_NOT_FOUND", "ActionPlan not found"));
       return;
     }
     const cancelled = { ...plan, status: "cancelled" as const };
@@ -40,11 +41,11 @@ export function registerActionPlanRoutes(app: FastifyInstance, productStore: Pla
     const { planId } = request.params as { planId: string };
     const plan = productStore.actionPlans.get(planId);
     if (!plan) {
-      reply.status(404).send({ error: { code: "ACTION_PLAN_NOT_FOUND", message: "ActionPlan not found" } });
+      reply.status(404).send(apiError("ACTION_PLAN_NOT_FOUND", "ActionPlan not found"));
       return;
     }
     if (plan.status !== "pending_confirmation") {
-      reply.status(409).send({ error: { code: "ACTION_PLAN_NOT_REVISABLE", message: "Only pending ActionPlans can be revised" } });
+      reply.status(409).send(apiError("ACTION_PLAN_NOT_REVISABLE", "Only pending ActionPlans can be revised"));
       return;
     }
     const body = request.body as Partial<typeof plan>;

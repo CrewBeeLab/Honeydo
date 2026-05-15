@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import type { DuplicateMatch } from "@planbee/shared";
-import type { PlanBeeProductStore } from "../../product-store/in-memory-product-store";
+import type { PlanBeeProductStore } from "../../product-store/product-store";
 
 export function registerDedupeRoutes(app: FastifyInstance, productStore: PlanBeeProductStore): void {
   app.post("/check", async (request) => {

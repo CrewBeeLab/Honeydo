@@ -1,12 +1,13 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { createActionPlan } from "../../domain/action-plan.service";
-import type { PlanBeeProductStore } from "../../product-store/in-memory-product-store";
+import type { PlanBeeProductStore } from "../../product-store/product-store";
+import { createTimestampedId } from "../../shared/ids";
 
 export function registerAgentRoutes(app: FastifyInstance, productStore: PlanBeeProductStore): void {
   app.get("/sessions", async () => ({ items: [] }));
 
   app.post("/sessions", async (_request, reply) => {
-    reply.status(201).send({ id: `session_${Date.now()}`, mode: "todo-agent" });
+    reply.status(201).send({ id: createTimestampedId("session"), mode: "todo-agent" });
   });
 
   app.get("/sessions/:sessionId", async (request) => {

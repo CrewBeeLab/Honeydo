@@ -103,7 +103,7 @@ apps/api/src/
 ├─ domain/                          Domain services and deterministic executors
 ├─ integrations/                    BeeLoop/object-storage/embedding/event clients
 ├─ shared/                          Errors, idempotency, permissions
-└─ product-store/                   Temporary in-memory product store scaffold
+└─ product-store/                   Store contract and temporary in-memory scaffold
 ```
 
 ## 5. Frontend API contract

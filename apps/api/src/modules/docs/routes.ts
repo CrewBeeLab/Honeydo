@@ -1,7 +1,9 @@
 import type { FastifyInstance } from "fastify";
-import { randomUUID } from "node:crypto";
 import type { MarkdownDocument, MarkdownDocumentSourceType } from "@planbee/shared";
-import type { PlanBeeProductStore } from "../../product-store/in-memory-product-store";
+import type { PlanBeeProductStore } from "../../product-store/product-store";
+import { apiError } from "../../shared/errors";
+import { createDocId } from "../../shared/ids";
+import { nowIso } from "../../shared/time";
 
 export function registerDocsRoutes(app: FastifyInstance, productStore: PlanBeeProductStore): void {
   app.get("/", async () => {
@@ -12,12 +14,12 @@ export function registerDocsRoutes(app: FastifyInstance, productStore: PlanBeePr
   app.post("/", async (request, reply) => {
     const body = request.body as Partial<MarkdownDocument>;
     if (!body.title?.trim()) {
-      reply.status(400).send({ error: { code: "VALIDATION_ERROR", message: "title is required" } });
+      reply.status(400).send(apiError("VALIDATION_ERROR", "title is required"));
       return;
     }
-    const now = new Date().toISOString();
+    const now = nowIso();
     const doc: MarkdownDocument = {
-      id: `doc_${randomUUID()}`,
+      id: createDocId(),
       workspaceId: body.workspaceId ?? "default",
       title: body.title.trim(),
       content: body.content ?? "",
@@ -36,7 +38,7 @@ export function registerDocsRoutes(app: FastifyInstance, productStore: PlanBeePr
     const { docId } = request.params as { docId: string };
     const doc = productStore.docs.get(docId);
     if (!doc || doc.deletedAt) {
-      reply.status(404).send({ error: { code: "DOC_NOT_FOUND", message: "Doc not found" } });
+      reply.status(404).send(apiError("DOC_NOT_FOUND", "Doc not found"));
       return;
     }
     return doc;
@@ -46,11 +48,11 @@ export function registerDocsRoutes(app: FastifyInstance, productStore: PlanBeePr
     const { docId } = request.params as { docId: string };
     const doc = productStore.docs.get(docId);
     if (!doc || doc.deletedAt) {
-      reply.status(404).send({ error: { code: "DOC_NOT_FOUND", message: "Doc not found" } });
+      reply.status(404).send(apiError("DOC_NOT_FOUND", "Doc not found"));
       return;
     }
     const body = request.body as Partial<MarkdownDocument>;
-    const updated = { ...doc, ...body, id: doc.id, updatedAt: new Date().toISOString() };
+    const updated = { ...doc, ...body, id: doc.id, updatedAt: nowIso() };
     productStore.docs.set(doc.id, updated);
     return updated;
   });
@@ -59,10 +61,10 @@ export function registerDocsRoutes(app: FastifyInstance, productStore: PlanBeePr
     const { docId } = request.params as { docId: string };
     const doc = productStore.docs.get(docId);
     if (!doc || doc.deletedAt) {
-      reply.status(404).send({ error: { code: "DOC_NOT_FOUND", message: "Doc not found" } });
+      reply.status(404).send(apiError("DOC_NOT_FOUND", "Doc not found"));
       return;
     }
-    const archived = { ...doc, deletedAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
+    const archived = { ...doc, deletedAt: nowIso(), updatedAt: nowIso() };
     productStore.docs.set(doc.id, archived);
     return archived;
   });
@@ -78,10 +80,10 @@ export function registerDocsRoutes(app: FastifyInstance, productStore: PlanBeePr
 
   app.post("/from-chat", async (request, reply) => {
     const body = request.body as { title?: string; content?: string; sourceType?: MarkdownDocumentSourceType; sourceSessionId?: string; linkedTodoIds?: string[] };
-    const now = new Date().toISOString();
+    const now = nowIso();
     const title = body.title?.trim() || "PlanBee Chat Summary";
     const doc: MarkdownDocument = {
-      id: `doc_${randomUUID()}`,
+      id: createDocId(),
       workspaceId: "default",
       title,
       content: body.content ?? `# ${title}\n\n## 摘要\n\n待补充聊天总结。\n`,
@@ -101,20 +103,20 @@ export function registerDocsRoutes(app: FastifyInstance, productStore: PlanBeePr
     const doc = productStore.docs.get(docId);
     const todoId = (request.body as { todoId?: string }).todoId;
     if (!doc || doc.deletedAt) {
-      reply.status(404).send({ error: { code: "DOC_NOT_FOUND", message: "Doc not found" } });
+      reply.status(404).send(apiError("DOC_NOT_FOUND", "Doc not found"));
       return;
     }
     if (!todoId || !productStore.todos.has(todoId)) {
-      reply.status(404).send({ error: { code: "TODO_NOT_FOUND", message: "Todo not found" } });
+      reply.status(404).send(apiError("TODO_NOT_FOUND", "Todo not found"));
       return;
     }
     const linkedTodoIds = Array.from(new Set([...doc.linkedTodoIds, todoId]));
-    const updated = { ...doc, linkedTodoIds, updatedAt: new Date().toISOString() };
+    const updated = { ...doc, linkedTodoIds, updatedAt: nowIso() };
     productStore.docs.set(doc.id, updated);
 
     const todo = productStore.todos.get(todoId);
     if (todo) {
-      productStore.todos.set(todo.id, { ...todo, linkedDocIds: Array.from(new Set([...todo.linkedDocIds, doc.id])), updatedAt: new Date().toISOString() });
+      productStore.todos.set(todo.id, { ...todo, linkedDocIds: Array.from(new Set([...todo.linkedDocIds, doc.id])), updatedAt: nowIso() });
     }
 
     return updated;
@@ -124,13 +126,13 @@ export function registerDocsRoutes(app: FastifyInstance, productStore: PlanBeePr
     const { docId, todoId } = request.params as { docId: string; todoId: string };
     const doc = productStore.docs.get(docId);
     if (!doc || doc.deletedAt) {
-      reply.status(404).send({ error: { code: "DOC_NOT_FOUND", message: "Doc not found" } });
+      reply.status(404).send(apiError("DOC_NOT_FOUND", "Doc not found"));
       return;
     }
     const updated = {
       ...doc,
       linkedTodoIds: doc.linkedTodoIds.filter((id) => id !== todoId),
-      updatedAt: new Date().toISOString(),
+      updatedAt: nowIso(),
     };
     productStore.docs.set(doc.id, updated);
     return updated;

@@ -1,4 +1,5 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
+import { apiError } from "../shared/errors";
 
 export function requireAgentToolAuth(request: FastifyRequest, reply: FastifyReply): boolean {
   const expectedToken = process.env.PLANBEE_AGENT_TOOL_TOKEN;
@@ -12,7 +13,7 @@ export function requireAgentToolAuth(request: FastifyRequest, reply: FastifyRepl
   const token = authorization.startsWith("Bearer ") ? authorization.slice("Bearer ".length) : "";
 
   if (token !== expectedToken) {
-    reply.status(401).send({ error: { code: "UNAUTHORIZED", message: "Invalid Agent Tool service token" } });
+    reply.status(401).send(apiError("UNAUTHORIZED", "Invalid Agent Tool service token"));
     return false;
   }
 

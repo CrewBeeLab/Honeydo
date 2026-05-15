@@ -56,10 +56,11 @@ docs                     Product and architecture source of truth
 3. `docs/prd-traceability.md` maps requirements to current framework owners.
 4. `docs/backend-architecture.md` explains the backend/Harness split.
 5. `docs/framework-alignment.md` explains engineering constraints derived from product positioning.
-6. `docs/agent-integration.md` explains the external BeeLoop / PI adapter contract.
-7. `docs/security-permissions.md` explains capability, confirmation, sandbox and internal route rules.
-8. `docs/deployment.md` explains the K3s/Helm/Caddy deployment baseline.
-9. New modules should update docs in the same change when they modify product boundaries.
+6. `docs/engineering-quality.md` defines architecture quality, naming and equivalent-refactoring rules.
+7. `docs/agent-integration.md` explains the external BeeLoop / PI adapter contract.
+8. `docs/security-permissions.md` explains capability, confirmation, sandbox and internal route rules.
+9. `docs/deployment.md` explains the K3s/Helm/Caddy deployment baseline.
+10. New modules should update docs in the same change when they modify product or architecture boundaries.
 
 ## Product acceptance checklist for framework changes
 
@@ -72,3 +73,5 @@ Before merging framework changes, verify:
 - Agent write paths use pending ActionPlans before execution.
 - Council code paths do not call Todo mutation APIs.
 - Shared contracts live in `packages/*` and app-specific UI remains under `apps/web`.
+- Equivalent refactors preserve route paths, status codes, error body shape and Agent confirmation semantics.
+- New shared helpers remain dependency-light and do not import route, app or domain modules.

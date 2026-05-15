@@ -1,9 +1,8 @@
 import type { FastifyInstance } from "fastify";
 import type { CreateActionPlanInput } from "@planbee/shared";
-import type { PlanBeeProductStore } from "../product-store/in-memory-product-store";
-import { requireAgentToolAuth } from "./auth";
-import { assertPlanBeeAgent, getAgentToolContext } from "./tool-context";
-import { claimIdempotencyKey } from "../shared/idempotency";
+import type { PlanBeeProductStore } from "../product-store/product-store";
+import { apiError } from "../shared/errors";
+import { authorizeAgentToolRequest } from "./tool-request-guard";
 import {
   buildTodoCandidatesFromText,
   checkTodoDuplicatesForAgent,
@@ -14,23 +13,11 @@ import {
   getTodoForAgent,
   proposeTodoLinksForDocument,
   searchTodosForAgent,
-} from "./tool-implementations";
+} from "./planbee-agent-tools";
 
 export function registerInternalAgentToolsRoutes(app: FastifyInstance, productStore: PlanBeeProductStore): void {
   app.addHook("preHandler", async (request, reply) => {
-    if (!requireAgentToolAuth(request, reply)) {
-      return reply;
-    }
-    try {
-      const context = getAgentToolContext(request);
-      assertPlanBeeAgent(context);
-      if (!claimIdempotencyKey(context.idempotencyKey)) {
-        reply.status(409).send({ error: { code: "IDEMPOTENCY_CONFLICT", message: "Duplicate idempotency key" } });
-        return reply;
-      }
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "Tool context rejected";
-      reply.status(403).send({ error: { code: "TOOL_CALL_DENIED", message } });
+    if (!authorizeAgentToolRequest(request, reply)) {
       return reply;
     }
   });
@@ -42,7 +29,7 @@ export function registerInternalAgentToolsRoutes(app: FastifyInstance, productSt
   app.post("/todos.get", async (request, reply) => {
     const todo = getTodoForAgent(productStore, request.body as { todoId?: string });
     if (!todo || todo.deletedAt) {
-      reply.status(404).send({ error: { code: "TODO_NOT_FOUND", message: "Todo not found" } });
+      reply.status(404).send(apiError("TODO_NOT_FOUND", "Todo not found"));
       return;
     }
     return todo;

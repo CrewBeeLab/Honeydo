@@ -1,13 +1,10 @@
 import type { AgentActionPlan, AdvisorSkill, MarkdownDocument, TodoItem } from "@planbee/shared";
+import { nowIso } from "../shared/time";
+import type { PlanBeeProductStore } from "./product-store";
 
-export interface PlanBeeProductStore {
-  todos: Map<string, TodoItem>;
-  docs: Map<string, MarkdownDocument>;
-  actionPlans: Map<string, AgentActionPlan>;
-  skills: Map<string, AdvisorSkill>;
-}
+export type { PlanBeeProductStore } from "./product-store";
 
-const now = new Date().toISOString();
+const now = nowIso();
 
 export function createInMemoryProductStore(): PlanBeeProductStore {
   return {

@@ -1,7 +1,9 @@
 import type { FastifyInstance, FastifyReply } from "fastify";
-import { randomUUID } from "node:crypto";
 import type { TodoItem, TodoPriority, TodoStatus } from "@planbee/shared";
-import type { PlanBeeProductStore } from "../../product-store/in-memory-product-store";
+import type { PlanBeeProductStore } from "../../product-store/product-store";
+import { apiError } from "../../shared/errors";
+import { createTodoId } from "../../shared/ids";
+import { nowIso } from "../../shared/time";
 
 export function registerTodosRoutes(app: FastifyInstance, productStore: PlanBeeProductStore): void {
   app.get("/", async (request) => {
@@ -19,13 +21,13 @@ export function registerTodosRoutes(app: FastifyInstance, productStore: PlanBeeP
   app.post("/", async (request, reply) => {
     const body = request.body as Partial<TodoItem>;
     if (!body.title?.trim()) {
-      reply.status(400).send({ error: { code: "VALIDATION_ERROR", message: "title is required" } });
+      reply.status(400).send(apiError("VALIDATION_ERROR", "title is required"));
       return;
     }
 
-    const now = new Date().toISOString();
+    const now = nowIso();
     const todo: TodoItem = {
-      id: `todo_${randomUUID()}`,
+      id: createTodoId(),
       workspaceId: body.workspaceId ?? "default",
       title: body.title.trim(),
       description: body.description,
@@ -47,7 +49,7 @@ export function registerTodosRoutes(app: FastifyInstance, productStore: PlanBeeP
     const { todoId } = request.params as { todoId: string };
     const todo = productStore.todos.get(todoId);
     if (!todo || todo.deletedAt) {
-      reply.status(404).send({ error: { code: "TODO_NOT_FOUND", message: "Todo not found" } });
+      reply.status(404).send(apiError("TODO_NOT_FOUND", "Todo not found"));
       return;
     }
     return todo;
@@ -57,7 +59,7 @@ export function registerTodosRoutes(app: FastifyInstance, productStore: PlanBeeP
     const { todoId } = request.params as { todoId: string };
     const todo = productStore.todos.get(todoId);
     if (!todo || todo.deletedAt) {
-      reply.status(404).send({ error: { code: "TODO_NOT_FOUND", message: "Todo not found" } });
+      reply.status(404).send(apiError("TODO_NOT_FOUND", "Todo not found"));
       return;
     }
     const body = request.body as Partial<TodoItem>;
@@ -69,7 +71,7 @@ export function registerTodosRoutes(app: FastifyInstance, productStore: PlanBeeP
       priority: (body.priority as TodoPriority | undefined) ?? todo.priority,
       type: body.type ?? todo.type,
       dueAt: body.dueAt ?? todo.dueAt,
-      updatedAt: new Date().toISOString(),
+      updatedAt: nowIso(),
     };
     productStore.todos.set(updated.id, updated);
     return updated;
@@ -94,10 +96,10 @@ export function registerTodosRoutes(app: FastifyInstance, productStore: PlanBeeP
 function updateTodoStatus(productStore: PlanBeeProductStore, todoId: string, status: TodoStatus, reply: FastifyReply): TodoItem | undefined {
   const todo = productStore.todos.get(todoId);
   if (!todo || todo.deletedAt) {
-    reply.status(404).send({ error: { code: "TODO_NOT_FOUND", message: "Todo not found" } });
+    reply.status(404).send(apiError("TODO_NOT_FOUND", "Todo not found"));
     return undefined;
   }
-  const now = new Date().toISOString();
+  const now = nowIso();
   const updated: TodoItem = {
     ...todo,
     status,

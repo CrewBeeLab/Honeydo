@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
-import type { PlanBeeProductStore } from "../../product-store/in-memory-product-store";
+import type { PlanBeeProductStore } from "../../product-store/product-store";
+import { nowIso } from "../../shared/time";
 
 const receivedBeeLoopEvents: Array<Record<string, unknown>> = [];
 
@@ -9,7 +10,7 @@ export function registerHarnessCallbacksRoutes(app: FastifyInstance, _productSto
     const event = {
       runId,
       ...(request.body as Record<string, unknown>),
-      receivedAt: new Date().toISOString(),
+      receivedAt: nowIso(),
     };
     receivedBeeLoopEvents.push(event);
     reply.status(202).send({ accepted: true, eventCount: receivedBeeLoopEvents.length });
@@ -21,7 +22,7 @@ export function registerHarnessCallbacksRoutes(app: FastifyInstance, _productSto
       runId,
       type: "run.status.updated",
       payload: request.body,
-      receivedAt: new Date().toISOString(),
+      receivedAt: nowIso(),
     };
     receivedBeeLoopEvents.push(event);
     return { accepted: true, runId };

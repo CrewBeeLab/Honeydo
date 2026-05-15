@@ -1,7 +1,8 @@
 import type { FastifyInstance } from "fastify";
 import { PLANBEE_AGENT_TOOL_NAMES } from "../../internal-agent-tools/tool-names";
 import { listReceivedBeeLoopEvents } from "../harness-callbacks/routes";
-import type { PlanBeeProductStore } from "../../product-store/in-memory-product-store";
+import type { PlanBeeProductStore } from "../../product-store/product-store";
+import { apiError } from "../../shared/errors";
 
 export function registerDevRoutes(app: FastifyInstance, productStore: PlanBeeProductStore): void {
   app.get("/agent-package/planbee-agent", async () => {
@@ -25,7 +26,7 @@ export function registerDevRoutes(app: FastifyInstance, productStore: PlanBeePro
     const { planId } = request.params as { planId: string };
     const plan = productStore.actionPlans.get(planId);
     if (!plan) {
-      reply.status(404).send({ error: { code: "ACTION_PLAN_NOT_FOUND", message: "ActionPlan not found" } });
+      reply.status(404).send(apiError("ACTION_PLAN_NOT_FOUND", "ActionPlan not found"));
       return;
     }
     return { plan, prompt: "redacted", toolCalls: "redacted" };

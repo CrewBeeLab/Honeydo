@@ -9,7 +9,8 @@ import { registerDevRoutes } from "./modules/dev/routes";
 import { registerHarnessCallbacksRoutes } from "./modules/harness-callbacks/routes";
 import { registerTodosRoutes } from "./modules/todos/routes";
 import { registerInternalAgentToolsRoutes } from "./internal-agent-tools/routes";
-import { createInMemoryProductStore, type PlanBeeProductStore } from "./product-store/in-memory-product-store";
+import { createInMemoryProductStore } from "./product-store/in-memory-product-store";
+import type { PlanBeeProductStore } from "./product-store/product-store";
 
 const port = Number(process.env.PLANBEE_API_PORT ?? 4000);
 
