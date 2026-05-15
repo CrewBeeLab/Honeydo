@@ -1,4 +1,4 @@
-import { createWriteStream, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, openSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { spawn, spawnSync } from "node:child_process";
@@ -21,8 +21,8 @@ async function start() {
   const pids = [];
   for (const service of services) {
     const logPath = join(stateDir, service.log);
-    const stream = createWriteStream(logPath, { flags: "a" });
-    const child = spawn(service.command, service.args, { cwd: pathFromRoot(), shell: true, detached: true, stdio: ["ignore", stream, stream] });
+    const logFd = openSync(logPath, "a");
+    const child = spawn(service.command, service.args, { cwd: pathFromRoot(), shell: true, detached: true, stdio: ["ignore", logFd, logFd] });
     child.unref();
     pids.push({ name: service.name, pid: child.pid, log: logPath });
   }
