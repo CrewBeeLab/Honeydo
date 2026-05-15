@@ -4,6 +4,7 @@ export interface CouncilSkill {
   shortName: string;
   description: string;
   style: string;
+  disclaimer?: string;
   avatar: string;
 }
 

@@ -1,4 +1,5 @@
 import { Download, Edit3, Eye, Link as LinkIcon } from "lucide-react"
+import type { ReactNode } from "react"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Separator } from "@/components/ui/separator"
@@ -46,24 +47,27 @@ export function DocEditor({ doc, previewMode }: DocEditorProps) {
   return (
     <div className="pb-doc-reader">
       <MarkdownPreview>
-        <h1>{doc.title}</h1>
-        <h2>决策问题</h2>
-        <p>是否在 V0.6 中只围绕 Todos / Agent / Council / Docs 收敛？</p>
-        <h2>背景</h2>
-        <p>当前界面已经具备较完整的 Agent Workflow 能力，但对第一版产品来说信息结构仍需要保持轻量。</p>
-        <h2>关键判断</h2>
-        <blockquote>结论摘要：首页直接收敛到 Todos Workbench，把执行入口交给 Agent，而不是继续增加复杂后台入口。</blockquote>
-        <ul>
-          <li><strong>极简原则</strong>：用户目前最核心需求是“记录和管理可执行待办”。</li>
-          <li><strong>决策结论</strong>：首页直接显示 Todos Workbench，执行与判断分别交给 Agent 和 Council。</li>
-        </ul>
-        <h2>建议关联待办</h2>
-        <ul className="list-none space-y-3 pl-0">
-          <li className="flex items-center gap-3"><Checkbox checked readOnly /><span className="text-sm text-[var(--text-muted)] line-through">更新 Sidebar 导航菜单</span></li>
-          <li className="flex items-center gap-3"><Checkbox readOnly /><span className="text-sm text-[var(--text-primary)]">清理非核心主入口文案</span></li>
-          <li className="flex items-center gap-3"><Checkbox readOnly /><span className="text-sm text-[var(--text-primary)]">重新梳理 AppShell 路由兜底逻辑</span></li>
-        </ul>
+        {renderMarkdownPreview(doc.markdown, doc.title)}
       </MarkdownPreview>
     </div>
   )
+}
+
+function renderMarkdownPreview(markdown: string, fallbackTitle: string): ReactNode[] {
+  const lines = markdown.trim() ? markdown.split("\n") : [`# ${fallbackTitle}`, "", "暂无内容。"]
+  return lines.map((line, index) => {
+    const key = `${index}-${line}`
+    if (line.startsWith("# ")) return <h1 key={key}>{line.slice(2)}</h1>
+    if (line.startsWith("## ")) return <h2 key={key}>{line.slice(3)}</h2>
+    if (line.startsWith("> ")) return <blockquote key={key}>{line.slice(2)}</blockquote>
+    if (line.startsWith("- [x] ")) {
+      return <p key={key} className="flex items-center gap-3"><Checkbox checked readOnly /><span className="line-through text-[var(--text-muted)]">{line.slice(6)}</span></p>
+    }
+    if (line.startsWith("- [ ] ")) {
+      return <p key={key} className="flex items-center gap-3"><Checkbox readOnly /><span>{line.slice(6)}</span></p>
+    }
+    if (line.startsWith("- ")) return <li key={key}>{line.slice(2)}</li>
+    if (!line.trim()) return <div key={key} className="h-2" />
+    return <p key={key}>{line}</p>
+  })
 }

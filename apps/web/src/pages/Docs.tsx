@@ -5,12 +5,15 @@ import { DocList } from "@/components/product/docs/DocList"
 import { useDocsQuery } from "@/features/docs/hooks"
 
 export default function Docs() {
-  const [activeDocId, setActiveDocId] = useState("1")
+  const [activeDocId, setActiveDocId] = useState<string | undefined>()
   const [previewMode, setPreviewMode] = useState(true)
-  const { data: docs = [] } = useDocsQuery()
+  const docsQuery = useDocsQuery()
+  const docs = docsQuery.data ?? []
   const activeDoc = docs.find((doc) => doc.id === activeDocId) ?? docs[0]
 
-  if (!activeDoc) return <div className="p-8 text-sm text-[var(--text-muted)]">Loading documents...</div>
+  if (docsQuery.isLoading) return <div className="p-8 text-sm text-[var(--text-muted)]">Loading documents...</div>
+  if (docsQuery.isError) return <div className="p-8 text-sm text-[var(--danger)]">Docs failed to load. Check the API service and retry.</div>
+  if (!activeDoc) return <div className="p-8 text-sm text-[var(--text-muted)]">No documents yet. Generate one from Agent or Council, or create a manual note in a later iteration.</div>
 
   return (
     <DocumentLayout

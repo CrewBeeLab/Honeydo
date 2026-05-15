@@ -1,5 +1,5 @@
-import { useQuery } from "@tanstack/react-query"
-import { getAgentActionPlan, listDuplicateCandidates } from "./api"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { confirmAgentActionPlan, getAgentActionPlan, listDuplicateCandidates, sendAgentMessage, type SendAgentMessageInput } from "./api"
 
 export function useAgentSessionQuery() {
   return useQuery({
@@ -12,5 +12,19 @@ export function useDuplicateCandidatesQuery() {
   return useQuery({
     queryKey: ["agent", "duplicates"],
     queryFn: listDuplicateCandidates,
+  })
+}
+
+export function useSendAgentMessageMutation() {
+  return useMutation({
+    mutationFn: (input: SendAgentMessageInput) => sendAgentMessage(input),
+  })
+}
+
+export function useConfirmAgentActionPlanMutation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (planId: string) => confirmAgentActionPlan(planId),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["todos"] }),
   })
 }

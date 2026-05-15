@@ -1,5 +1,26 @@
+import type { AgentActionPlan as ApiAgentActionPlan, DuplicateMatch as ApiDuplicateMatch, TodoCandidate as ApiTodoCandidate } from "@planbee/shared"
+import { apiClient } from "@/lib/api-client"
 import { mockActionPlan, mockCandidates } from "./mock"
-import type { AgentActionPlan, ExtractionCandidate } from "./types"
+import type { AgentActionPlan, DuplicateMatch, ExtractionCandidate } from "./types"
+
+interface AgentMessageResponse {
+  sessionId: string;
+  reply: string;
+  cards: Array<{ type: string; payload: unknown }>;
+  actionPlanId?: string;
+}
+
+export interface SendAgentMessageInput {
+  sessionId: string;
+  message: string;
+}
+
+export interface SendAgentMessageResult {
+  reply: string;
+  actionPlan?: AgentActionPlan;
+  candidates: ExtractionCandidate[];
+  duplicates: DuplicateMatch[];
+}
 
 export async function getAgentActionPlan(): Promise<AgentActionPlan> {
   return mockActionPlan
@@ -7,4 +28,118 @@ export async function getAgentActionPlan(): Promise<AgentActionPlan> {
 
 export async function listDuplicateCandidates(): Promise<ExtractionCandidate[]> {
   return mockCandidates
+}
+
+export async function sendAgentMessage(input: SendAgentMessageInput): Promise<SendAgentMessageResult> {
+  const response = await apiClient<AgentMessageResponse>(`/agent/sessions/${input.sessionId}/messages`, {
+    method: "POST",
+    body: JSON.stringify({ message: input.message }),
+  })
+  const actionPlan = response.cards.find((card) => card.type === "action_plan")?.payload
+  const candidatePayload = response.cards.find((card) => card.type === "candidate_todo")?.payload
+  const duplicatePayload = response.cards.find((card) => card.type === "duplicate_check")?.payload
+  const candidates = getCandidatesFromPayload(candidatePayload)
+  return {
+    reply: response.reply,
+    actionPlan: isApiActionPlan(actionPlan) ? mapApiActionPlan(actionPlan) : undefined,
+    candidates: candidates.map(mapApiCandidate),
+    duplicates: getDuplicatesFromPayload(duplicatePayload).map((match) => mapApiDuplicate(match, candidates)),
+  }
+}
+
+export async function confirmAgentActionPlan(planId: string): Promise<AgentActionPlan> {
+  const plan = await apiClient<ApiAgentActionPlan>(`/agent/action-plans/${planId}/confirm`, { method: "POST" })
+  return mapApiActionPlan(plan)
+}
+
+function mapApiActionPlan(plan: ApiAgentActionPlan): AgentActionPlan {
+  return {
+    id: plan.id,
+    workspaceId: plan.workspaceId,
+    userId: "current-user",
+    userMessage: plan.userMessage,
+    understandingText: plan.understanding,
+    summary: plan.summary,
+    riskLevel: plan.riskLevel,
+    requiresConfirmation: plan.requiresConfirmation,
+    status: plan.status,
+    createdAt: plan.createdAt,
+    actions: plan.actions.map((action, index) => ({
+      id: action.id ?? `${action.type}_${index}`,
+      type: action.type,
+      previewText: action.previewText,
+      requiresReview: action.type !== "create_todo",
+      status: action.status,
+      error: action.error,
+    })),
+  }
+}
+
+function mapApiCandidate(candidate: ApiTodoCandidate): ExtractionCandidate {
+  return {
+    id: candidate.id,
+    workspaceId: "default",
+    kind: "todo",
+    title: candidate.title,
+    description: candidate.description,
+    priorityGuess: candidate.priority ? { id: `priority_${candidate.priority}`, code: candidate.priority, name: candidate.priority, rank: priorityRank(candidate.priority) } : undefined,
+    typeGuess: candidate.type ? { id: `type_${candidate.type}`, name: candidate.type } : undefined,
+    rawText: candidate.sourceRawText,
+    confidence: candidate.confidence,
+    status: candidate.status === "duplicate" ? "duplicate" : candidate.status,
+    createdAt: new Date().toISOString(),
+  }
+}
+
+function mapApiDuplicate(match: ApiDuplicateMatch, candidates: ApiTodoCandidate[]): DuplicateMatch {
+  const candidate = candidates.find((item) => item.duplicateMatches?.some((duplicate) => duplicate.existingTodoId === match.existingTodoId))
+  return {
+    candidateId: candidate?.id,
+    candidateTitle: candidate?.title ?? "候选待办",
+    existingTodoId: match.existingTodoId,
+    existingTitle: match.existingTitle ?? match.existingTodoId,
+    similarity: match.similarity,
+    reason: match.reason,
+    suggestedAction: match.suggestedAction,
+  }
+}
+
+function getCandidatesFromPayload(payload: unknown): ApiTodoCandidate[] {
+  if (!payload || typeof payload !== "object") return []
+  const value = payload as { candidates?: unknown }
+  return Array.isArray(value.candidates) ? value.candidates.filter(isApiTodoCandidate) : []
+}
+
+function getDuplicatesFromPayload(payload: unknown): ApiDuplicateMatch[] {
+  if (!payload || typeof payload !== "object") return []
+  const value = payload as { matches?: unknown }
+  return Array.isArray(value.matches) ? value.matches.filter(isApiDuplicateMatch) : []
+}
+
+function isApiTodoCandidate(value: unknown): value is ApiTodoCandidate {
+  if (!value || typeof value !== "object") return false
+  const candidate = value as Partial<ApiTodoCandidate>
+  return typeof candidate.id === "string" && typeof candidate.title === "string" && typeof candidate.sourceRawText === "string" && typeof candidate.confidence === "number"
+}
+
+function isApiDuplicateMatch(value: unknown): value is ApiDuplicateMatch {
+  if (!value || typeof value !== "object") return false
+  const match = value as Partial<ApiDuplicateMatch>
+  return typeof match.existingTodoId === "string" && typeof match.similarity === "number" && typeof match.reason === "string"
+}
+
+function priorityRank(priority: ApiTodoCandidate["priority"]): number {
+  switch (priority) {
+    case "P1": return 1
+    case "P2": return 2
+    case "P3": return 3
+    case "P4": return 4
+    default: return 99
+  }
+}
+
+function isApiActionPlan(value: unknown): value is ApiAgentActionPlan {
+  if (!value || typeof value !== "object") return false
+  const candidate = value as Partial<ApiAgentActionPlan>
+  return typeof candidate.id === "string" && Array.isArray(candidate.actions) && typeof candidate.understanding === "string"
 }

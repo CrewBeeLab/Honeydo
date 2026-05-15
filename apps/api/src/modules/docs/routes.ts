@@ -135,6 +135,12 @@ export function registerDocsRoutes(app: FastifyInstance, productStore: PlanBeePr
       updatedAt: nowIso(),
     };
     productStore.docs.set(doc.id, updated);
+
+    const todo = productStore.todos.get(todoId);
+    if (todo) {
+      productStore.todos.set(todo.id, { ...todo, linkedDocIds: todo.linkedDocIds.filter((id) => id !== doc.id), updatedAt: nowIso() });
+    }
+
     return updated;
   });
 }

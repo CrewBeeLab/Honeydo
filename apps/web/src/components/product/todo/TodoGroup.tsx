@@ -7,9 +7,10 @@ interface TodoGroupProps {
   todos: TodoItem[];
   tone?: "priority" | "type";
   onSelect?: (todo: TodoItem) => void;
+  onComplete?: (todo: TodoItem) => void;
 }
 
-export function TodoGroup({ title, todos, tone = "type", onSelect }: TodoGroupProps) {
+export function TodoGroup({ title, todos, tone = "type", onSelect, onComplete }: TodoGroupProps) {
   if (todos.length === 0) return null
 
   return (
@@ -27,7 +28,7 @@ export function TodoGroup({ title, todos, tone = "type", onSelect }: TodoGroupPr
         </h2>
       )}
       <div className="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] items-start gap-4">
-        {todos.map((todo) => <TodoCard key={todo.id} todo={todo} onSelect={onSelect} />)}
+        {todos.map((todo) => <TodoCard key={todo.id} todo={todo} onSelect={onSelect} onComplete={onComplete} />)}
       </div>
     </section>
   )

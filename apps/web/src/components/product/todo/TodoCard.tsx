@@ -8,16 +8,25 @@ interface TodoCardProps {
   key?: Key;
   todo: TodoItem;
   onSelect?: (todo: TodoItem) => void;
+  onComplete?: (todo: TodoItem) => void;
 }
 
-export function TodoCard({ todo, onSelect }: TodoCardProps) {
+export function TodoCard({ todo, onSelect, onComplete }: TodoCardProps) {
+  const linkedDocsCount = todo.linkedDocIds?.length ?? 0
+
   return (
     <div
       className="pb-todo-card cursor-pointer"
       data-priority={todo.priority?.code}
       onClick={() => onSelect?.(todo)}
     >
-      <Checkbox className="mt-0.5 bg-transparent hover:border-[var(--pb-honey-strong)]" aria-label={`Mark ${todo.title} as done`} />
+      <Checkbox
+        checked={todo.status === "done"}
+        className="mt-0.5 bg-transparent hover:border-[var(--pb-honey-strong)]"
+        aria-label={`Mark ${todo.title} as done`}
+        onClick={(event) => event.stopPropagation()}
+        onChange={() => onComplete?.(todo)}
+      />
       <div className="min-w-0">
         <h3 className="pb-todo-title">{todo.title}</h3>
         {todo.description && <p className="pb-todo-desc line-clamp-1">{todo.description}</p>}
@@ -31,6 +40,7 @@ export function TodoCard({ todo, onSelect }: TodoCardProps) {
           {todo.category && <span>{todo.category.name}</span>}
           {todo.type && <span>{todo.type.name}</span>}
           {todo.createdVia === "agent" && <span className="is-priority">🤖 Agent</span>}
+          {linkedDocsCount > 0 && <span>{linkedDocsCount} Docs</span>}
         </div>
       </div>
     </div>

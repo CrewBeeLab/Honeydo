@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { Download } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { PageHeader } from "@/components/layout/PageHeader"
@@ -16,6 +16,12 @@ export default function Council() {
   const [chatInput, setChatInput] = useState("")
   const activeSkill = skills.find((skill) => skill.id === activeSkillId) ?? skills[0]
 
+  useEffect(() => {
+    if (skills.length > 0 && !skills.some((skill) => skill.id === activeSkillId)) {
+      setActiveSkillId(skills[0].id)
+    }
+  }, [activeSkillId, skills])
+
   return (
     <ChatLayout
       header={(
@@ -31,6 +37,7 @@ export default function Council() {
       composer={<AgentComposer value={chatInput} onChange={setChatInput} placeholder="描述你面临的问题..." showAttach={false} />}
     >
       <AgentMessage role="agent">Hello, I act as an analytical lens focusing on <strong className="font-medium text-[var(--text-primary)]">{activeSkill?.description}</strong>.<p className="mt-2 text-[13px] text-[var(--text-tertiary)]">Please share your product or business challenge.</p></AgentMessage>
+      {activeSkill?.disclaimer && <AgentMessage role="system">{activeSkill.disclaimer}</AgentMessage>}
       {mockCouncilMessages.map((message) => <div key={message.id}><CouncilMessage message={message} skill={activeSkill} /></div>)}
     </ChatLayout>
   )

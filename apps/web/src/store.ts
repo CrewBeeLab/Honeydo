@@ -14,6 +14,7 @@ interface AppState {
   selectedItem: WorkItem | null;
   openAgentPanel: () => void;
   openItemDetail: (item: WorkItem) => void;
+  updateSelectedItem: (item: WorkItem) => void;
   closeRightPanel: () => void;
 }
 
@@ -46,5 +47,6 @@ export const useAppStore = create<AppState>((set) => ({
   selectedItem: null,
   openAgentPanel: () => set({ rightPanelOpen: true, rightPanelContent: 'agent', selectedItem: null }),
   openItemDetail: (item) => set({ rightPanelOpen: true, rightPanelContent: 'detail', selectedItem: item }),
+  updateSelectedItem: (item) => set({ selectedItem: item }),
   closeRightPanel: () => set({ rightPanelOpen: false, rightPanelContent: null, selectedItem: null }),
 }));

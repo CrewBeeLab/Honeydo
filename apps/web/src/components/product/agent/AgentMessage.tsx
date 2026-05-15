@@ -1,7 +1,8 @@
-import type { ReactNode } from "react"
+import type { Key, ReactNode } from "react"
 import { cn } from "@/lib/utils"
 
 interface AgentMessageProps {
+  key?: Key;
   role: "user" | "agent" | "system";
   children: ReactNode;
   timestamp?: string;

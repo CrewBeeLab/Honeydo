@@ -12,5 +12,12 @@ export default defineConfig(() => {
         '@planbee/shared': path.resolve(__dirname, '../../packages/shared/src/index.ts'),
       },
     },
+    server: {
+      proxy: {
+        '/api': 'http://localhost:4000',
+        '/internal': 'http://localhost:4000',
+        '/dev/api': 'http://localhost:4000',
+      },
+    },
   };
 });

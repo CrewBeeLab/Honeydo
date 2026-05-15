@@ -57,7 +57,10 @@ export interface WorkItem {
   startAt?: string;
   reminderAt?: string;
   links?: ItemLink[];
+  linkedDocIds?: string[];
   sourceRawText?: string;
+  sourceSessionId?: string;
+  sourceDocId?: string;
   createdVia: 'manual' | 'agent' | 'import' | 'api';
   createdAt: string;
   updatedAt: string;
@@ -100,6 +103,8 @@ export interface AgentPlannedAction {
   type: string;
   previewText: string;
   requiresReview?: boolean;
+  status?: 'pending' | 'executed' | 'failed';
+  error?: string;
 }
 
 export interface AgentActionPlan {
