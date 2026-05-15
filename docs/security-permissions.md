@@ -1,4 +1,4 @@
-# PlanBee Security and Permission Model v0.2
+# PlanBee Security and Permission Model v0.3
 
 ## 1. Red lines
 
@@ -44,6 +44,8 @@ The current scaffold validates service token when `PLANBEE_AGENT_TOOL_TOKEN` is 
 
 Agent tools may create pending ActionPlans only. User confirmation is required before product writes.
 
+Agent behavior settings are frontend/user-facing configuration only. `writeConfirmationRequired` is a hard product invariant and must remain `true`; the Agent Tool API must not expose settings mutation tools.
+
 High-risk operations require stronger UI:
 
 - delete Todo: second confirmation; archive is preferred default
@@ -62,3 +64,15 @@ Public ingress must block `/internal/*`. Only in-cluster BeeLoop services may re
 ```
 
 Developer APIs under `/dev/api/v1/*` require Settings Developer Mode and must redact prompt/tool/run secrets.
+
+## 6. Current scaffold safeguards
+
+The framework scaffold currently enforces these safety boundaries in code:
+
+- Internal Agent tools validate service token when `PLANBEE_AGENT_TOOL_TOKEN` is configured.
+- Internal Agent tools reject non-`planbee-agent` callers and duplicate idempotency keys.
+- Agent tools do not expose direct product-write tools or `action_plans.execute_confirmed`.
+- Settings Agent behavior updates keep `writeConfirmationRequired=true` and clamp unsafe dedupe thresholds.
+- Council skill settings only toggle skill enablement in the scaffold and do not grant Todo mutation capability.
+
+Production work still needs signed capability tokens, workspace authorization, persistent audit logs, callback signatures and ingress enforcement.

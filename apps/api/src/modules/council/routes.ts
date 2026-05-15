@@ -12,11 +12,6 @@ export function registerCouncilRoutes(app: FastifyInstance, productStore: PlanBe
     reply.status(201).send({ id: `council_${Date.now()}`, mode: "decision-skill" });
   });
 
-  app.post("/messages", async (request) => {
-    const sessionId = (request.body as { sessionId?: string }).sessionId ?? `council_${Date.now()}`;
-    return createCouncilSkillResponse(sessionId, request);
-  });
-
   app.post("/sessions/:sessionId/messages", async (request) => {
     const { sessionId } = request.params as { sessionId: string };
     return createCouncilSkillResponse(sessionId, request);

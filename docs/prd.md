@@ -2,7 +2,7 @@
 
 Version: v0.4 PRD baseline
 
-This repository uses the PRD as an engineering contract for the unified PlanBee framework. The goal is not to implement every behavior in the first scaffold, but every module, route family, data contract, and red line must have a clear owner and no framework decision may contradict the PRD or the v0.2 backend architecture.
+This repository uses the PRD as an engineering contract for the unified PlanBee framework. The goal is not to implement every behavior in the first scaffold, but every module, route family, data contract, and red line must have a clear owner and no framework decision may contradict the PRD or the v0.3 backend architecture.
 
 ## Product scope
 

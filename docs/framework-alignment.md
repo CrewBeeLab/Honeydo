@@ -36,7 +36,9 @@ docs                     Product and architecture source of truth
 5. The ActionPlan executor is the only write path for confirmed Agent actions.
 6. Council endpoints must not return Todo write ActionPlans.
 7. `/api/v1/*` is canonical; legacy `/api/*` aliases must not be reintroduced.
-8. `apps/worker` may run PlanBee async jobs, but must not host BeeLoop run-loop or PI runtime code.
+8. Agent and Council message creation must remain session-scoped: `/api/v1/agent/sessions/:sessionId/messages` and `/api/v1/council/sessions/:sessionId/messages`.
+9. Settings APIs may expose Agent behavior and Council skill enablement to the frontend, but Agent tools may only read taxonomy and must not mutate settings.
+10. `apps/worker` may run PlanBee async jobs, but must not host BeeLoop run-loop or PI runtime code.
 
 ## Agent package rules
 

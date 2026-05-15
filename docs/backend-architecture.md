@@ -1,6 +1,6 @@
-# PlanBee Backend Framework Design v0.2
+# PlanBee Backend Framework Design v0.3
 
-Version: v0.2  
+Version: v0.3 framework/document alignment  
 Scope: PlanBee repository only. BeeLoop is an external reusable Agent Harness repository and is not implemented in this project.
 
 ## 0. Final architecture
@@ -42,6 +42,12 @@ Core rule: **PlanBee Backend owns business data. BeeLoop runs agents. Agent writ
 | Observability target | OpenTelemetry + structured logs |
 
 The current API uses an in-memory store as a framework scaffold, but the HTTP shell is already Fastify and all persistent state belongs behind `packages/db` / future repositories.
+
+Status labels used in this repository:
+
+- `framework`: route/type/module exists with the correct product boundary.
+- `mock`: in-memory or static behavior used to keep the framework executable.
+- `target`: documented production contract that is not fully implemented yet.
 
 ## 2. Repository boundary
 
@@ -90,7 +96,7 @@ apps/api/src/
 │  ├─ agent/                       Agent chat BFF and SSE boundary
 │  ├─ action-plans/                Confirm/cancel/revise/get ActionPlans
 │  ├─ council/                     Advisory skill chat, no Todo writes
-│  ├─ settings/                    Priority/type/Agent behavior settings
+│  ├─ settings/                    Priority/type/Agent behavior/Council skill settings
 │  ├─ dev/                         Developer Mode debug APIs
 │  └─ harness-callbacks/           BeeLoop callbacks
 ├─ internal-agent-tools/            Capability-oriented tool API
@@ -146,9 +152,15 @@ GET    /api/v1/settings/types
 POST   /api/v1/settings/types
 PATCH  /api/v1/settings/types/{typeId}
 DELETE /api/v1/settings/types/{typeId}
+GET    /api/v1/settings/agent-behavior
+PATCH  /api/v1/settings/agent-behavior
+GET    /api/v1/settings/council-skills
+PATCH  /api/v1/settings/council-skills/{skillId}
 ```
 
 Frontend APIs are UI/resource-oriented. They must not return service tokens, hidden prompts, model provider keys, raw package contents or internal tool credentials.
+
+Agent and Council message submission is intentionally session-scoped. Top-level `/api/v1/agent/messages` and `/api/v1/council/messages` aliases are not canonical framework routes.
 
 ## 6. Internal Agent Tool API
 
@@ -179,6 +191,8 @@ X-Idempotency-Key: run_123:tool_call_456
 ```
 
 The Agent Tool API intentionally does **not** expose `todos.create`, `todos.update`, `todos.delete`, `settings.update`, `database.query`, `shell.exec`, `fs.read`, `fs.write`, or `action_plans.execute_confirmed`.
+
+Settings exposed to PlanBeeAgent are read-only taxonomy/tool context. Settings mutation remains a frontend user action and must not be exposed through Agent tools.
 
 ## 7. ActionPlan safety boundary
 
@@ -267,7 +281,7 @@ Ingress must block `/internal/*` from public access.
 
 ## 12. Acceptance checklist
 
-The PlanBee repo is aligned with v0.2 when:
+The PlanBee repo is aligned with v0.3 when:
 
 1. Web/API/Worker live in this repo; BeeLoop implementation does not.
 2. API shell is Fastify and canonical frontend calls use `/api/v1/*`.
@@ -276,3 +290,18 @@ The PlanBee repo is aligned with v0.2 when:
 5. Docs explicitly state BeeLoop is external, PlanBee owns product data and ActionPlan gates writes.
 6. K3s/Helm/Caddy deployment docs and skeleton exist without embedding BeeLoop code.
 7. Diagnostics, tests and build pass for the current PlanBee scaffold.
+
+## 13. Current implementation state
+
+The v0.3 scaffold currently aligns as follows:
+
+| Area | Current state | Production gap |
+| --- | --- | --- |
+| Web/API/Worker repository split | framework | none for repo boundary |
+| Frontend API namespace | framework/mock | persistence and full UI integration |
+| Internal Agent Tool API namespace | framework/mock | capability token enforcement and audit log persistence |
+| ActionPlan confirmation executor | framework/tested | more action types, idempotent repository writes, second-confirm flows |
+| Settings Agent behavior and Council skill APIs | framework/mock | persistent workspace settings and developer-mode guards |
+| BeeLoop / PI integration | contract/client scaffold | real run streaming, resume, callback signatures and run trace persistence |
+| DB schema | framework | migrations, repositories and seed data |
+| Worker queues | scaffold | Redis/BullMQ processors |

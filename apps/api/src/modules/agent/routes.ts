@@ -9,11 +9,6 @@ export function registerAgentRoutes(app: FastifyInstance, productStore: PlanBeeP
     reply.status(201).send({ id: `session_${Date.now()}`, mode: "todo-agent" });
   });
 
-  app.post("/messages", async (request, reply) => {
-    const body = request.body as { sessionId?: string; message?: string };
-    return createPendingTodoPlanFromAgentMessage(productStore, body.sessionId ?? `session_${Date.now()}`, request, reply);
-  });
-
   app.get("/sessions/:sessionId", async (request) => {
     const { sessionId } = request.params as { sessionId: string };
     return { id: sessionId, mode: "todo-agent" };

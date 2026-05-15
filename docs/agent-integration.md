@@ -1,4 +1,4 @@
-# BeeLoop Integration Contract v0.2
+# BeeLoop Integration Contract v0.3
 
 BeeLoop is CrewBeeLab's external reusable Agent Harness repository. PlanBee does not implement BeeLoop in this repo and does not import PI directly.
 
@@ -48,7 +48,7 @@ Run creation shape:
   "packageRef": {
     "source": "planbee-repo",
     "path": "agent/planbee-agent",
-    "version": "0.2.0"
+    "version": "0.3.0"
   },
   "callbackUrl": "http://planbee-api/internal/harness-callbacks/v1/runs/run_123/events"
 }

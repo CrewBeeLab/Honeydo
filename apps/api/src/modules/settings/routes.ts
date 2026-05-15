@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import type { PriorityConfig, TypeConfig } from "@planbee/shared";
+import type { AdvisorSkill, PriorityConfig, TypeConfig } from "@planbee/shared";
 import type { PlanBeeProductStore } from "../../product-store/in-memory-product-store";
 
 const priorities: PriorityConfig[] = [
@@ -16,11 +16,31 @@ const types: TypeConfig[] = [
   { id: "type决策", name: "决策", sortOrder: 4 },
 ];
 
-const defaultAgentBehavior = { dedupeThreshold: 0.82, writeConfirmationRequired: true };
+interface AgentBehaviorSettings {
+  dedupeThreshold: number;
+  writeConfirmationRequired: true;
+  deleteSecondConfirm: boolean;
+}
+
+const MIN_DEDUPE_THRESHOLD = 0.6;
+
+let agentBehavior: AgentBehaviorSettings = {
+  dedupeThreshold: 0.82,
+  writeConfirmationRequired: true,
+  deleteSecondConfirm: true,
+};
 
 export function registerSettingsRoutes(app: FastifyInstance, productStore: PlanBeeProductStore): void {
   app.get("/", async () => {
-    return { priorities, types, agentBehavior: defaultAgentBehavior };
+    return { priorities, types, agentBehavior };
+  });
+
+  app.patch("/", async (request) => {
+    const body = request.body as { agentBehavior?: Partial<AgentBehaviorSettings> };
+    if (body.agentBehavior) {
+      agentBehavior = mergeAgentBehaviorSettings(body.agentBehavior);
+    }
+    return { priorities, types, agentBehavior };
   });
 
   app.get("/priorities", async () => {
@@ -31,8 +51,31 @@ export function registerSettingsRoutes(app: FastifyInstance, productStore: PlanB
     return { items: types };
   });
 
-  app.patch("/", async () => {
-    return { priorities, types, agentBehavior: defaultAgentBehavior };
+  app.get("/agent-behavior", async () => {
+    return agentBehavior;
+  });
+
+  app.patch("/agent-behavior", async (request) => {
+    agentBehavior = mergeAgentBehaviorSettings(request.body as Partial<AgentBehaviorSettings>);
+    return agentBehavior;
+  });
+
+  app.get("/council-skills", async () => {
+    return { items: Array.from(productStore.skills.values()) };
+  });
+
+  app.patch("/council-skills/:skillId", async (request, reply) => {
+    const { skillId } = request.params as { skillId: string };
+    const skill = productStore.skills.get(skillId);
+    if (!skill) {
+      reply.status(404).send({ error: { code: "SKILL_NOT_FOUND", message: "Council skill not found" } });
+      return;
+    }
+
+    const body = request.body as Partial<Pick<AdvisorSkill, "enabled">>;
+    const updated = { ...skill, enabled: body.enabled ?? skill.enabled };
+    productStore.skills.set(skill.id, updated);
+    return updated;
   });
 
   app.patch("/priorities", async (request) => {
@@ -82,4 +125,13 @@ export function registerSettingsRoutes(app: FastifyInstance, productStore: PlanB
     const [removed] = types.splice(index, 1);
     return removed;
   });
+}
+
+function mergeAgentBehaviorSettings(input: Partial<AgentBehaviorSettings>): AgentBehaviorSettings {
+  const dedupeThreshold = typeof input.dedupeThreshold === "number" ? Math.max(input.dedupeThreshold, MIN_DEDUPE_THRESHOLD) : agentBehavior.dedupeThreshold;
+  return {
+    dedupeThreshold,
+    writeConfirmationRequired: true,
+    deleteSecondConfirm: input.deleteSecondConfirm ?? agentBehavior.deleteSecondConfirm,
+  };
 }

@@ -1,4 +1,4 @@
-# PlanBee API Contracts v0.2
+# PlanBee API Contracts v0.3
 
 This document defines PlanBee-owned APIs. BeeLoop APIs are external and documented only as integration expectations.
 
@@ -61,6 +61,8 @@ POST   /api/v1/agent/action-plans/{planId}/revise
 
 Only PlanBee Backend executes confirmed ActionPlans. Agent Tool API cannot execute final writes.
 
+`POST /api/v1/agent/sessions/{sessionId}/messages` is the canonical Agent message entry. Top-level `/api/v1/agent/messages` aliases are not part of the framework contract.
+
 ### Council
 
 ```http
@@ -75,6 +77,8 @@ POST   /api/v1/council/sessions/{sessionId}/summarize/save  # target contract
 
 Council must not create Todo ActionPlans or mutate Todos.
 
+`POST /api/v1/council/sessions/{sessionId}/messages` is the canonical Council message entry. Top-level `/api/v1/council/messages` aliases are not part of the framework contract.
+
 ### Settings
 
 ```http
@@ -86,13 +90,15 @@ GET    /api/v1/settings/types
 POST   /api/v1/settings/types
 PATCH  /api/v1/settings/types/{typeId}
 DELETE /api/v1/settings/types/{typeId}
-GET    /api/v1/settings/agent-behavior       # target contract
-PATCH  /api/v1/settings/agent-behavior       # target contract
-GET    /api/v1/settings/council-skills       # target contract
-PATCH  /api/v1/settings/council-skills/{id}  # target contract
+GET    /api/v1/settings/agent-behavior
+PATCH  /api/v1/settings/agent-behavior
+GET    /api/v1/settings/council-skills
+PATCH  /api/v1/settings/council-skills/{id}
 ```
 
 Agent may read taxonomy through `settings.get_taxonomy` only. Agent cannot update settings.
+
+Agent behavior settings must keep `writeConfirmationRequired=true`. The framework may clamp unsafe thresholds upward rather than accepting a configuration that weakens the confirmation/dedupe boundary.
 
 ## 3. Internal Agent Tool API
 
