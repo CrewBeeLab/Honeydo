@@ -4,7 +4,9 @@ dist/
 dist-api/
 dist-worker/
 coverage/
+reports/ci/
 .DS_Store
 *.log
+.planbee-preview/
 .env*
 !.env.example

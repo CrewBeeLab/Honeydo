@@ -1,0 +1,52 @@
+name: PlanBee CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Discover repository
+        run: npm run ci:discover
+
+      - name: Check environment
+        run: npm run ci:doctor
+
+      - name: Static quality
+        run: npm run ci:static
+
+      - name: Product guards
+        run: npm run ci:product
+
+      - name: Agent boundary guards
+        run: npm run ci:contracts
+
+      - name: Tests
+        run: npm run ci:test
+
+      - name: Implementation report
+        if: always()
+        run: npm run ci:report
+
+      - name: Upload CI reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: planbee-ci-reports
+          path: reports/ci
