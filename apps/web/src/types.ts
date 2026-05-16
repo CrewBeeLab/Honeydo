@@ -96,6 +96,7 @@ export type AgentActionPlanStatus =
   | 'executing'
   | 'executed'
   | 'cancelled'
+  | 'expired'
   | 'failed';
 
 export interface AgentPlannedAction {

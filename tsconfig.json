@@ -24,6 +24,12 @@
       ],
       "@planbee/policy-contracts/*": [
         "./packages/policy-contracts/src/*"
+      ],
+      "@planbee/repositories": [
+        "./packages/repositories/src/index.ts"
+      ],
+      "@planbee/repositories/*": [
+        "./packages/repositories/src/*"
       ]
     },
     "esModuleInterop": true,

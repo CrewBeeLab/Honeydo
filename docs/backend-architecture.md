@@ -3,6 +3,8 @@
 Version: v0.3 framework/document alignment  
 Scope: PlanBee repository only. BeeLoop is an external reusable Agent Harness repository and is not implemented in this project.
 
+Canonical full V0.3 framework baseline: [`docs/backend-framework-v0.3.md`](./backend-framework-v0.3.md). This file is the compact backend/API/Harness boundary summary.
+
 ## 0. Final architecture
 
 PlanBee is an Agent-native Web App with a controlled product backend:

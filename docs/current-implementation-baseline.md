@@ -7,13 +7,13 @@
 
 | 区域 | 当前状态 | 说明 |
 | --- | --- | --- |
-| Web 产品界面 | scaffold + 部分 implemented UI | React/Vite 应用已能渲染 Todos、Agent、Council、Docs、Settings 路由；Todos / Docs / Council skill / Agent message 已开始通过 feature adapter 连接 Fastify API，部分页面内容仍保留 mock 或 scaffold。 |
+| Web 产品界面 | scaffold + 部分 implemented UI | React/Vite 应用已能渲染 Todos、Agent、Council、Docs、Settings 路由；Todos / Agent / Council / Docs / Settings 已开始通过 feature adapter 连接 Fastify API，部分页面内容仍保留 mock 或 scaffold。 |
 | API 服务 | implemented scaffold | Fastify 服务已注册产品 API、内部 Agent Tool API、Harness callback 和 dev API；数据存储为进程内 `Map`。 |
 | ActionPlan 写入门禁 | partially implemented | Agent 消息会生成 `pending_confirmation` ActionPlan；确认后可执行 `create_todo`。其他 action type 目前返回 failed。 |
 | Dedupe | scaffold | 只做标题完全一致匹配，返回固定相似度 `0.95`。 |
-| Docs | partially implemented | API 支持 MarkdownDocument CRUD、聊天草稿和 Todo 链接；Web 文档列表和编辑/预览内容已读取 API，但创建、保存、关联交互仍是 scaffold。 |
-| Council | scaffold | API 返回启用的 skill，并生成固定建议文本；Council 不写 Todo。 |
-| Settings | partially implemented | 后端维护内存态 priority/type/agent behavior；Web Settings 仍是静态 UI。 |
+| Docs | partially implemented | API 支持 MarkdownDocument CRUD、聊天草稿和 Todo 链接；Web 支持文档列表、创建手动笔记、编辑保存、轻量预览和复制 Markdown；Todo 关联仍主要通过 Todo 详情入口。 |
+| Council | scaffold + API-backed UI | API 返回启用的 skill，并生成固定建议文本；Web 可向 session 发送消息并将对话保存为 `sourceType=decision_council` 的 Doc；Council 不写 Todo。 |
+| Settings | partially implemented | 后端维护内存态 priority/type/agent behavior/Council skill settings；Web Settings 已连接 Settings API，可编辑 taxonomy、Agent behavior 和 Council skill enablement；Developer Mode 仍是本地 UI gate。 |
 | BeeLoop 集成 | scaffold | `BeeLoopClient` 和 PlanBeeAgent package 文件存在；没有在主 API 流程中真正驱动外部 BeeLoop。 |
 | Worker | scaffold | 只暴露计划队列名并打印 ready 日志，没有消费队列。 |
 | DB / 部署 | planned boundary | Prisma schema、Helm chart、Caddy/K3s helper 存在，但当前运行态未接入持久化 DB 或真实 chart template。 |
@@ -46,6 +46,7 @@ PlanBee/
     shared/                      共享 DTO / domain type
     api-client/                  通用 fetch client boundary
     db/                          Prisma/PostgreSQL schema boundary
+    repositories/                Repository interface boundary for V0.3 PostgreSQL migration
     policy-contracts/            Agent capability / permission type boundary
     ui-contracts/                Agent chat card contract README
   agent/planbee-agent/           PlanBeeAgent SaaA package manifest、prompts、tools、policies、cards、evals
@@ -104,21 +105,26 @@ PlanBee/
   - ActionPlan 可通过 `/api/v1/agent/action-plans/:planId/confirm` 确认执行，并刷新 Todos query。
 - `pages/Council.tsx`
   - 使用 `useCouncilSessionQuery()` 读取 API skill 列表；失败或未加载时 fallback 到 mock。
-  - 渲染 skill tabs、免责声明、固定欢迎消息和 mock council messages。
-  - “Summarize to Doc” 是 UI scaffold。
+  - 渲染 skill tabs、免责声明、固定欢迎消息和 API-backed council messages。
+  - composer 调用 `/api/v1/council/sessions/:sessionId/messages`；API 当前仍返回固定建议文本。
+  - “Summarize to Doc” 调用 Docs create mutation，保存 `sourceType=decision_council` 的 MarkdownDocument。
 - `pages/Docs.tsx`
   - 使用 `useDocsQuery()` 读取 API docs。
   - 渲染文档列表、编辑器和基于当前 markdown 内容的轻量 preview toggle。
+  - 支持创建手动笔记、编辑保存和复制当前 Markdown。
 - `pages/Settings.tsx`
-  - 静态 Settings UI：User Profile、Agent Preferences、Developer Mode。
-  - 当前没有调用后端 settings API。
+  - 使用 Settings feature hooks 读取 `/api/v1/settings/` 和 `/api/v1/settings/council-skills`。
+  - 支持保存 priority 名称/默认项、创建/更新/删除 type、更新 dedupe threshold 与 delete second confirm、启停 Council skill。
+  - `writeConfirmationRequired` 在 UI 中只读锁定；后端仍强制该值为 true。
+  - Developer Mode 仍是本地 UI gate，没有新增普通 Harness 导航入口。
 
 ### 4.3 前端数据层现状
 
 - `features/todos/api.ts`：通过 `apiClient` 调用 `/api/v1/todos/`，在 feature 边界把后端 `TodoItem` 映射为前端 `WorkItem`；支持 list/create/update/complete/archive。
 - `features/agent/api.ts`：保留部分 mock helper，同时新增 Agent message submit、candidate/duplicate card 解析与 ActionPlan confirm API adapter。
-- `features/docs/api.ts`：通过 `apiClient` 调用 `/api/v1/docs/`，将后端 `MarkdownDocument` 映射为前端 Doc view model；支持 link/unlink Todo。
-- `features/council/api.ts`：通过 `apiClient` 调用 `/api/v1/council/skills`，将 `AdvisorSkill` 映射为 Council skill view model。
+- `features/docs/api.ts`：通过 `apiClient` 调用 `/api/v1/docs/`，将后端 `MarkdownDocument` 映射为前端 Doc view model；支持 create/update/link/unlink Todo。
+- `features/council/api.ts`：通过 `apiClient` 调用 `/api/v1/council/skills` 和 `/api/v1/council/sessions/:sessionId/messages`，将后端 skill / message response 映射为前端 Council view model。
+- `features/settings/api.ts` / `hooks.ts` / `types.ts`：通过 `apiClient` 调用 Settings priority/type/agent behavior/Council skill endpoints，并用 TanStack Query 管理缓存刷新。
 - `apps/web/src/lib/api-client.ts` 和 `packages/api-client/src/index.ts` 都提供了 `apiClient<T>()` fetch wrapper；当前 Web feature 使用的是 `apps/web/src/lib/api-client.ts`。
 - `apps/web/vite.config.ts` 已为开发环境配置 `/api`、`/internal`、`/dev/api` 代理到 `localhost:4000`。
 
@@ -415,7 +421,13 @@ Dev API：`apps/api/src/modules/dev/routes.ts`
 
 当前 API 没有接入 Prisma Client；schema 是 planned persistence boundary。
 
-### 6.5 `packages/ui-contracts`
+### 6.5 `packages/repositories`
+
+当前是 V0.3 Milestone 1 的 Repository interface boundary，定义 Todo、Doc、Chat、ActionPlan、AgentRun、Dedupe、Settings、Audit 和 Idempotency repository contracts。
+
+当前限制：尚未实现 PrismaRepositoryBundle；API 仍使用 `PlanBeeProductStore` in-memory scaffold。该包用于约束后续从 Map store 迁移到 PostgreSQL repository 的接口，不代表数据库已接入运行态。
+
+### 6.6 `packages/ui-contracts`
 
 当前只有 `cards/README.md`，说明 Agent chat cards 家族：
 
@@ -532,12 +544,11 @@ Manifest 当前声明：
 
 以下是当前实现与目标产品边界之间的事实差距，不代表本文件已要求实现：
 
-1. Web 已开始通过 feature adapter 贯通真实 API，但 Settings 页面、Council 聊天消息、Docs 创建/保存和 Agent 候选编辑/重复处理决策仍是 scaffold / mock。
+1. Web 已开始通过 feature adapter 贯通真实 API；Agent 候选编辑、重复处理决策、Docs 关联管理和 Developer Mode 诊断入口仍是 scaffold / mock。
 2. API 使用内存 store，尚未接入 Prisma/PostgreSQL。
 3. Agent route 没有真正调用 BeeLoop；PlanBeeAgent package 还只是 contract/scaffold。
 4. Dedupe 只有标题完全一致规则，没有 embedding/vector similarity。
 5. Worker 只有队列名称，没有异步任务系统。
 6. Internal Agent Tool guard 只有 token、agentId 和内存 idempotency；没有真实 capability token 校验。
 7. ActionPlan executor 只支持 `create_todo`。
-8. Settings Web 页面未连接 Settings API。
-9. Helm chart 只有 values/README，未形成完整 Kubernetes 资源模板。
+8. Helm chart 只有 values/README，未形成完整 Kubernetes 资源模板。

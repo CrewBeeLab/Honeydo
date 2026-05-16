@@ -52,13 +52,14 @@ export interface DuplicateMatch {
 export type AgentActionType =
   | "create_todo"
   | "update_todo"
-  | "delete_todo"
-  | "archive_todo"
   | "complete_todo"
+  | "archive_todo"
+  | "delete_todo"
+  | "merge_todos"
   | "link_doc"
+  | "unlink_doc"
   | "create_doc"
-  | "check_duplicate"
-  | "summarize_chat";
+  | "update_doc";
 
 export interface CreateTodoPayload {
   id?: string;
@@ -80,20 +81,24 @@ export type AgentActionPayload = Record<string, unknown> & Partial<CreateTodoPay
 export interface AgentAction {
   id?: string;
   type: AgentActionType;
+  targetId?: string;
   previewText: string;
   payload: AgentActionPayload;
   status?: "pending" | "executed" | "failed";
   result?: Record<string, unknown>;
   error?: string;
+  idempotencyKey?: string;
   executedAt?: string;
 }
 
-export type AgentActionPlanStatus = "pending_confirmation" | "confirmed" | "executing" | "executed" | "cancelled" | "failed";
+export type AgentActionPlanStatus = "pending_confirmation" | "confirmed" | "executing" | "executed" | "cancelled" | "expired" | "failed";
 
 export interface AgentActionPlan {
   id: string;
   workspaceId: string;
   sessionId?: string;
+  agentRunId?: string;
+  userMessageId?: string;
   userMessage: string;
   understanding: string;
   summary: string;
@@ -104,6 +109,7 @@ export interface AgentActionPlan {
   createdAt: string;
   confirmedAt?: string;
   executedAt?: string;
+  expiresAt?: string;
 }
 
 export interface CreateActionPlanInput {
@@ -116,7 +122,7 @@ export interface CreateActionPlanInput {
   actions: AgentAction[];
 }
 
-export type ChatMode = "todo-agent" | "decision-skill";
+export type ChatMode = "todo-agent" | "decision-skill" | "todo_manager" | "decision_council" | "doc_summarizer";
 export type ChatRole = "user" | "agent" | "skill" | "system";
 export type MessageType = "text" | "understanding" | "candidate" | "duplicate" | "confirmation" | "execution_result" | "doc_preview" | "skill_response";
 

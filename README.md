@@ -48,7 +48,8 @@ Important docs:
 - `docs/prd-traceability.md`: requirement-to-framework mapping.
 - `docs/framework-alignment.md`: engineering rules derived from positioning.
 - `docs/engineering-quality.md`: architecture quality and equivalent-refactoring contract.
-- `docs/backend-architecture.md`: backend/API/Harness split.
+- `docs/backend-framework-v0.3.md`: canonical V0.3 backend framework, technical stack, and implementation sequence.
+- `docs/backend-architecture.md`: v0.3 backend framework baseline, API boundaries, BeeLoop split, and deployment target.
 - `docs/api-contracts.md`: frontend API, Agent Tool API, callback, and dev API boundaries.
 - `docs/agent-integration.md`: external BeeLoop Harness and PI adapter contract.
 - `docs/security-permissions.md`: Agent capability, confirmation, and internal route guard rules.
