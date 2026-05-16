@@ -17,10 +17,11 @@ interface DocEditorToolbarProps {
   isSaving?: boolean;
   copyState?: "idle" | "copied" | "failed";
   onSave?: () => void;
+  onLinkTodo?: () => void;
   onCopy?: () => void;
 }
 
-export function DocEditorToolbar({ doc, title, onTitleChange, previewMode, onPreviewModeChange, isDirty = false, isSaving = false, copyState = "idle", onSave, onCopy }: DocEditorToolbarProps) {
+export function DocEditorToolbar({ doc, title, onTitleChange, previewMode, onPreviewModeChange, isDirty = false, isSaving = false, copyState = "idle", onSave, onLinkTodo, onCopy }: DocEditorToolbarProps) {
   return (
     <div className="flex h-full items-center justify-between">
       <div className="flex min-w-0 items-center gap-3">
@@ -36,7 +37,7 @@ export function DocEditorToolbar({ doc, title, onTitleChange, previewMode, onPre
         />
         <Separator className="h-4 w-px" />
         <Button variant="secondary" size="sm" disabled={!isDirty || isSaving || !title.trim()} onClick={onSave}><Save size={12} /> {isSaving ? "Saving" : "Save"}</Button>
-        <Button variant="ghost" size="icon" className="h-7 w-7" title="Link to Todo"><LinkIcon size={12} /></Button>
+        <Button variant="ghost" size="icon" className="h-7 w-7" title="Link to Todo" onClick={onLinkTodo}><LinkIcon size={12} /></Button>
         <Button variant="ghost" size="icon" className="h-7 w-7" title="Copy Markdown" onClick={onCopy}>{copyState === "copied" ? <Check size={12} /> : <Copy size={12} />}</Button>
         <Button variant="ghost" size="icon" className="h-7 w-7" title="Export Markdown"><Download size={12} /></Button>
       </div>

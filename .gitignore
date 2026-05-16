@@ -5,6 +5,7 @@ dist-api/
 dist-worker/
 coverage/
 reports/ci/
+docs/project-view/
 .DS_Store
 *.log
 .planbee-preview/

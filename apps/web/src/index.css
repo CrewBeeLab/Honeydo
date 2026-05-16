@@ -334,6 +334,23 @@
     border-color: var(--pb-border-default);
   }
 
+  .pb-filter-select {
+    height: 36px;
+    width: 100%;
+    border-radius: var(--radius-control);
+    border: 1px solid var(--border-default);
+    background: var(--input-bg);
+    color: var(--text-primary);
+    padding: 0 12px;
+    font-size: var(--pb-font-sm);
+    outline: none;
+  }
+
+  .pb-filter-select:focus {
+    border-color: var(--accent-border);
+    box-shadow: 0 0 0 2px var(--focus-ring);
+  }
+
   .pb-priority-heading {
     display: flex;
     align-items: center;

@@ -10,6 +10,11 @@ interface ListTodosResponse {
 export interface TodoListFilters {
   search?: string;
   status?: string;
+  priority?: string;
+  type?: string;
+  createdVia?: string;
+  dueFrom?: string;
+  dueTo?: string;
 }
 
 export interface CreateTodoRequest {
@@ -27,7 +32,7 @@ export interface UpdateTodoRequest {
   status?: TodoStatus;
   priority?: TodoPriority;
   type?: string;
-  dueAt?: string;
+  dueAt?: string | null;
 }
 
 const PRIORITY_RANK: Record<TodoPriority, number> = {
@@ -48,6 +53,11 @@ export async function listTodos(filters: TodoListFilters = {}): Promise<WorkItem
   const params = new URLSearchParams()
   if (filters.search?.trim()) params.set("search", filters.search.trim())
   if (filters.status) params.set("status", filters.status)
+  if (filters.priority) params.set("priority", filters.priority)
+  if (filters.type?.trim()) params.set("type", filters.type.trim())
+  if (filters.createdVia) params.set("createdVia", filters.createdVia)
+  if (filters.dueFrom) params.set("dueFrom", filters.dueFrom)
+  if (filters.dueTo) params.set("dueTo", filters.dueTo)
   const query = params.toString()
   const response = await apiClient<ListTodosResponse>(`/todos/${query ? `?${query}` : ""}`)
   return response.items.map(mapApiTodoToWorkItem)
@@ -77,6 +87,11 @@ export async function updateTodo(input: UpdateTodoRequest): Promise<WorkItem> {
 
 export async function archiveTodo(todoId: string): Promise<WorkItem> {
   const todo = await apiClient<ApiTodoItem>(`/todos/${todoId}/archive`, { method: "POST" })
+  return mapApiTodoToWorkItem(todo)
+}
+
+export async function deleteTodo(todoId: string): Promise<WorkItem> {
+  const todo = await apiClient<ApiTodoItem>(`/todos/${todoId}`, { method: "DELETE" })
   return mapApiTodoToWorkItem(todo)
 }
 

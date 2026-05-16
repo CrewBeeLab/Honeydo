@@ -14,12 +14,13 @@ export interface ApiClientOptions extends RequestInit {
 
 export async function apiClient<T>(path: string, options: ApiClientOptions = {}): Promise<T> {
   const { baseUrl = "/api/v1", headers, ...init } = options
+  const requestHeaders = new Headers(headers)
+  if (init.body !== undefined && !requestHeaders.has("Content-Type")) {
+    requestHeaders.set("Content-Type", "application/json")
+  }
   const response = await fetch(`${baseUrl}${path}`, {
     ...init,
-    headers: {
-      "Content-Type": "application/json",
-      ...headers,
-    },
+    headers: requestHeaders,
   })
 
   if (!response.ok) {

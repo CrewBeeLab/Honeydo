@@ -7,13 +7,28 @@ import { nowIso } from "../../shared/time";
 
 export function registerTodosRoutes(app: FastifyInstance, productStore: PlanBeeProductStore): void {
   app.get("/", async (request) => {
-    const query = request.query as { search?: string; status?: string };
+    const query = request.query as { search?: string; status?: string; priority?: string; type?: string; createdVia?: string; dueFrom?: string; dueTo?: string };
     const search = String(query.search ?? "").toLowerCase();
-    const status = String(query.status ?? "");
+    const status = splitQueryList(query.status);
+    const priorities = splitQueryList(query.priority);
+    const types = splitQueryList(query.type).map((value) => value.toLowerCase());
+    const createdVia = splitQueryList(query.createdVia);
+    const dueFrom = parseQueryDate(query.dueFrom);
+    const dueTo = parseQueryDate(query.dueTo);
     const todos = Array.from(productStore.todos.values()).filter((todo) => {
-      const matchesSearch = !search || todo.title.toLowerCase().includes(search) || (todo.description ?? "").toLowerCase().includes(search);
-      const matchesStatus = !status || status.split(",").includes(todo.status);
-      return matchesSearch && matchesStatus && !todo.deletedAt;
+      const matchesSearch = !search
+        || todo.title.toLowerCase().includes(search)
+        || (todo.description ?? "").toLowerCase().includes(search)
+        || todo.type.toLowerCase().includes(search)
+        || (todo.sourceRawText ?? "").toLowerCase().includes(search);
+      const matchesStatus = status.length === 0 || status.includes(todo.status);
+      const matchesPriority = priorities.length === 0 || priorities.includes(todo.priority);
+      const matchesType = types.length === 0 || types.some((type) => todo.type.toLowerCase().includes(type));
+      const matchesCreatedVia = createdVia.length === 0 || createdVia.includes(todo.createdVia);
+      const dueTime = todo.dueAt ? new Date(todo.dueAt).getTime() : undefined;
+      const matchesDueFrom = !dueFrom || (typeof dueTime === "number" && dueTime >= dueFrom.getTime());
+      const matchesDueTo = !dueTo || (typeof dueTime === "number" && dueTime <= endOfDay(dueTo).getTime());
+      return matchesSearch && matchesStatus && matchesPriority && matchesType && matchesCreatedVia && matchesDueFrom && matchesDueTo && !todo.deletedAt;
     });
     return { items: todos, total: todos.length };
   });
@@ -62,7 +77,7 @@ export function registerTodosRoutes(app: FastifyInstance, productStore: PlanBeeP
       reply.status(404).send(apiError("TODO_NOT_FOUND", "Todo not found"));
       return;
     }
-    const body = request.body as Partial<TodoItem>;
+    const body = request.body as Partial<TodoItem> & { dueAt?: string | null };
     const updated: TodoItem = {
       ...todo,
       title: body.title ?? todo.title,
@@ -70,7 +85,7 @@ export function registerTodosRoutes(app: FastifyInstance, productStore: PlanBeeP
       status: (body.status as TodoStatus | undefined) ?? todo.status,
       priority: (body.priority as TodoPriority | undefined) ?? todo.priority,
       type: body.type ?? todo.type,
-      dueAt: body.dueAt ?? todo.dueAt,
+      dueAt: body.dueAt === null ? undefined : body.dueAt ?? todo.dueAt,
       updatedAt: nowIso(),
     };
     productStore.todos.set(updated.id, updated);
@@ -91,6 +106,25 @@ export function registerTodosRoutes(app: FastifyInstance, productStore: PlanBeeP
     const { todoId } = request.params as { todoId: string };
     return updateTodoStatus(productStore, todoId, "archived", reply);
   });
+}
+
+function splitQueryList(value: string | undefined): string[] {
+  return String(value ?? "")
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+function parseQueryDate(value: string | undefined): Date | undefined {
+  if (!value?.trim()) return undefined;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? undefined : date;
+}
+
+function endOfDay(date: Date): Date {
+  const end = new Date(date);
+  end.setHours(23, 59, 59, 999);
+  return end;
 }
 
 function updateTodoStatus(productStore: PlanBeeProductStore, todoId: string, status: TodoStatus, reply: FastifyReply): TodoItem | undefined {

@@ -11,7 +11,7 @@
 | API 服务 | implemented scaffold | Fastify 服务已注册产品 API、内部 Agent Tool API、Harness callback 和 dev API；数据存储为进程内 `Map`。 |
 | ActionPlan 写入门禁 | partially implemented | Agent 消息会生成 `pending_confirmation` ActionPlan；确认后可执行 `create_todo`。其他 action type 目前返回 failed。 |
 | Dedupe | scaffold | 只做标题完全一致匹配，返回固定相似度 `0.95`。 |
-| Docs | partially implemented | API 支持 MarkdownDocument CRUD、聊天草稿和 Todo 链接；Web 支持文档列表、创建手动笔记、编辑保存、轻量预览和复制 Markdown；Todo 关联仍主要通过 Todo 详情入口。 |
+| Docs | partially implemented | API 支持 MarkdownDocument CRUD、聊天草稿和 Todo 链接；Web 支持文档列表、创建手动笔记、编辑保存、轻量预览、复制 Markdown，以及在 Docs 页面内关联 / 解除关联 Todo。 |
 | Council | scaffold + API-backed UI | API 返回启用的 skill，并生成固定建议文本；Web 可向 session 发送消息并将对话保存为 `sourceType=decision_council` 的 Doc；Council 不写 Todo。 |
 | Settings | partially implemented | 后端维护内存态 priority/type/agent behavior/Council skill settings；Web Settings 已连接 Settings API，可编辑 taxonomy、Agent behavior 和 Council skill enablement；Developer Mode 仍是本地 UI gate。 |
 | BeeLoop 集成 | scaffold | `BeeLoopClient` 和 PlanBeeAgent package 文件存在；没有在主 API 流程中真正驱动外部 BeeLoop。 |
@@ -97,8 +97,8 @@ PlanBee/
 - `pages/Todos.tsx`
   - 使用 `useTodosQuery()` 读取 todos。
   - 支持 priority/type 两种分组视图。
-  - 搜索框与 Add Todo 已连接 API；Filters 按钮仍是 UI scaffold。
-  - 点击 Todo 通过 Zustand `openItemDetail()` 打开右侧详情；详情可编辑 title/description/status/priority/type/dueAt，可归档，可关联/解除关联已有 Doc。
+  - 搜索框、完整 Add Todo 表单与 Filters 面板已连接 API；新增支持 title、description、priority、type、dueAt，Filters 支持 status、priority、type、createdVia、due date 范围。
+  - 点击 Todo 通过 Zustand `openItemDetail()` 打开右侧详情；详情可编辑 title/description/status/priority/type/dueAt，可完成、归档、删除（MVP 映射为 archive），可关联/解除关联已有 Doc。
 - `pages/AgentWorkspace.tsx`
   - composer 可提交到 `/api/v1/agent/sessions/:sessionId/messages`。
   - 写入类响应会展示 `AgentUnderstandingCard`、`TodoCandidateCard`、`DuplicateInlineCard` 与 `AgentActionCard`。
@@ -112,6 +112,7 @@ PlanBee/
   - 使用 `useDocsQuery()` 读取 API docs。
   - 渲染文档列表、编辑器和基于当前 markdown 内容的轻量 preview toggle。
   - 支持创建手动笔记、编辑保存和复制当前 Markdown。
+  - 支持打开 Linked Todos 面板，搜索 Todo 并调用 link/unlink mutation 维护 Doc-Todo 关联。
 - `pages/Settings.tsx`
   - 使用 Settings feature hooks 读取 `/api/v1/settings/` 和 `/api/v1/settings/council-skills`。
   - 支持保存 priority 名称/默认项、创建/更新/删除 type、更新 dedupe threshold 与 delete second confirm、启停 Council skill。
@@ -172,7 +173,8 @@ PlanBee/
 文件：`apps/api/src/modules/todos/routes.ts`
 
 - `GET /api/v1/todos/`
-  - 支持 query：`search`、`status`。
+  - 支持 query：`search`、`status`、`priority`、`type`、`createdVia`、`dueFrom`、`dueTo`。
+  - `search` 覆盖 title、description、type、sourceRawText。
   - 过滤 `deletedAt`。
   - 返回 `{ items, total }`。
 - `POST /api/v1/todos/`
@@ -544,7 +546,7 @@ Manifest 当前声明：
 
 以下是当前实现与目标产品边界之间的事实差距，不代表本文件已要求实现：
 
-1. Web 已开始通过 feature adapter 贯通真实 API；Agent 候选编辑、重复处理决策、Docs 关联管理和 Developer Mode 诊断入口仍是 scaffold / mock。
+1. Web 已开始通过 feature adapter 贯通真实 API；Agent 候选编辑、重复处理决策、Docs 高级搜索/导出和 Developer Mode 诊断入口仍是 scaffold / mock。
 2. API 使用内存 store，尚未接入 Prisma/PostgreSQL。
 3. Agent route 没有真正调用 BeeLoop；PlanBeeAgent package 还只是 contract/scaffold。
 4. Dedupe 只有标题完全一致规则，没有 embedding/vector similarity。

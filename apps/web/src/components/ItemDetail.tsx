@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react"
-import { Archive, Clock, FileText, Folder, Link2, Save, Sparkles } from "lucide-react"
+import { Archive, CheckCircle2, Clock, FileText, Folder, Link2, Save, Sparkles, Trash2 } from "lucide-react"
 import { useAppStore } from "@/store"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { useArchiveTodoMutation, useUpdateTodoMutation } from "@/features/todos/hooks"
+import { useArchiveTodoMutation, useCompleteTodoMutation, useDeleteTodoMutation, useUpdateTodoMutation } from "@/features/todos/hooks"
 import { useDocsQuery, useLinkDocToTodoMutation, useUnlinkDocFromTodoMutation } from "@/features/docs/hooks"
 
 const TODO_STATUS_OPTIONS = ["active", "in_progress", "waiting", "done", "archived"] as const
@@ -12,7 +12,9 @@ const TODO_PRIORITY_OPTIONS = ["P1", "P2", "P3", "P4"] as const
 export function ItemDetail() {
   const { selectedItem, updateSelectedItem, closeRightPanel } = useAppStore()
   const updateTodoMutation = useUpdateTodoMutation()
+  const completeTodoMutation = useCompleteTodoMutation()
   const archiveTodoMutation = useArchiveTodoMutation()
+  const deleteTodoMutation = useDeleteTodoMutation()
   const docsQuery = useDocsQuery()
   const linkDocMutation = useLinkDocToTodoMutation()
   const unlinkDocMutation = useUnlinkDocFromTodoMutation()
@@ -46,7 +48,7 @@ export function ItemDetail() {
 
   if (!selectedItem) return <div className="p-4 text-sm text-[var(--text-muted)]">Select an item to view details</div>
 
-  const isSaving = updateTodoMutation.isPending || archiveTodoMutation.isPending || linkDocMutation.isPending || unlinkDocMutation.isPending
+  const isSaving = updateTodoMutation.isPending || completeTodoMutation.isPending || archiveTodoMutation.isPending || deleteTodoMutation.isPending || linkDocMutation.isPending || unlinkDocMutation.isPending
 
   function handleSave(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -59,7 +61,7 @@ export function ItemDetail() {
         status,
         priority,
         type: typeName.trim() || "整理",
-        dueAt: dueDate,
+        dueAt: dueDate || null,
       },
       { onSuccess: updateSelectedItem },
     )
@@ -68,6 +70,18 @@ export function ItemDetail() {
   function handleArchive() {
     if (!selectedItem) return
     archiveTodoMutation.mutate(selectedItem.id, { onSuccess: closeRightPanel })
+  }
+
+  function handleComplete() {
+    if (!selectedItem) return
+    completeTodoMutation.mutate(selectedItem.id, { onSuccess: updateSelectedItem })
+  }
+
+  function handleDelete() {
+    if (!selectedItem) return
+    const confirmed = window.confirm(`Delete "${selectedItem.title}"? MVP deletion archives the Todo so it can be recovered via Archived filters.`)
+    if (!confirmed) return
+    deleteTodoMutation.mutate(selectedItem.id, { onSuccess: closeRightPanel })
   }
 
   function handleLinkDoc() {
@@ -173,8 +187,11 @@ export function ItemDetail() {
 
       <div className="flex items-center gap-3 border-t border-[var(--border-subtle)] pt-4">
         <Button type="submit" disabled={isSaving || !title.trim()}><Save size={14} /> Save</Button>
+        <Button type="button" variant="secondary" disabled={isSaving || selectedItem.status === "done"} onClick={handleComplete}><CheckCircle2 size={14} /> Mark done</Button>
         <Button type="button" variant="secondary" disabled={isSaving} onClick={handleArchive}><Archive size={14} /> Archive</Button>
+        <Button type="button" variant="danger" disabled={isSaving} onClick={handleDelete}><Trash2 size={14} /> Delete</Button>
         {updateTodoMutation.isError && <span className="text-xs text-[var(--danger)]">Save failed. Please retry.</span>}
+        {deleteTodoMutation.isError && <span className="text-xs text-[var(--danger)]">Delete failed. Please retry.</span>}
       </div>
     </form>
   )
