@@ -5,7 +5,7 @@ import { Topbar } from './Topbar';
 import { useAppStore } from '@/store';
 import { X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { ItemDetail } from '@/components/ItemDetail';
+import { TodoDetailPanel } from '@/components/product/todo/TodoDetailPanel';
 import AgentWorkspace from '@/pages/AgentWorkspace';
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -50,7 +50,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </div>
                 <div className="flex-1 flex flex-col min-h-0">
                   {rightPanelContent === 'agent' && <AgentWorkspace compact={true} />}
-                  {rightPanelContent === 'detail' && <div className="p-6 overflow-y-auto h-full"><ItemDetail /></div>}
+                  {rightPanelContent === 'detail' && <div className="p-6 overflow-y-auto h-full"><TodoDetailPanel /></div>}
                   {rightPanelContent === 'review' && <div className="p-6 text-sm text-[var(--text-muted)]">Select a duplicate check item</div>}
                 </div>
               </div>

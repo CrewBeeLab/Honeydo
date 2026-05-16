@@ -9,7 +9,7 @@ import { useDocsQuery, useLinkDocToTodoMutation, useUnlinkDocFromTodoMutation } 
 const TODO_STATUS_OPTIONS = ["active", "in_progress", "waiting", "done", "archived"] as const
 const TODO_PRIORITY_OPTIONS = ["P1", "P2", "P3", "P4"] as const
 
-export function ItemDetail() {
+export function TodoDetailPanel() {
   const { selectedItem, updateSelectedItem, closeRightPanel } = useAppStore()
   const updateTodoMutation = useUpdateTodoMutation()
   const completeTodoMutation = useCompleteTodoMutation()
