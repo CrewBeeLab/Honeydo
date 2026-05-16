@@ -3,8 +3,11 @@ export interface PlanBeeDoc {
   title: string;
   date: string;
   source: string;
+  sourceType: "agent_chat" | "decision_council" | "manual" | "idea_note";
+  sourceSessionId?: string;
   todosCount: number;
   tags: string[];
+  updatedAt: string;
 }
 
 export interface LinkedTodo {

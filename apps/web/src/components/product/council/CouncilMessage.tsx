@@ -8,11 +8,19 @@ interface CouncilMessageProps {
 
 export function CouncilMessage({ message, skill }: CouncilMessageProps) {
   if (message.role === "user") {
-    return <AgentMessage role="user" timestamp="14:02 PM">{message.content}</AgentMessage>
+    return <AgentMessage role="user">{message.content}</AgentMessage>
+  }
+
+  if (message.role === "system") {
+    return <AgentMessage role="system">{message.content}</AgentMessage>
+  }
+
+  if (!message.answer && !message.reason && !message.nextStep) {
+    return <AgentMessage role="agent" timestamp={skill ? skill.name : undefined}>{message.content}</AgentMessage>
   }
 
   return (
-    <AgentMessage role="agent" timestamp={`14:04 PM${skill ? ` • ${skill.name}` : ""}`}>
+    <AgentMessage role="agent" timestamp={skill ? skill.name : undefined}>
       <div className="space-y-5 leading-[1.75]">
         <p className="text-[var(--text-primary)]">我的判断：<strong className="text-lg font-semibold">{message.answer}</strong></p>
         {message.reason && (

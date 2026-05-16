@@ -2,9 +2,47 @@ import type { MarkdownDocument as ApiMarkdownDocument } from "@planbee/shared"
 import { apiClient } from "@/lib/api-client"
 import type { MarkdownDocument } from "./types"
 
+type MarkdownDocumentSourceType = ApiMarkdownDocument["sourceType"]
+
+export interface CreateDocRequest {
+  title: string;
+  content?: string;
+  sourceType?: MarkdownDocumentSourceType;
+  sourceSessionId?: string;
+  linkedTodoIds?: string[];
+  tags?: string[];
+}
+
+export interface UpdateDocRequest {
+  docId: string;
+  title?: string;
+  content?: string;
+  sourceType?: MarkdownDocumentSourceType;
+  sourceSessionId?: string;
+  linkedTodoIds?: string[];
+  tags?: string[];
+}
+
 export async function listDocs(): Promise<MarkdownDocument[]> {
   const response = await apiClient<{ items: ApiMarkdownDocument[]; total: number }>("/docs/")
   return response.items.map(mapApiDoc)
+}
+
+export async function createDoc(input: CreateDocRequest): Promise<MarkdownDocument> {
+  const doc = await apiClient<ApiMarkdownDocument>("/docs/", {
+    method: "POST",
+    body: JSON.stringify(input),
+  })
+  return mapApiDoc(doc)
+}
+
+export async function updateDoc(input: UpdateDocRequest): Promise<MarkdownDocument> {
+  const { docId, ...body } = input
+  const doc = await apiClient<ApiMarkdownDocument>(`/docs/${docId}`, {
+    method: "PATCH",
+    body: JSON.stringify(body),
+  })
+  return mapApiDoc(doc)
 }
 
 export async function linkDocToTodo(input: { docId: string; todoId: string }): Promise<MarkdownDocument> {
@@ -26,8 +64,11 @@ function mapApiDoc(doc: ApiMarkdownDocument): MarkdownDocument {
     title: doc.title,
     date: doc.updatedAt.slice(0, 10),
     source: formatSource(doc.sourceType),
+    sourceType: doc.sourceType,
+    sourceSessionId: doc.sourceSessionId,
     todosCount: doc.linkedTodoIds.length,
     tags: doc.tags,
+    updatedAt: doc.updatedAt,
     markdown: doc.content,
     linkedTodos: doc.linkedTodoIds.map((todoId) => ({ id: todoId, title: todoId })),
   }

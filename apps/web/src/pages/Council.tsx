@@ -7,13 +7,21 @@ import { AgentMessage } from "@/components/product/agent/AgentMessage"
 import { AgentComposer } from "@/components/product/agent/AgentComposer"
 import { CouncilMessage } from "@/components/product/council/CouncilMessage"
 import { CouncilSkillTabs } from "@/components/product/council/CouncilSkillTabs"
-import { useCouncilSessionQuery } from "@/features/council/hooks"
-import { mockCouncilMessages, mockCouncilSkills } from "@/features/council/mock"
+import { useCouncilSessionQuery, useSendCouncilMessageMutation } from "@/features/council/hooks"
+import { useCreateDocMutation } from "@/features/docs/hooks"
+import { mockCouncilSkills } from "@/features/council/mock"
+import type { CouncilMessage as CouncilMessageData, CouncilSkill } from "@/features/council/types"
+
+const SESSION_ID = "council_web"
 
 export default function Council() {
-  const { data: skills = mockCouncilSkills } = useCouncilSessionQuery()
+  const { data: apiSkills } = useCouncilSessionQuery()
+  const skills = apiSkills?.length ? apiSkills : mockCouncilSkills
   const [activeSkillId, setActiveSkillId] = useState(skills[0]?.id ?? "jobs")
   const [chatInput, setChatInput] = useState("")
+  const [messages, setMessages] = useState<CouncilMessageData[]>([])
+  const sendCouncilMessageMutation = useSendCouncilMessageMutation()
+  const createDocMutation = useCreateDocMutation()
   const activeSkill = skills.find((skill) => skill.id === activeSkillId) ?? skills[0]
 
   useEffect(() => {
@@ -22,6 +30,46 @@ export default function Council() {
     }
   }, [activeSkillId, skills])
 
+  function handleSubmit() {
+    const message = chatInput.trim()
+    if (!message || !activeSkill || sendCouncilMessageMutation.isPending) return
+    setChatInput("")
+    const userMessage = createCouncilMessage("user", message, activeSkill.id)
+    setMessages((current) => [...current, userMessage])
+    sendCouncilMessageMutation.mutate(
+      { sessionId: SESSION_ID, skillId: activeSkill.id, message },
+      {
+        onSuccess: (response) => setMessages((current) => [...current, response]),
+        onError: (error) => {
+          const content = error instanceof Error ? error.message : "Council request failed."
+          setMessages((current) => [...current, createCouncilMessage("system", content, activeSkill.id)])
+        },
+      },
+    )
+  }
+
+  function handleSummarizeToDoc() {
+    if (!activeSkill || messages.length === 0 || createDocMutation.isPending) return
+    const title = buildDecisionNoteTitle(messages, activeSkill)
+    createDocMutation.mutate(
+      {
+        title,
+        content: buildDecisionNoteMarkdown(title, activeSkill, messages),
+        sourceType: "decision_council",
+        sourceSessionId: SESSION_ID,
+      },
+      {
+        onSuccess: (doc) => {
+          setMessages((current) => [...current, createCouncilMessage("system", `Decision Note saved to Docs: ${doc.title}`, activeSkill.id)])
+        },
+        onError: (error) => {
+          const content = error instanceof Error ? error.message : "Decision Note save failed."
+          setMessages((current) => [...current, createCouncilMessage("system", content, activeSkill.id)])
+        },
+      },
+    )
+  }
+
   return (
     <ChatLayout
       header={(
@@ -29,16 +77,45 @@ export default function Council() {
           <PageHeader
             title="Decision Council"
             description="These models provide structured perspectives for decision making. They act as analytical lenses rather than personas."
-            actions={<Button variant="secondary" size="sm"><Download size={14} /> Summarize to Doc</Button>}
+            actions={<Button variant="secondary" size="sm" disabled={messages.length === 0 || createDocMutation.isPending} onClick={handleSummarizeToDoc}><Download size={14} /> {createDocMutation.isPending ? "Saving" : "Summarize to Doc"}</Button>}
           />
           <CouncilSkillTabs skills={skills} activeSkillId={activeSkillId} onChange={setActiveSkillId} />
         </div>
       )}
-      composer={<AgentComposer value={chatInput} onChange={setChatInput} placeholder="描述你面临的问题..." showAttach={false} />}
+      composer={<AgentComposer value={chatInput} onChange={setChatInput} placeholder="描述你面临的问题..." showAttach={false} disabled={sendCouncilMessageMutation.isPending} onSubmit={handleSubmit} />}
     >
       <AgentMessage role="agent">Hello, I act as an analytical lens focusing on <strong className="font-medium text-[var(--text-primary)]">{activeSkill?.description}</strong>.<p className="mt-2 text-[13px] text-[var(--text-tertiary)]">Please share your product or business challenge.</p></AgentMessage>
       {activeSkill?.disclaimer && <AgentMessage role="system">{activeSkill.disclaimer}</AgentMessage>}
-      {mockCouncilMessages.map((message) => <div key={message.id}><CouncilMessage message={message} skill={activeSkill} /></div>)}
+      {messages.map((message) => <div key={message.id}><CouncilMessage message={message} skill={skills.find((skill) => skill.id === message.skillId) ?? activeSkill} /></div>)}
     </ChatLayout>
   )
+}
+
+function createCouncilMessage(role: CouncilMessageData["role"], content: string, skillId?: string): CouncilMessageData {
+  return {
+    id: `council_message_${Date.now()}_${Math.random().toString(16).slice(2)}`,
+    role,
+    content,
+    skillId,
+    createdAt: new Date().toISOString(),
+  }
+}
+
+function buildDecisionNoteTitle(messages: CouncilMessageData[], skill: CouncilSkill): string {
+  const firstQuestion = messages.find((message) => message.role === "user")?.content?.trim()
+  return firstQuestion ? `Decision Note - ${firstQuestion.slice(0, 48)}` : `Decision Note - ${skill.shortName}`
+}
+
+function buildDecisionNoteMarkdown(title: string, skill: CouncilSkill, messages: CouncilMessageData[]): string {
+  const firstQuestion = messages.find((message) => message.role === "user")?.content ?? "待补充决策问题。"
+  const transcript = messages
+    .filter((message) => message.role !== "system")
+    .map((message) => {
+      const label = message.role === "user" ? "User" : skill.shortName
+      const content = message.content ?? message.answer ?? ""
+      return `### ${label}\n\n${content}`
+    })
+    .join("\n\n")
+
+  return `# ${title}\n\n## 决策问题\n\n${firstQuestion}\n\n## Skill\n\n${skill.name}\n\n> ${skill.disclaimer ?? "Council Skills are AI decision aids, not real people."}\n\n## 对话摘要\n\n${transcript || "暂无对话内容。"}\n\n## 后续建议\n\n- [ ] 基于上述判断明确下一步行动。\n`
 }

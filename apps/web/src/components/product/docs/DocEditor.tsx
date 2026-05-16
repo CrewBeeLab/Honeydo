@@ -1,4 +1,4 @@
-import { Download, Edit3, Eye, Link as LinkIcon } from "lucide-react"
+import { Check, Copy, Download, Edit3, Eye, Link as LinkIcon, Save } from "lucide-react"
 import type { ReactNode } from "react"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -9,16 +9,24 @@ import type { MarkdownDocument } from "@/features/docs/types"
 
 interface DocEditorToolbarProps {
   doc: MarkdownDocument;
+  title: string;
+  onTitleChange: (value: string) => void;
   previewMode: boolean;
   onPreviewModeChange: (value: boolean) => void;
+  isDirty?: boolean;
+  isSaving?: boolean;
+  copyState?: "idle" | "copied" | "failed";
+  onSave?: () => void;
+  onCopy?: () => void;
 }
 
-export function DocEditorToolbar({ doc, previewMode, onPreviewModeChange }: DocEditorToolbarProps) {
+export function DocEditorToolbar({ doc, title, onTitleChange, previewMode, onPreviewModeChange, isDirty = false, isSaving = false, copyState = "idle", onSave, onCopy }: DocEditorToolbarProps) {
   return (
     <div className="flex h-full items-center justify-between">
       <div className="flex min-w-0 items-center gap-3">
-        <input value={doc.title} readOnly className="w-[300px] truncate border-none bg-transparent text-[15px] font-semibold tracking-tight text-[var(--text-primary)] focus:outline-none" />
+        <input value={title} onChange={(event) => onTitleChange(event.target.value)} className="w-[300px] truncate border-none bg-transparent text-[15px] font-semibold tracking-tight text-[var(--text-primary)] focus:outline-none" />
         <span className="flex h-6 items-center rounded-md border border-[var(--border-default)] bg-[var(--surface-2)] px-2 py-1 text-[11px] text-[var(--text-muted)]">Source: {doc.source}</span>
+        {isDirty && <span className="text-[11px] text-[var(--text-muted)]">Unsaved changes</span>}
       </div>
       <div className="flex items-center gap-2">
         <Tabs
@@ -27,7 +35,9 @@ export function DocEditorToolbar({ doc, previewMode, onPreviewModeChange }: DocE
           items={[{ value: "edit", label: "Edit", icon: <Edit3 size={12} /> }, { value: "preview", label: "Preview", icon: <Eye size={12} /> }]}
         />
         <Separator className="h-4 w-px" />
+        <Button variant="secondary" size="sm" disabled={!isDirty || isSaving || !title.trim()} onClick={onSave}><Save size={12} /> {isSaving ? "Saving" : "Save"}</Button>
         <Button variant="ghost" size="icon" className="h-7 w-7" title="Link to Todo"><LinkIcon size={12} /></Button>
+        <Button variant="ghost" size="icon" className="h-7 w-7" title="Copy Markdown" onClick={onCopy}>{copyState === "copied" ? <Check size={12} /> : <Copy size={12} />}</Button>
         <Button variant="ghost" size="icon" className="h-7 w-7" title="Export Markdown"><Download size={12} /></Button>
       </div>
     </div>
@@ -36,18 +46,20 @@ export function DocEditorToolbar({ doc, previewMode, onPreviewModeChange }: DocE
 
 interface DocEditorProps {
   doc: MarkdownDocument;
+  markdown: string;
+  onMarkdownChange: (value: string) => void;
   previewMode: boolean;
 }
 
-export function DocEditor({ doc, previewMode }: DocEditorProps) {
+export function DocEditor({ doc, markdown, onMarkdownChange, previewMode }: DocEditorProps) {
   if (!previewMode) {
-    return <textarea value={doc.markdown} readOnly className="h-[500px] w-full resize-none rounded-[var(--pb-radius-2xl)] border border-[var(--pb-border-subtle)] bg-transparent p-8 font-mono text-sm leading-relaxed text-[var(--pb-text-secondary)] shadow-[var(--pb-shadow-card)] focus:outline-none" />
+    return <textarea value={markdown} onChange={(event) => onMarkdownChange(event.target.value)} className="h-[500px] w-full resize-y rounded-[var(--pb-radius-2xl)] border border-[var(--pb-border-subtle)] bg-transparent p-8 font-mono text-sm leading-relaxed text-[var(--pb-text-secondary)] shadow-[var(--pb-shadow-card)] focus:outline-none" />
   }
 
   return (
     <div className="pb-doc-reader">
       <MarkdownPreview>
-        {renderMarkdownPreview(doc.markdown, doc.title)}
+        {renderMarkdownPreview(markdown, doc.title)}
       </MarkdownPreview>
     </div>
   )
@@ -55,19 +67,45 @@ export function DocEditor({ doc, previewMode }: DocEditorProps) {
 
 function renderMarkdownPreview(markdown: string, fallbackTitle: string): ReactNode[] {
   const lines = markdown.trim() ? markdown.split("\n") : [`# ${fallbackTitle}`, "", "暂无内容。"]
-  return lines.map((line, index) => {
+  const nodes: ReactNode[] = []
+  let codeBuffer: string[] = []
+  let codeStart = -1
+
+  lines.forEach((line, index) => {
     const key = `${index}-${line}`
-    if (line.startsWith("# ")) return <h1 key={key}>{line.slice(2)}</h1>
-    if (line.startsWith("## ")) return <h2 key={key}>{line.slice(3)}</h2>
-    if (line.startsWith("> ")) return <blockquote key={key}>{line.slice(2)}</blockquote>
+    if (line.startsWith("```")) {
+      if (codeStart >= 0) {
+        nodes.push(<pre key={`code-${codeStart}-${index}`} className="overflow-x-auto rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-2)] p-4 text-sm"><code>{codeBuffer.join("\n")}</code></pre>)
+        codeBuffer = []
+        codeStart = -1
+      } else {
+        codeStart = index
+      }
+      return
+    }
+    if (codeStart >= 0) {
+      codeBuffer.push(line)
+      return
+    }
+    if (line.startsWith("# ")) { nodes.push(<h1 key={key}>{line.slice(2)}</h1>); return }
+    if (line.startsWith("## ")) { nodes.push(<h2 key={key}>{line.slice(3)}</h2>); return }
+    if (line.startsWith("> ")) { nodes.push(<blockquote key={key}>{line.slice(2)}</blockquote>); return }
     if (line.startsWith("- [x] ")) {
-      return <p key={key} className="flex items-center gap-3"><Checkbox checked readOnly /><span className="line-through text-[var(--text-muted)]">{line.slice(6)}</span></p>
+      nodes.push(<p key={key} className="flex items-center gap-3"><Checkbox checked readOnly /><span className="line-through text-[var(--text-muted)]">{line.slice(6)}</span></p>)
+      return
     }
     if (line.startsWith("- [ ] ")) {
-      return <p key={key} className="flex items-center gap-3"><Checkbox readOnly /><span>{line.slice(6)}</span></p>
+      nodes.push(<p key={key} className="flex items-center gap-3"><Checkbox readOnly /><span>{line.slice(6)}</span></p>)
+      return
     }
-    if (line.startsWith("- ")) return <li key={key}>{line.slice(2)}</li>
-    if (!line.trim()) return <div key={key} className="h-2" />
-    return <p key={key}>{line}</p>
+    if (line.startsWith("- ")) { nodes.push(<li key={key}>{line.slice(2)}</li>); return }
+    if (!line.trim()) { nodes.push(<div key={key} className="h-2" />); return }
+    nodes.push(<p key={key}>{line}</p>)
   })
+
+  if (codeStart >= 0) {
+    nodes.push(<pre key={`code-${codeStart}-open`} className="overflow-x-auto rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-2)] p-4 text-sm"><code>{codeBuffer.join("\n")}</code></pre>)
+  }
+
+  return nodes
 }

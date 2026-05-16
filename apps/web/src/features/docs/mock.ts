@@ -6,8 +6,10 @@ export const mockDocs: MarkdownDocument[] = [
     title: "PlanBee 前端简化设计决策",
     date: "2026-05-12",
     source: "Decision Council",
+    sourceType: "decision_council",
     todosCount: 2,
     tags: ["Design", "Framework"],
+    updatedAt: "2026-05-12T00:00:00.000Z",
     markdown: `# PlanBee 前端简化设计决策
 
 ## 决策问题
@@ -30,6 +32,6 @@ export const mockDocs: MarkdownDocument[] = [
 - [ ] 重新梳理 AppShell 路由兜底逻辑
 `,
   },
-  { id: "2", title: "客户会议纪要 0510", date: "2026-05-10", source: "Agent Summary", todosCount: 5, tags: ["Meeting"], markdown: "# 客户会议纪要 0510\n\n会议后续行动项需要进入 Todos。" },
-  { id: "3", title: "产品后续 Roadmap 灵感", date: "2026-05-09", source: "Manual", todosCount: 0, tags: ["Idea"], markdown: "# 产品后续 Roadmap 灵感\n\n保持入口收敛，逐步增强 Agent 执行能力。" },
+  { id: "2", title: "客户会议纪要 0510", date: "2026-05-10", source: "Agent Summary", sourceType: "agent_chat", todosCount: 5, tags: ["Meeting"], updatedAt: "2026-05-10T00:00:00.000Z", markdown: "# 客户会议纪要 0510\n\n会议后续行动项需要进入 Todos。" },
+  { id: "3", title: "产品后续 Roadmap 灵感", date: "2026-05-09", source: "Manual", sourceType: "manual", todosCount: 0, tags: ["Idea"], updatedAt: "2026-05-09T00:00:00.000Z", markdown: "# 产品后续 Roadmap 灵感\n\n保持入口收敛，逐步增强 Agent 执行能力。" },
 ]
