@@ -103,8 +103,10 @@ export interface AgentPlannedAction {
   id: string;
   type: string;
   previewText: string;
+  payload?: Record<string, unknown>;
   requiresReview?: boolean;
   status?: 'pending' | 'executed' | 'failed';
+  result?: Record<string, unknown>;
   error?: string;
 }
 

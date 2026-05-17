@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import type { DuplicateMatch, TodoCandidate } from "@planbee/shared";
+import type { DuplicateMatch, TodoCandidate, TodoItem, TodoPriority, TodoStatus } from "@planbee/shared";
 import { createActionPlan } from "../../domain/action-plan.service";
 import type { PlanBeeProductStore } from "../../product-store/product-store";
 import { createTimestampedId } from "../../shared/ids";
@@ -36,6 +36,16 @@ export function registerAgentRoutes(app: FastifyInstance, productStore: PlanBeeP
 function createPendingTodoPlanFromAgentMessage(productStore: PlanBeeProductStore, sessionId: string, request: FastifyRequest, reply: FastifyReply): void {
   const body = request.body as { message?: string };
   const sourceRawText = body.message?.trim() || "未命名待办";
+  const readOnlyQuery = createReadOnlyTodoQueryResponse(productStore, sourceRawText);
+  if (readOnlyQuery) {
+    reply.send({
+      sessionId,
+      reply: readOnlyQuery.reply,
+      cards: [{ type: "todo_query_result", payload: { todos: readOnlyQuery.todos } }],
+    });
+    return;
+  }
+
   const candidates = extractTodoCandidatesFromMessage(productStore, sourceRawText);
   const creatableCandidates = candidates.filter((candidate) => (candidate.duplicateMatches?.length ?? 0) === 0);
   const duplicateMatches = candidates.flatMap((candidate) => candidate.duplicateMatches ?? []);
@@ -66,6 +76,105 @@ function createPendingTodoPlanFromAgentMessage(productStore: PlanBeeProductStore
     ],
     actionPlanId: plan.id,
   });
+}
+
+export function createReadOnlyTodoQueryResponse(productStore: PlanBeeProductStore, message: string): { reply: string; todos: TodoItem[] } | undefined {
+  if (!isReadOnlyTodoQuery(message)) return undefined;
+
+  const query = buildTodoQueryFromMessage(message);
+  const todos = Array.from(productStore.todos.values())
+    .filter((todo) => !todo.deletedAt)
+    .filter((todo) => query.statuses.includes(todo.status))
+    .filter((todo) => !query.priority || todo.priority === query.priority)
+    .filter((todo) => {
+      if (!query.search) return true;
+      return todo.title.toLowerCase().includes(query.search)
+        || (todo.description ?? "").toLowerCase().includes(query.search)
+        || todo.type.toLowerCase().includes(query.search)
+        || (todo.sourceRawText ?? "").toLowerCase().includes(query.search);
+    })
+    .sort(compareTodosForAgentReply)
+    .slice(0, 8);
+
+  return {
+    todos,
+    reply: formatTodoQueryReply(todos),
+  };
+}
+
+export function isReadOnlyTodoQuery(message: string): boolean {
+  const normalized = message.trim().toLowerCase();
+  if (!normalized) return false;
+
+  const hasTodoContext = /todo|待办|任务|事项|p[1-4]|优先级|完成|归档|active|waiting|done/.test(normalized);
+  const hasQueryIntent = /哪些|有什么|有没有|查询|查看|列出|显示|搜索|找一下|找出|list|show|what|find|search/.test(normalized);
+  const hasWriteIntent = /新增|添加|创建|加一个|帮我加|写入|删除|归档|修改|改成|更新|标记|设为|整理成待办|整理待办|提取待办|抽取待办|保存/.test(normalized);
+  return hasTodoContext && hasQueryIntent && !hasWriteIntent;
+}
+
+function buildTodoQueryFromMessage(message: string): { statuses: TodoStatus[]; priority?: TodoPriority; search?: string } {
+  const normalized = message.trim().toLowerCase();
+  const priority = extractPriority(normalized);
+  const statuses = extractStatuses(normalized);
+  const search = extractSearchTerm(normalized, priority);
+  return { statuses, priority, search };
+}
+
+function extractPriority(normalized: string): TodoPriority | undefined {
+  const priorityMatch = normalized.match(/p([1-4])/i);
+  if (priorityMatch) return `P${priorityMatch[1]}` as TodoPriority;
+  if (/最高优先级|高优先级|紧急/.test(normalized)) return "P1";
+  return undefined;
+}
+
+function extractStatuses(normalized: string): TodoStatus[] {
+  if (/已完成|完成了|done/.test(normalized)) return ["done"];
+  if (/归档|archived/.test(normalized)) return ["archived"];
+  if (/等待|waiting/.test(normalized)) return ["waiting"];
+  if (/进行中|in[_\s-]?progress/.test(normalized)) return ["in_progress"];
+  if (/active|未完成|待处理|打开|open/.test(normalized)) return ["active", "in_progress", "waiting"];
+  return ["active", "in_progress", "waiting"];
+}
+
+function extractSearchTerm(normalized: string, priority: TodoPriority | undefined): string | undefined {
+  let cleaned = normalized
+    .replace(/todo|待办|任务|事项|有哪些|有什么|有没有|查询|查看|列出|显示|搜索|找一下|找出|list|show|what|find|search/g, " ")
+    .replace(/已完成|完成了|done|归档|archived|等待|waiting|进行中|in[_\s-]?progress|active|未完成|待处理|打开|open/g, " ")
+    .replace(/最高优先级|高优先级|紧急|优先级/g, " ")
+    .replace(/[？?，,。.]/g, " ")
+  if (priority) cleaned = cleaned.replace(priority.toLowerCase(), " ");
+  cleaned = cleaned.trim();
+  return cleaned.length >= 2 ? cleaned : undefined;
+}
+
+function formatTodoQueryReply(todos: TodoItem[]): string {
+  if (todos.length === 0) {
+    return "没有找到匹配的 Todo。这是只读查询，未生成 ActionPlan，也没有写入数据库。";
+  }
+
+  const lines = todos.map((todo, index) => `${index + 1}. [${todo.priority}][${todo.status}] ${todo.title} · ${todo.type}`);
+  return [`找到 ${todos.length} 条匹配的 Todo。这是只读查询，未生成 ActionPlan，也没有写入数据库。`, ...lines].join("\n");
+}
+
+function compareTodosForAgentReply(a: TodoItem, b: TodoItem): number {
+  const priorityDelta = priorityRank(a.priority) - priorityRank(b.priority);
+  if (priorityDelta !== 0) return priorityDelta;
+  if (a.dueAt && b.dueAt) {
+    const dueDelta = new Date(a.dueAt).getTime() - new Date(b.dueAt).getTime();
+    if (dueDelta !== 0) return dueDelta;
+  }
+  if (a.dueAt) return -1;
+  if (b.dueAt) return 1;
+  return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
+}
+
+function priorityRank(priority: TodoPriority): number {
+  switch (priority) {
+    case "P1": return 1;
+    case "P2": return 2;
+    case "P3": return 3;
+    case "P4": return 4;
+  }
 }
 
 export function extractTodoCandidatesFromMessage(productStore: PlanBeeProductStore, sourceRawText: string): TodoCandidate[] {

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { confirmAgentActionPlan, getAgentActionPlan, listDuplicateCandidates, sendAgentMessage, type SendAgentMessageInput } from "./api"
+import { confirmAgentActionPlan, getAgentActionPlan, listDuplicateCandidates, reviseAgentActionPlan, sendAgentMessage, type ReviseAgentActionPlanInput, type SendAgentMessageInput } from "./api"
 
 export function useAgentSessionQuery() {
   return useQuery({
@@ -26,5 +26,11 @@ export function useConfirmAgentActionPlanMutation() {
   return useMutation({
     mutationFn: (planId: string) => confirmAgentActionPlan(planId),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["todos"] }),
+  })
+}
+
+export function useReviseAgentActionPlanMutation() {
+  return useMutation({
+    mutationFn: (input: ReviseAgentActionPlanInput) => reviseAgentActionPlan(input),
   })
 }

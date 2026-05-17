@@ -1,7 +1,7 @@
-import type { AgentActionPlan as ApiAgentActionPlan, DuplicateMatch as ApiDuplicateMatch, TodoCandidate as ApiTodoCandidate } from "@planbee/shared"
+import type { AgentActionPlan as ApiAgentActionPlan, AgentAction as ApiAgentAction, DuplicateMatch as ApiDuplicateMatch, TodoCandidate as ApiTodoCandidate } from "@planbee/shared"
 import { apiClient } from "@/lib/api-client"
 import { mockActionPlan, mockCandidates } from "./mock"
-import type { AgentActionPlan, DuplicateMatch, ExtractionCandidate } from "./types"
+import type { AgentActionPlan, AgentPlannedAction, DuplicateMatch, ExtractionCandidate } from "./types"
 
 interface AgentMessageResponse {
   sessionId: string;
@@ -20,6 +20,13 @@ export interface SendAgentMessageResult {
   actionPlan?: AgentActionPlan;
   candidates: ExtractionCandidate[];
   duplicates: DuplicateMatch[];
+}
+
+export interface ReviseAgentActionPlanInput {
+  planId: string;
+  summary?: string;
+  understandingText?: string;
+  actions: AgentPlannedAction[];
 }
 
 export async function getAgentActionPlan(): Promise<AgentActionPlan> {
@@ -52,6 +59,18 @@ export async function confirmAgentActionPlan(planId: string): Promise<AgentActio
   return mapApiActionPlan(plan)
 }
 
+export async function reviseAgentActionPlan(input: ReviseAgentActionPlanInput): Promise<AgentActionPlan> {
+  const plan = await apiClient<ApiAgentActionPlan>(`/agent/action-plans/${input.planId}/revise`, {
+    method: "POST",
+    body: JSON.stringify({
+      summary: input.summary,
+      understanding: input.understandingText,
+      actions: input.actions.map(mapPlannedActionToApiAction),
+    }),
+  })
+  return mapApiActionPlan(plan)
+}
+
 function mapApiActionPlan(plan: ApiAgentActionPlan): AgentActionPlan {
   return {
     id: plan.id,
@@ -68,10 +87,41 @@ function mapApiActionPlan(plan: ApiAgentActionPlan): AgentActionPlan {
       id: action.id ?? `${action.type}_${index}`,
       type: action.type,
       previewText: action.previewText,
+      payload: action.payload,
       requiresReview: action.type !== "create_todo",
       status: action.status,
+      result: action.result,
       error: action.error,
     })),
+  }
+}
+
+function mapPlannedActionToApiAction(action: AgentPlannedAction): ApiAgentAction {
+  return {
+    id: action.id,
+    type: toApiAgentActionType(action.type),
+    previewText: action.previewText,
+    payload: action.payload ?? {},
+    status: action.status,
+    error: action.error,
+  }
+}
+
+function toApiAgentActionType(type: string): ApiAgentAction["type"] {
+  switch (type) {
+    case "create_todo":
+    case "update_todo":
+    case "complete_todo":
+    case "archive_todo":
+    case "delete_todo":
+    case "merge_todos":
+    case "link_doc":
+    case "unlink_doc":
+    case "create_doc":
+    case "update_doc":
+      return type
+    default:
+      return "create_todo"
   }
 }
 
