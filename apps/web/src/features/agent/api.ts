@@ -59,6 +59,11 @@ export async function confirmAgentActionPlan(planId: string): Promise<AgentActio
   return mapApiActionPlan(plan)
 }
 
+export async function cancelAgentActionPlan(planId: string): Promise<AgentActionPlan> {
+  const plan = await apiClient<ApiAgentActionPlan>(`/agent/action-plans/${planId}/cancel`, { method: "POST" })
+  return mapApiActionPlan(plan)
+}
+
 export async function reviseAgentActionPlan(input: ReviseAgentActionPlanInput): Promise<AgentActionPlan> {
   const plan = await apiClient<ApiAgentActionPlan>(`/agent/action-plans/${input.planId}/revise`, {
     method: "POST",

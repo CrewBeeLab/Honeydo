@@ -19,6 +19,7 @@ export default function Council() {
   const skills = apiSkills?.length ? apiSkills : mockCouncilSkills
   const [activeSkillId, setActiveSkillId] = useState(skills[0]?.id ?? "jobs")
   const [chatInput, setChatInput] = useState("")
+  const [composerError, setComposerError] = useState<string | undefined>()
   const [messages, setMessages] = useState<CouncilMessageData[]>([])
   const sendCouncilMessageMutation = useSendCouncilMessageMutation()
   const createDocMutation = useCreateDocMutation()
@@ -30,9 +31,14 @@ export default function Council() {
     }
   }, [activeSkillId, skills])
 
+  useEffect(() => {
+    setComposerError(undefined)
+  }, [activeSkillId])
+
   function handleSubmit() {
     const message = chatInput.trim()
     if (!message || !activeSkill || sendCouncilMessageMutation.isPending) return
+    setComposerError(undefined)
     setChatInput("")
     const userMessage = createCouncilMessage("user", message, activeSkill.id)
     setMessages((current) => [...current, userMessage])
@@ -42,10 +48,17 @@ export default function Council() {
         onSuccess: (response) => setMessages((current) => [...current, response]),
         onError: (error) => {
           const content = error instanceof Error ? error.message : "Council request failed."
-          setMessages((current) => [...current, createCouncilMessage("system", content, activeSkill.id)])
+          setMessages((current) => current.filter((item) => item.id !== userMessage.id))
+          setChatInput(message)
+          setComposerError(content)
         },
       },
     )
+  }
+
+  function handleComposerChange(nextValue: string) {
+    setChatInput(nextValue)
+    if (composerError) setComposerError(undefined)
   }
 
   function handleSummarizeToDoc() {
@@ -82,7 +95,7 @@ export default function Council() {
           <CouncilSkillTabs skills={skills} activeSkillId={activeSkillId} onChange={setActiveSkillId} />
         </div>
       )}
-      composer={<AgentComposer value={chatInput} onChange={setChatInput} placeholder="描述你面临的问题..." showAttach={false} disabled={sendCouncilMessageMutation.isPending} onSubmit={handleSubmit} />}
+      composer={<AgentComposer value={chatInput} onChange={handleComposerChange} placeholder={activeSkill ? `向 ${activeSkill.shortName} 提问，描述你的决策背景或问题...` : "选择一个 Council Skill 后继续提问..."} ariaLabel="Message Council Skill" showAttach={false} disabled={!activeSkill || sendCouncilMessageMutation.isPending} disabledReason={activeSkill ? "Council Skill is preparing the current response." : "Select a Council Skill to continue."} isBusy={sendCouncilMessageMutation.isPending} busyLabel="Council Skill is analyzing..." error={composerError} onSubmit={handleSubmit} />}
     >
       <AgentMessage role="agent">Hello, I act as an analytical lens focusing on <strong className="font-medium text-[var(--text-primary)]">{activeSkill?.description}</strong>.<p className="mt-2 text-[13px] text-[var(--text-tertiary)]">Please share your product or business challenge.</p></AgentMessage>
       {activeSkill?.disclaimer && <AgentMessage role="system">{activeSkill.disclaimer}</AgentMessage>}

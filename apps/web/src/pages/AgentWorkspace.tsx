@@ -1,5 +1,6 @@
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useNavigate } from "react-router-dom"
+import { CheckCircle2, Circle, Loader2, ShieldCheck } from "lucide-react"
 import { AgentMessage } from "@/components/product/agent/AgentMessage"
 import { AgentUnderstandingCard } from "@/components/product/agent/AgentUnderstandingCard"
 import { AgentActionCard } from "@/components/product/agent/AgentActionCard"
@@ -8,14 +9,21 @@ import { DuplicateInlineCard } from "@/components/product/agent/DuplicateInlineC
 import { ExecutionResultCard } from "@/components/product/agent/ExecutionResultCard"
 import { TodoCandidateCard, type CandidateDraftPatch } from "@/components/product/agent/TodoCandidateCard"
 import { ChatLayout } from "@/components/layout/ChatLayout"
-import { useConfirmAgentActionPlanMutation, useReviseAgentActionPlanMutation, useSendAgentMessageMutation } from "@/features/agent/hooks"
+import { useCancelAgentActionPlanMutation, useConfirmAgentActionPlanMutation, useReviseAgentActionPlanMutation, useSendAgentMessageMutation } from "@/features/agent/hooks"
 import type { AgentActionPlan, AgentChatMessage, AgentPlannedAction, DuplicateMatch, ExtractionCandidate } from "@/features/agent/types"
 
 const SESSION_ID = "session_web"
+const AGENT_PROMPT_SUGGESTIONS = [
+  "有哪些 P1 待办？",
+  "帮我把这段会议记录整理成待办",
+  "把重复项仍然创建为新待办",
+]
 
 export default function AgentWorkspace({ compact = false }: { compact?: boolean }) {
   const navigate = useNavigate()
+  const scrollAnchorRef = useRef<HTMLDivElement>(null)
   const [chatInput, setChatInput] = useState("")
+  const [composerError, setComposerError] = useState<string | undefined>()
   const [messages, setMessages] = useState<AgentChatMessage[]>([])
   const [actionPlan, setActionPlan] = useState<AgentActionPlan | undefined>()
   const [candidates, setCandidates] = useState<ExtractionCandidate[]>([])
@@ -24,15 +32,24 @@ export default function AgentWorkspace({ compact = false }: { compact?: boolean 
   const [executionResult, setExecutionResult] = useState<{ plan: AgentActionPlan; skippedDuplicates: DuplicateMatch[] } | undefined>()
   const sendAgentMessageMutation = useSendAgentMessageMutation()
   const confirmActionPlanMutation = useConfirmAgentActionPlanMutation()
+  const cancelActionPlanMutation = useCancelAgentActionPlanMutation()
   const reviseActionPlanMutation = useReviseAgentActionPlanMutation()
+  const isAgentBusy = sendAgentMessageMutation.isPending || confirmActionPlanMutation.isPending || reviseActionPlanMutation.isPending || cancelActionPlanMutation.isPending
+  const agentStatus = getAgentStatus(sendAgentMessageMutation.isPending, reviseActionPlanMutation.isPending, confirmActionPlanMutation.isPending, actionPlan?.status, cancelActionPlanMutation.isPending)
+
+  useEffect(() => {
+    scrollAnchorRef.current?.scrollIntoView({ block: "end", behavior: "smooth" })
+  }, [messages.length, actionPlan?.status, candidates.length, duplicates.length, executionResult?.plan.id, isAgentBusy])
 
   function handleSubmit() {
     const message = chatInput.trim()
-    if (!message || sendAgentMessageMutation.isPending) return
+    if (!message || isAgentBusy) return
+    const userMessage = createMessage("user", message)
+    setComposerError(undefined)
     setChatInput("")
     setExecutionResult(undefined)
     setDuplicateDecisions({})
-    setMessages((current) => [...current, createMessage("user", message)])
+    setMessages((current) => [...current, userMessage])
     sendAgentMessageMutation.mutate(
       { sessionId: SESSION_ID, message },
       {
@@ -44,10 +61,22 @@ export default function AgentWorkspace({ compact = false }: { compact?: boolean 
         },
         onError: (error) => {
           const content = error instanceof Error ? error.message : "Agent request failed."
-          setMessages((current) => [...current, createMessage("agent", content)])
+          setMessages((current) => current.filter((item) => item.id !== userMessage.id))
+          setChatInput(message)
+          setComposerError(content)
         },
       },
     )
+  }
+
+  function handleComposerChange(nextValue: string) {
+    setChatInput(nextValue)
+    if (composerError) setComposerError(undefined)
+  }
+
+  function handleSuggestionSelect(suggestion: string) {
+    setChatInput(suggestion)
+    setComposerError(undefined)
   }
 
   function handleConfirmActionPlan() {
@@ -59,6 +88,19 @@ export default function AgentWorkspace({ compact = false }: { compact?: boolean 
         setCandidates([])
         setDuplicates([])
         setMessages((current) => [...current, createMessage("agent", confirmedPlan.status === "executed" ? "已执行计划，Todo 列表已更新。" : "计划执行完成，但存在失败项，请查看结果。")])
+      },
+    })
+  }
+
+  function handleCancelActionPlan() {
+    if (!actionPlan || actionPlan.status !== "pending_confirmation" || cancelActionPlanMutation.isPending) return
+    cancelActionPlanMutation.mutate(actionPlan.id, {
+      onSuccess: (cancelledPlan) => {
+        setActionPlan(cancelledPlan)
+        setCandidates([])
+        setDuplicates([])
+        setDuplicateDecisions({})
+        setMessages((current) => [...current, createMessage("agent", "已取消该 ActionPlan；没有写入任何 Todo。")])
       },
     })
   }
@@ -113,15 +155,25 @@ export default function AgentWorkspace({ compact = false }: { compact?: boolean 
     <ChatLayout
       compact={compact}
       header={(
-        <div className="mx-auto flex w-full max-w-[var(--content-max-sm)] items-center gap-2">
-          <span className="font-mono text-[var(--accent-strong)]">{'>'}_</span>
-          <span className="text-sm font-semibold tracking-wide text-[var(--text-primary)]">Workspace</span>
+        <div className="mx-auto flex w-full max-w-[var(--content-max-md)] items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <span className="font-mono text-[var(--accent-strong)]">{'>'}_</span>
+            <div>
+              <div className="text-sm font-semibold tracking-wide text-[var(--text-primary)]">PlanBeeAgent</div>
+              <div className="mt-0.5 text-xs text-[var(--text-muted)]">Chat-first Todo management · confirmation-gated writes</div>
+            </div>
+          </div>
+          <div className="hidden items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-1)] px-3 py-1.5 text-xs text-[var(--text-secondary)] md:flex">
+            <ShieldCheck size={13} className="text-[var(--pb-honey-text)]" /> Writes require confirmation
+          </div>
         </div>
       )}
-      composer={<AgentComposer value={chatInput} onChange={setChatInput} onSubmit={handleSubmit} disabled={sendAgentMessageMutation.isPending} />}
+      statusBar={<AgentStatusBar status={agentStatus} />}
+      composer={<AgentComposer value={chatInput} onChange={handleComposerChange} onSubmit={handleSubmit} disabled={isAgentBusy} disabledReason="PlanBeeAgent is finishing the current step." isBusy={isAgentBusy} error={composerError} suggestions={AGENT_PROMPT_SUGGESTIONS} onSuggestionSelect={handleSuggestionSelect} />}
     >
-      {messages.length === 0 && <AgentMessage role="agent">告诉我你想整理、查询或新增什么待办。涉及写入时，我会先生成 ActionPlan，等你确认后再执行。</AgentMessage>}
+      {messages.length === 0 && <AgentWelcome onSelectPrompt={handleSuggestionSelect} />}
       {messages.map((message) => <AgentMessage key={message.id} role={message.role}>{message.content}</AgentMessage>)}
+      {sendAgentMessageMutation.isPending && <AgentThinkingBubble label="PlanBeeAgent is reading your request" />}
       {actionPlan && <div className="flex flex-col items-start gap-1"><AgentUnderstandingCard text={actionPlan.understandingText} summary={actionPlan.summary} /></div>}
       {candidates.length > 0 && <div className="flex flex-col items-start gap-1"><TodoCandidateCard candidates={candidates} duplicates={duplicates} isApplying={reviseActionPlanMutation.isPending} onCandidateChange={handleCandidateChange} onApplyCandidate={handleApplyCandidateToPlan} /></div>}
       {duplicates.map((duplicate) => (
@@ -129,10 +181,64 @@ export default function AgentWorkspace({ compact = false }: { compact?: boolean 
           <DuplicateInlineCard candidateTitle={duplicate.candidateTitle} existingTitle={duplicate.existingTitle} similarity={Math.round(duplicate.similarity * 100)} reason={duplicate.reason} decision={duplicateDecisions[getDuplicateDecisionKey(duplicate)]} isUpdating={reviseActionPlanMutation.isPending} onConfirmDuplicate={() => handleConfirmDuplicate(duplicate)} onCreateNew={() => handleCreateDuplicateAsNew(duplicate)} onEditCandidate={() => handleEditDuplicateCandidate(duplicate)} />
         </div>
       ))}
-      {actionPlan && <div className="mt-4 flex flex-col items-start gap-1"><AgentActionCard title="准备执行" riskLabel={actionPlan.riskLevel} actions={actionPlan.actions} status={actionPlan.status} isConfirming={confirmActionPlanMutation.isPending} onConfirm={handleConfirmActionPlan} /></div>}
+      {actionPlan && <div className="mt-4 flex flex-col items-start gap-1"><AgentActionCard title="准备执行" riskLabel={actionPlan.riskLevel} actions={actionPlan.actions} status={actionPlan.status} isConfirming={confirmActionPlanMutation.isPending} isCancelling={cancelActionPlanMutation.isPending} onConfirm={handleConfirmActionPlan} onCancel={handleCancelActionPlan} /></div>}
       {executionResult && <div className="mt-4 flex flex-col items-start gap-1"><ExecutionResultCard plan={executionResult.plan} skippedDuplicates={executionResult.skippedDuplicates} onViewTodos={() => navigate("/todos")} /></div>}
+      <div ref={scrollAnchorRef} />
     </ChatLayout>
   )
+}
+
+function AgentWelcome({ onSelectPrompt }: { onSelectPrompt: (prompt: string) => void }) {
+  return (
+    <div className="mx-auto flex w-full max-w-[760px] flex-col items-center justify-center py-10 text-center">
+      <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl border border-[var(--pb-border-subtle)] bg-[var(--surface-1)] text-[var(--pb-honey-text)] shadow-[var(--pb-shadow-card)]">
+        <ShieldCheck size={22} />
+      </div>
+      <h1 className="text-xl font-semibold tracking-tight text-[var(--text-primary)]">How can PlanBeeAgent help?</h1>
+      <p className="mt-2 max-w-[560px] text-sm leading-6 text-[var(--text-muted)]">Ask in natural language. Read-only queries answer directly; writes become editable candidates and require confirmation before anything changes.</p>
+      <div className="mt-6 grid w-full gap-2 md:grid-cols-3">
+        {AGENT_PROMPT_SUGGESTIONS.map((prompt) => (
+          <button key={prompt} type="button" onClick={() => onSelectPrompt(prompt)} className="rounded-[var(--pb-radius-lg)] border border-[var(--border-subtle)] bg-[var(--surface-1)] p-3 text-left text-sm text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-border)] hover:text-[var(--text-primary)]">
+            {prompt}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function AgentStatusBar({ status }: { status: ReturnType<typeof getAgentStatus> }) {
+  const Icon = status.busy ? Loader2 : status.safe ? ShieldCheck : status.done ? CheckCircle2 : Circle
+  return (
+    <div className="flex items-center justify-between gap-3 px-1 text-[11px] text-[var(--text-tertiary)]">
+      <div className="flex items-center gap-2">
+        <Icon size={12} className={status.busy ? "animate-spin text-[var(--pb-honey-text)]" : "text-[var(--text-muted)]"} />
+        <span>{status.label}</span>
+      </div>
+      <span className="hidden md:inline">No database write occurs before explicit confirmation.</span>
+    </div>
+  )
+}
+
+function AgentThinkingBubble({ label }: { label: string }) {
+  return (
+    <div className="flex items-start gap-3 text-sm text-[var(--text-muted)]">
+      <div className="mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--surface-1)] text-[var(--pb-honey-text)]">
+        <Loader2 size={14} className="animate-spin" />
+      </div>
+      <div className="rounded-[var(--pb-radius-xl)] border border-[var(--border-subtle)] bg-[var(--surface-1)] px-4 py-3">{label}...</div>
+    </div>
+  )
+}
+
+function getAgentStatus(isSending: boolean, isRevising: boolean, isConfirming: boolean, planStatus?: AgentActionPlan["status"], isCancelling = false): { label: string; busy: boolean; safe: boolean; done: boolean } {
+  if (isSending) return { label: "Understanding request", busy: true, safe: true, done: false }
+  if (isRevising) return { label: "Updating ActionPlan", busy: true, safe: true, done: false }
+  if (isCancelling) return { label: "Cancelling ActionPlan", busy: true, safe: true, done: false }
+  if (isConfirming) return { label: "Executing confirmed plan", busy: true, safe: false, done: false }
+  if (planStatus === "pending_confirmation") return { label: "ActionPlan pending confirmation", busy: false, safe: true, done: false }
+  if (planStatus === "executed") return { label: "Execution completed", busy: false, safe: false, done: true }
+  return { label: "Ready", busy: false, safe: true, done: false }
 }
 
 function applyCandidatePatch(candidate: ExtractionCandidate, patch: CandidateDraftPatch): ExtractionCandidate {

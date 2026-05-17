@@ -1,4 +1,4 @@
-import { ArrowRight } from "lucide-react"
+import { ArrowRight, ShieldCheck } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import type { AgentPlannedAction } from "@/features/agent/types"
@@ -9,12 +9,14 @@ interface AgentActionCardProps {
   actions: AgentPlannedAction[];
   status?: string;
   isConfirming?: boolean;
+  isCancelling?: boolean;
   onConfirm?: () => void;
   onCancel?: () => void;
 }
 
-export function AgentActionCard({ title, riskLabel, actions, status = "pending_confirmation", isConfirming = false, onConfirm, onCancel }: AgentActionCardProps) {
+export function AgentActionCard({ title, riskLabel, actions, status = "pending_confirmation", isConfirming = false, isCancelling = false, onConfirm, onCancel }: AgentActionCardProps) {
   const canConfirm = status === "pending_confirmation"
+  const isBusy = isConfirming || isCancelling
 
   return (
     <div className="pb-agent-card p-5 w-full max-w-[var(--content-max-sm)] flex flex-col">
@@ -24,7 +26,10 @@ export function AgentActionCard({ title, riskLabel, actions, status = "pending_c
       </div>
 
       <div className="flex items-start justify-between mb-4">
-        <h3 className="pb-title text-base">{title}</h3>
+        <div>
+          <h3 className="pb-title text-base">{title}</h3>
+          <div className="mt-1 flex items-center gap-2 text-xs text-[var(--text-muted)]"><ShieldCheck size={12} /> Review the plan. Nothing is written until you confirm.</div>
+        </div>
         <span className="text-[11px] text-[var(--text-tertiary)] bg-[var(--surface-2)] border border-[var(--border-hairline)] px-2 py-1 rounded">风险：{riskLabel}</span>
       </div>
 
@@ -45,9 +50,10 @@ export function AgentActionCard({ title, riskLabel, actions, status = "pending_c
       </div>
 
       <div className="flex items-center gap-3 pt-2 border-t border-[var(--pb-border-subtle)]">
-        <Button className="pb-button pb-button-primary" disabled={!canConfirm || isConfirming} onClick={onConfirm}>确认执行这 {actions.length} 项更改</Button>
-        <Button className="pb-button pb-button-ghost" disabled={!canConfirm || isConfirming} onClick={onCancel}>取消</Button>
+        <Button className="pb-button pb-button-primary" disabled={!canConfirm || isBusy || actions.length === 0} onClick={onConfirm}>确认执行这 {actions.length} 项更改</Button>
+        <Button className="pb-button pb-button-ghost" disabled={!canConfirm || isBusy || !onCancel} onClick={onCancel}>取消计划</Button>
         {!canConfirm && <span className="text-xs text-[var(--text-muted)]">状态：{status}</span>}
+        {actions.length === 0 && canConfirm && <span className="text-xs text-[var(--text-muted)]">当前没有待执行写操作。</span>}
       </div>
     </div>
   )
