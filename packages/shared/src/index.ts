@@ -41,6 +41,8 @@ export interface TodoCandidate {
 }
 
 export interface DuplicateMatch {
+  candidateId?: string;
+  candidateTitle?: string;
   existingTodoId: string;
   existingTitle?: string;
   similarity: number;

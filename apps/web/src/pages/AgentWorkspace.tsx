@@ -10,6 +10,7 @@ import { ExecutionResultCard } from "@/components/product/agent/ExecutionResultC
 import { TodoCandidateCard, type CandidateDraftPatch } from "@/components/product/agent/TodoCandidateCard"
 import { ChatLayout } from "@/components/layout/ChatLayout"
 import { useCancelAgentActionPlanMutation, useConfirmAgentActionPlanMutation, useReviseAgentActionPlanMutation, useSendAgentMessageMutation } from "@/features/agent/hooks"
+import { useCreateDocMutation } from "@/features/docs/hooks"
 import type { AgentActionPlan, AgentChatMessage, AgentPlannedAction, DuplicateMatch, ExtractionCandidate } from "@/features/agent/types"
 
 const SESSION_ID = "session_web"
@@ -30,10 +31,13 @@ export default function AgentWorkspace({ compact = false }: { compact?: boolean 
   const [duplicates, setDuplicates] = useState<DuplicateMatch[]>([])
   const [duplicateDecisions, setDuplicateDecisions] = useState<Record<string, "skip" | "create_new">>({})
   const [executionResult, setExecutionResult] = useState<{ plan: AgentActionPlan; skippedDuplicates: DuplicateMatch[] } | undefined>()
+  const [savedSummaryDocTitle, setSavedSummaryDocTitle] = useState<string | undefined>()
+  const [summaryDocError, setSummaryDocError] = useState<string | undefined>()
   const sendAgentMessageMutation = useSendAgentMessageMutation()
   const confirmActionPlanMutation = useConfirmAgentActionPlanMutation()
   const cancelActionPlanMutation = useCancelAgentActionPlanMutation()
   const reviseActionPlanMutation = useReviseAgentActionPlanMutation()
+  const createDocMutation = useCreateDocMutation()
   const isAgentBusy = sendAgentMessageMutation.isPending || confirmActionPlanMutation.isPending || reviseActionPlanMutation.isPending || cancelActionPlanMutation.isPending
   const agentStatus = getAgentStatus(sendAgentMessageMutation.isPending, reviseActionPlanMutation.isPending, confirmActionPlanMutation.isPending, actionPlan?.status, cancelActionPlanMutation.isPending)
 
@@ -48,6 +52,8 @@ export default function AgentWorkspace({ compact = false }: { compact?: boolean 
     setComposerError(undefined)
     setChatInput("")
     setExecutionResult(undefined)
+    setSavedSummaryDocTitle(undefined)
+    setSummaryDocError(undefined)
     setDuplicateDecisions({})
     setMessages((current) => [...current, userMessage])
     sendAgentMessageMutation.mutate(
@@ -100,9 +106,35 @@ export default function AgentWorkspace({ compact = false }: { compact?: boolean 
         setCandidates([])
         setDuplicates([])
         setDuplicateDecisions({})
+        setExecutionResult(undefined)
+        setSavedSummaryDocTitle(undefined)
+        setSummaryDocError(undefined)
         setMessages((current) => [...current, createMessage("agent", "已取消该 ActionPlan；没有写入任何 Todo。")])
       },
     })
+  }
+
+  function handleSaveExecutionSummary() {
+    if (!executionResult || createDocMutation.isPending || savedSummaryDocTitle) return
+    setSummaryDocError(undefined)
+    const title = buildAgentSummaryTitle(executionResult.plan)
+    createDocMutation.mutate(
+      {
+        title,
+        content: buildAgentSummaryMarkdown(executionResult.plan, executionResult.skippedDuplicates),
+        sourceType: "agent_chat",
+        sourceSessionId: SESSION_ID,
+      },
+      {
+        onSuccess: (doc) => {
+          setSavedSummaryDocTitle(doc.title)
+          setMessages((current) => [...current, createMessage("system", `Agent Summary saved to Docs: ${doc.title}`)])
+        },
+        onError: (error) => {
+          setSummaryDocError(error instanceof Error ? error.message : "Agent Summary save failed.")
+        },
+      },
+    )
   }
 
   function handleCandidateChange(candidateId: string, patch: CandidateDraftPatch) {
@@ -182,7 +214,7 @@ export default function AgentWorkspace({ compact = false }: { compact?: boolean 
         </div>
       ))}
       {actionPlan && <div className="mt-4 flex flex-col items-start gap-1"><AgentActionCard title="准备执行" riskLabel={actionPlan.riskLevel} actions={actionPlan.actions} status={actionPlan.status} isConfirming={confirmActionPlanMutation.isPending} isCancelling={cancelActionPlanMutation.isPending} onConfirm={handleConfirmActionPlan} onCancel={handleCancelActionPlan} /></div>}
-      {executionResult && <div className="mt-4 flex flex-col items-start gap-1"><ExecutionResultCard plan={executionResult.plan} skippedDuplicates={executionResult.skippedDuplicates} onViewTodos={() => navigate("/todos")} /></div>}
+      {executionResult && <div className="mt-4 flex flex-col items-start gap-1"><ExecutionResultCard plan={executionResult.plan} skippedDuplicates={executionResult.skippedDuplicates} onViewTodos={() => navigate("/todos")} onSaveToDoc={handleSaveExecutionSummary} isSavingDoc={createDocMutation.isPending} savedDocTitle={savedSummaryDocTitle} saveDocError={summaryDocError} /></div>}
       <div ref={scrollAnchorRef} />
     </ChatLayout>
   )
@@ -239,6 +271,57 @@ function getAgentStatus(isSending: boolean, isRevising: boolean, isConfirming: b
   if (planStatus === "pending_confirmation") return { label: "ActionPlan pending confirmation", busy: false, safe: true, done: false }
   if (planStatus === "executed") return { label: "Execution completed", busy: false, safe: false, done: true }
   return { label: "Ready", busy: false, safe: true, done: false }
+}
+
+function buildAgentSummaryTitle(plan: AgentActionPlan): string {
+  const firstLine = plan.userMessage.trim().split("\n").find(Boolean)
+  return firstLine ? `Agent Summary - ${firstLine.slice(0, 48)}` : "Agent Summary"
+}
+
+function buildAgentSummaryMarkdown(plan: AgentActionPlan, skippedDuplicates: DuplicateMatch[]): string {
+  const executedActions = plan.actions.filter((action) => action.status === "executed")
+  const failedActions = plan.actions.filter((action) => action.status === "failed")
+  return [
+    `# ${buildAgentSummaryTitle(plan)}`,
+    "",
+    "## 背景",
+    "",
+    plan.userMessage || "暂无原始输入。",
+    "",
+    "## Agent 理解",
+    "",
+    plan.understandingText || plan.summary || "暂无理解摘要。",
+    "",
+    "## 执行结果",
+    "",
+    `- 成功：${executedActions.length}`,
+    `- 跳过重复：${skippedDuplicates.length}`,
+    `- 失败：${failedActions.length}`,
+    "",
+    "## 成功动作",
+    "",
+    formatActionList(executedActions, "暂无成功动作。"),
+    "",
+    "## 重复或已跳过事项",
+    "",
+    skippedDuplicates.length > 0 ? skippedDuplicates.map((duplicate) => `- ${duplicate.candidateTitle} → 疑似重复：${duplicate.existingTitle}（${Math.round(duplicate.similarity * 100)}%）`).join("\n") : "暂无跳过事项。",
+    "",
+    "## 失败项",
+    "",
+    formatActionList(failedActions, "暂无失败项。", true),
+    "",
+    "## 备注",
+    "",
+    "所有写入均在用户确认 ActionPlan 后执行。",
+  ].join("\n")
+}
+
+function formatActionList(actions: AgentPlannedAction[], emptyText: string, includeError = false): string {
+  if (actions.length === 0) return emptyText
+  return actions.map((action) => {
+    const error = includeError && action.error ? ` — ${action.error}` : ""
+    return `- ${action.previewText}${error}`
+  }).join("\n")
 }
 
 function applyCandidatePatch(candidate: ExtractionCandidate, patch: CandidateDraftPatch): ExtractionCandidate {

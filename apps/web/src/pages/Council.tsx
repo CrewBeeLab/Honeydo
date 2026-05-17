@@ -5,23 +5,26 @@ import { PageHeader } from "@/components/layout/PageHeader"
 import { ChatLayout } from "@/components/layout/ChatLayout"
 import { AgentMessage } from "@/components/product/agent/AgentMessage"
 import { AgentComposer } from "@/components/product/agent/AgentComposer"
+import { DocPreviewCard } from "@/components/product/docs/DocPreviewCard"
 import { CouncilMessage } from "@/components/product/council/CouncilMessage"
 import { CouncilSkillTabs } from "@/components/product/council/CouncilSkillTabs"
 import { useCouncilSessionQuery, useSendCouncilMessageMutation } from "@/features/council/hooks"
-import { useCreateDocMutation } from "@/features/docs/hooks"
-import { mockCouncilSkills } from "@/features/council/mock"
+import { useCreateDocMutation, useDraftDocFromChatMutation } from "@/features/docs/hooks"
 import type { CouncilMessage as CouncilMessageData, CouncilSkill } from "@/features/council/types"
 
 const SESSION_ID = "council_web"
 
 export default function Council() {
   const { data: apiSkills } = useCouncilSessionQuery()
-  const skills = apiSkills?.length ? apiSkills : mockCouncilSkills
-  const [activeSkillId, setActiveSkillId] = useState(skills[0]?.id ?? "jobs")
+  const skills = apiSkills ?? []
+  const [activeSkillId, setActiveSkillId] = useState<string | undefined>()
   const [chatInput, setChatInput] = useState("")
   const [composerError, setComposerError] = useState<string | undefined>()
+  const [docDraft, setDocDraft] = useState<{ title: string; markdown: string } | undefined>()
+  const [docDraftError, setDocDraftError] = useState<string | undefined>()
   const [messages, setMessages] = useState<CouncilMessageData[]>([])
   const sendCouncilMessageMutation = useSendCouncilMessageMutation()
+  const draftDocMutation = useDraftDocFromChatMutation()
   const createDocMutation = useCreateDocMutation()
   const activeSkill = skills.find((skill) => skill.id === activeSkillId) ?? skills[0]
 
@@ -29,16 +32,22 @@ export default function Council() {
     if (skills.length > 0 && !skills.some((skill) => skill.id === activeSkillId)) {
       setActiveSkillId(skills[0].id)
     }
+    if (skills.length === 0 && activeSkillId) {
+      setActiveSkillId(undefined)
+    }
   }, [activeSkillId, skills])
 
   useEffect(() => {
     setComposerError(undefined)
+    setDocDraft(undefined)
+    setDocDraftError(undefined)
   }, [activeSkillId])
 
   function handleSubmit() {
     const message = chatInput.trim()
     if (!message || !activeSkill || sendCouncilMessageMutation.isPending) return
     setComposerError(undefined)
+    setDocDraftError(undefined)
     setChatInput("")
     const userMessage = createCouncilMessage("user", message, activeSkill.id)
     setMessages((current) => [...current, userMessage])
@@ -62,22 +71,36 @@ export default function Council() {
   }
 
   function handleSummarizeToDoc() {
-    if (!activeSkill || messages.length === 0 || createDocMutation.isPending) return
+    if (!activeSkill || messages.length === 0 || draftDocMutation.isPending || createDocMutation.isPending) return
     const title = buildDecisionNoteTitle(messages, activeSkill)
+    const content = buildDecisionNoteMarkdown(title, activeSkill, messages)
+    setDocDraftError(undefined)
+    draftDocMutation.mutate(
+      { title, content, sourceType: "decision_council" },
+      {
+        onSuccess: (draft) => setDocDraft({ title: draft.title, markdown: draft.content }),
+        onError: (error) => setDocDraftError(error instanceof Error ? error.message : "Decision Note draft failed."),
+      },
+    )
+  }
+
+  function handleSaveDocDraft() {
+    if (!activeSkill || !docDraft || createDocMutation.isPending || !docDraft.title.trim()) return
+    setDocDraftError(undefined)
     createDocMutation.mutate(
       {
-        title,
-        content: buildDecisionNoteMarkdown(title, activeSkill, messages),
+        title: docDraft.title.trim(),
+        content: docDraft.markdown,
         sourceType: "decision_council",
         sourceSessionId: SESSION_ID,
       },
       {
         onSuccess: (doc) => {
+          setDocDraft(undefined)
           setMessages((current) => [...current, createCouncilMessage("system", `Decision Note saved to Docs: ${doc.title}`, activeSkill.id)])
         },
         onError: (error) => {
-          const content = error instanceof Error ? error.message : "Decision Note save failed."
-          setMessages((current) => [...current, createCouncilMessage("system", content, activeSkill.id)])
+          setDocDraftError(error instanceof Error ? error.message : "Decision Note save failed.")
         },
       },
     )
@@ -90,16 +113,33 @@ export default function Council() {
           <PageHeader
             title="Decision Council"
             description="These models provide structured perspectives for decision making. They act as analytical lenses rather than personas."
-            actions={<Button variant="secondary" size="sm" disabled={messages.length === 0 || createDocMutation.isPending} onClick={handleSummarizeToDoc}><Download size={14} /> {createDocMutation.isPending ? "Saving" : "Summarize to Doc"}</Button>}
+            actions={<Button variant="secondary" size="sm" disabled={messages.length === 0 || draftDocMutation.isPending || createDocMutation.isPending} onClick={handleSummarizeToDoc}><Download size={14} /> {draftDocMutation.isPending ? "Drafting" : "Summarize to Doc"}</Button>}
           />
           <CouncilSkillTabs skills={skills} activeSkillId={activeSkillId} onChange={setActiveSkillId} />
         </div>
       )}
       composer={<AgentComposer value={chatInput} onChange={handleComposerChange} placeholder={activeSkill ? `向 ${activeSkill.shortName} 提问，描述你的决策背景或问题...` : "选择一个 Council Skill 后继续提问..."} ariaLabel="Message Council Skill" showAttach={false} disabled={!activeSkill || sendCouncilMessageMutation.isPending} disabledReason={activeSkill ? "Council Skill is preparing the current response." : "Select a Council Skill to continue."} isBusy={sendCouncilMessageMutation.isPending} busyLabel="Council Skill is analyzing..." error={composerError} onSubmit={handleSubmit} />}
     >
-      <AgentMessage role="agent">Hello, I act as an analytical lens focusing on <strong className="font-medium text-[var(--text-primary)]">{activeSkill?.description}</strong>.<p className="mt-2 text-[13px] text-[var(--text-tertiary)]">Please share your product or business challenge.</p></AgentMessage>
+      {activeSkill ? <AgentMessage role="agent">Hello, I act as an analytical lens focusing on <strong className="font-medium text-[var(--text-primary)]">{activeSkill.description}</strong>.<p className="mt-2 text-[13px] text-[var(--text-tertiary)]">Please share your product or business challenge.</p></AgentMessage> : <AgentMessage role="system">No Council Skill is enabled. Add or enable a custom Skill in Settings to start a Council conversation.</AgentMessage>}
       {activeSkill?.disclaimer && <AgentMessage role="system">{activeSkill.disclaimer}</AgentMessage>}
       {messages.map((message) => <div key={message.id}><CouncilMessage message={message} skill={skills.find((skill) => skill.id === message.skillId) ?? activeSkill} /></div>)}
+      {docDraft && (
+        <DocPreviewCard
+          sourceLabel="Decision Council"
+          title={docDraft.title}
+          markdown={docDraft.markdown}
+          isSaving={createDocMutation.isPending}
+          error={docDraftError}
+          onTitleChange={(title) => setDocDraft((draft) => draft ? { ...draft, title } : draft)}
+          onMarkdownChange={(markdown) => setDocDraft((draft) => draft ? { ...draft, markdown } : draft)}
+          onSave={handleSaveDocDraft}
+          onCancel={() => {
+            setDocDraft(undefined)
+            setDocDraftError(undefined)
+          }}
+        />
+      )}
+      {!docDraft && docDraftError && <AgentMessage role="system">{docDraftError}</AgentMessage>}
     </ChatLayout>
   )
 }

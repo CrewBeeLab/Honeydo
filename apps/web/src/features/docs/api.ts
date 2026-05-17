@@ -23,6 +23,19 @@ export interface UpdateDocRequest {
   tags?: string[];
 }
 
+export interface DraftDocFromChatRequest {
+  title?: string;
+  content?: string;
+  summary?: string;
+  sourceType?: MarkdownDocumentSourceType;
+}
+
+export interface DraftDocFromChatResult {
+  title: string;
+  content: string;
+  sourceType: MarkdownDocumentSourceType;
+}
+
 export async function listDocs(): Promise<MarkdownDocument[]> {
   const response = await apiClient<{ items: ApiMarkdownDocument[]; total: number }>("/docs/")
   return response.items.map(mapApiDoc)
@@ -42,6 +55,18 @@ export async function updateDoc(input: UpdateDocRequest): Promise<MarkdownDocume
     method: "PATCH",
     body: JSON.stringify(body),
   })
+  return mapApiDoc(doc)
+}
+
+export async function draftDocFromChat(input: DraftDocFromChatRequest): Promise<DraftDocFromChatResult> {
+  return apiClient<DraftDocFromChatResult>("/docs/from-chat/draft", {
+    method: "POST",
+    body: JSON.stringify(input),
+  })
+}
+
+export async function deleteDoc(docId: string): Promise<MarkdownDocument> {
+  const doc = await apiClient<ApiMarkdownDocument>(`/docs/${docId}`, { method: "DELETE" })
   return mapApiDoc(doc)
 }
 

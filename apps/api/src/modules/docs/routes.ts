@@ -70,11 +70,12 @@ export function registerDocsRoutes(app: FastifyInstance, productStore: PlanBeePr
   });
 
   app.post("/from-chat/draft", async (request) => {
-    const body = request.body as { title?: string; summary?: string };
+    const body = request.body as { title?: string; content?: string; summary?: string; sourceType?: MarkdownDocumentSourceType };
+    const title = body.title ?? "PlanBee Chat Summary";
     return {
-      title: body.title ?? "PlanBee Chat Summary",
-      content: `# ${body.title ?? "PlanBee Chat Summary"}\n\n## 摘要\n\n${body.summary ?? "待补充聊天总结。"}\n`,
-      sourceType: "agent_chat",
+      title,
+      content: body.content ?? `# ${title}\n\n## 摘要\n\n${body.summary ?? "待补充聊天总结。"}\n`,
+      sourceType: body.sourceType ?? "agent_chat",
     };
   });
 

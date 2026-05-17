@@ -1,3 +1,5 @@
+import type { DuplicateMatch as SharedDuplicateMatch } from "@planbee/shared"
+
 export type { AgentActionPlan, AgentPlannedAction as AgentAction, AgentPlannedAction, ExtractionCandidate, ExtractionCandidate as TodoCandidate } from "@/types"
 
 export interface AgentChatMessage {
@@ -7,12 +9,4 @@ export interface AgentChatMessage {
   createdAt: string;
 }
 
-export interface DuplicateMatch {
-  candidateId?: string;
-  candidateTitle: string;
-  existingTodoId?: string;
-  existingTitle: string;
-  similarity: number;
-  reason: string;
-  suggestedAction?: "skip" | "merge" | "create_new" | "ask_user";
-}
+export type DuplicateMatch = SharedDuplicateMatch & { candidateTitle: string; existingTitle: string };

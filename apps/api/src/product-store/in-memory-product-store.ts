@@ -29,20 +29,21 @@ export function createInMemoryProductStore(): PlanBeeProductStore {
     ]),
     docs: new Map<string, MarkdownDocument>(),
     actionPlans: new Map<string, AgentActionPlan>(),
-    skills: new Map<string, AdvisorSkill>([
-      [
-        "jobs_product_lens",
-        {
-          id: "jobs_product_lens",
-          name: "乔布斯式产品直觉",
-          shortName: "Product Lens",
-          description: "用于极简产品取舍、体验判断和焦点收敛。",
-          bestFor: ["产品取舍", "用户体验", "极简设计"],
-          style: "克制、聚焦、重视端到端体验",
-          disclaimer: "这是基于公开思想与方法论蒸馏的 AI 决策辅助 Skill，不代表真实人物本人。",
-          enabled: true,
-        },
-      ],
-    ]),
+    skills: new Map<string, AdvisorSkill>(createDefaultCouncilSkills().map((skill) => [skill.id, skill])),
   };
+}
+
+function createDefaultCouncilSkills(): AdvisorSkill[] {
+  return [
+    {
+      id: "example_product_lens",
+      name: "示例：产品取舍顾问",
+      shortName: "Example Lens",
+      description: "一个可修改或删除的 Council Skill 示例，用于展示用户可自定义的决策辅助风格。",
+      bestFor: ["产品取舍", "体验判断", "风险识别"],
+      style: "先判断目标，再列出取舍、风险和下一步。",
+      disclaimer: "这是用户可自定义的 AI 决策辅助 Skill 示例，不代表真实人物本人。",
+      enabled: true,
+    },
+  ];
 }

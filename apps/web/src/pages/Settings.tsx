@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react"
-import type { PriorityConfig, TypeConfig } from "@planbee/shared"
+import type { AdvisorSkill, PriorityConfig, TypeConfig } from "@planbee/shared"
 import { Card } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Button } from "@/components/ui/button"
@@ -8,7 +8,9 @@ import { PageHeader } from "@/components/layout/PageHeader"
 import { WorkbenchLayout } from "@/components/layout/WorkbenchLayout"
 import {
   useCouncilSkillSettingsQuery,
+  useCreateCouncilSkillMutation,
   useCreateTypeMutation,
+  useDeleteCouncilSkillMutation,
   useDeleteTypeMutation,
   useReplacePrioritiesMutation,
   useSettingsQuery,
@@ -23,6 +25,26 @@ interface TypeDraft {
   sortOrder: string;
 }
 
+interface SkillDraft {
+  name: string;
+  shortName: string;
+  description: string;
+  bestFor: string;
+  style: string;
+  disclaimer: string;
+  enabled: boolean;
+}
+
+const EMPTY_SKILL_DRAFT: SkillDraft = {
+  name: "",
+  shortName: "",
+  description: "",
+  bestFor: "",
+  style: "",
+  disclaimer: "这是用户自定义的 AI 决策辅助 Skill，不代表真实人物本人。",
+  enabled: true,
+}
+
 export default function Settings() {
   const settingsQuery = useSettingsQuery()
   const councilSkillsQuery = useCouncilSkillSettingsQuery()
@@ -30,11 +52,15 @@ export default function Settings() {
   const createTypeMutation = useCreateTypeMutation()
   const updateTypeMutation = useUpdateTypeMutation()
   const deleteTypeMutation = useDeleteTypeMutation()
+  const createCouncilSkillMutation = useCreateCouncilSkillMutation()
   const updateAgentBehaviorMutation = useUpdateAgentBehaviorMutation()
   const updateCouncilSkillMutation = useUpdateCouncilSkillMutation()
+  const deleteCouncilSkillMutation = useDeleteCouncilSkillMutation()
 
   const [priorityDrafts, setPriorityDrafts] = useState<PriorityConfig[]>([])
   const [typeDrafts, setTypeDrafts] = useState<Record<string, TypeDraft>>({})
+  const [skillDrafts, setSkillDrafts] = useState<Record<string, SkillDraft>>({})
+  const [newSkillDraft, setNewSkillDraft] = useState<SkillDraft>(EMPTY_SKILL_DRAFT)
   const [newTypeName, setNewTypeName] = useState("")
   const [newTypeDescription, setNewTypeDescription] = useState("")
   const [dedupeThreshold, setDedupeThreshold] = useState("0.82")
@@ -45,7 +71,7 @@ export default function Settings() {
 
   const sortedTypes = useMemo(() => [...(settingsQuery.data?.types ?? [])].sort((left, right) => left.sortOrder - right.sortOrder), [settingsQuery.data?.types])
   const sortedPriorities = useMemo(() => [...priorityDrafts].sort((left, right) => left.rank - right.rank), [priorityDrafts])
-  const isSavingSettings = replacePrioritiesMutation.isPending || updateAgentBehaviorMutation.isPending || createTypeMutation.isPending || updateTypeMutation.isPending || deleteTypeMutation.isPending || updateCouncilSkillMutation.isPending
+  const isSavingSettings = replacePrioritiesMutation.isPending || updateAgentBehaviorMutation.isPending || createTypeMutation.isPending || updateTypeMutation.isPending || deleteTypeMutation.isPending || createCouncilSkillMutation.isPending || updateCouncilSkillMutation.isPending || deleteCouncilSkillMutation.isPending
 
   useEffect(() => {
     const settings = settingsQuery.data
@@ -55,6 +81,10 @@ export default function Settings() {
     setDedupeThreshold(String(settings.agentBehavior.dedupeThreshold))
     setDeleteSecondConfirm(settings.agentBehavior.deleteSecondConfirm)
   }, [settingsQuery.data])
+
+  useEffect(() => {
+    setSkillDrafts(Object.fromEntries((councilSkillsQuery.data ?? []).map((skill) => [skill.id, skillToDraft(skill)])))
+  }, [councilSkillsQuery.data])
 
   function updatePriorityDraft(code: PriorityConfig["code"], patch: Partial<Pick<PriorityConfig, "name" | "rank" | "isDefault">>) {
     setPriorityDrafts((current) => current.map((priority) => {
@@ -140,12 +170,53 @@ export default function Settings() {
 
   function handleToggleCouncilSkill(skillId: string, enabled: boolean) {
     updateCouncilSkillMutation.mutate(
-      { skillId, enabled },
+      { skillId, body: { enabled } },
       {
         onSuccess: () => showStatus("Council Skill setting saved."),
         onError: (error) => showError(error, "Council Skill setting failed to save."),
       },
     )
+  }
+
+  function updateSkillDraft(skillId: string, patch: Partial<SkillDraft>) {
+    setSkillDrafts((current) => ({ ...current, [skillId]: { ...current[skillId], ...patch } }))
+  }
+
+  function updateNewSkillDraft(patch: Partial<SkillDraft>) {
+    setNewSkillDraft((current) => ({ ...current, ...patch }))
+  }
+
+  function handleCreateCouncilSkill() {
+    const body = skillDraftToInput(newSkillDraft)
+    if (!body.name) return
+    createCouncilSkillMutation.mutate(body, {
+      onSuccess: () => {
+        setNewSkillDraft(EMPTY_SKILL_DRAFT)
+        showStatus("Council Skill created.")
+      },
+      onError: (error) => showError(error, "Council Skill creation failed."),
+    })
+  }
+
+  function handleSaveCouncilSkill(skill: AdvisorSkill) {
+    const draft = skillDrafts[skill.id]
+    if (!draft?.name.trim()) return
+    updateCouncilSkillMutation.mutate(
+      { skillId: skill.id, body: skillDraftToInput(draft) },
+      {
+        onSuccess: () => showStatus("Council Skill saved."),
+        onError: (error) => showError(error, "Council Skill update failed."),
+      },
+    )
+  }
+
+  function handleDeleteCouncilSkill(skill: AdvisorSkill) {
+    const confirmed = window.confirm(`Delete Council Skill "${skill.name}"? This only removes the Skill configuration and does not delete Docs or Todos.`)
+    if (!confirmed) return
+    deleteCouncilSkillMutation.mutate(skill.id, {
+      onSuccess: () => showStatus("Council Skill deleted."),
+      onError: (error) => showError(error, "Council Skill delete failed."),
+    })
   }
 
   function showStatus(message: string) {
@@ -256,22 +327,48 @@ export default function Settings() {
           </Card>
         </SettingsSection>
 
-        <SettingsSection title="Council Skills" description="Disabled Skills disappear from the Council selection list; Council remains no-write by policy.">
-          <Card className="space-y-3 p-6">
+        <SettingsSection title="Council Skills" description="Council Skills are user-designed. The seed item is only an editable example; deleting every Skill leaves Council without a selectable advisor until you add one.">
+          <Card className="space-y-4 p-6">
             {councilSkillsQuery.isLoading && <div className="text-sm text-[var(--text-muted)]">Loading Council Skills...</div>}
             {councilSkillsQuery.isError && <div className="text-sm text-[var(--danger)]">Council Skills failed to load.</div>}
-            {(councilSkillsQuery.data ?? []).map((skill) => (
-              <div key={skill.id} className="flex items-start justify-between gap-4 rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-1)] p-4">
-                <div className="min-w-0">
-                  <div className="font-medium text-[var(--text-primary)]">{skill.name}</div>
-                  <div className="mt-1 text-sm text-[var(--text-muted)]">{skill.description}</div>
-                  <div className="mt-2 text-xs text-[var(--text-tertiary)]">{skill.disclaimer}</div>
+            {!councilSkillsQuery.isLoading && (councilSkillsQuery.data ?? []).length === 0 && <div className="rounded-[var(--radius-card)] border border-dashed border-[var(--border-default)] p-4 text-sm text-[var(--text-muted)]">No Council Skills yet. Add one below to make Council available.</div>}
+            {(councilSkillsQuery.data ?? []).map((skill) => {
+              const draft = skillDrafts[skill.id] ?? skillToDraft(skill)
+              return (
+                <div key={skill.id} className="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-1)] p-4">
+                  <div className="grid gap-3 md:grid-cols-[1fr_180px_auto_auto]">
+                    <Input value={draft.name} onChange={(event) => updateSkillDraft(skill.id, { name: event.target.value })} placeholder="Skill name" aria-label={`${skill.name} Skill name`} />
+                    <Input value={draft.shortName} onChange={(event) => updateSkillDraft(skill.id, { shortName: event.target.value })} placeholder="Short name" aria-label={`${skill.name} short name`} />
+                    <Button variant="secondary" size="sm" disabled={updateCouncilSkillMutation.isPending || !draft.name.trim()} onClick={() => handleSaveCouncilSkill(skill)}>Save</Button>
+                    <Button variant="danger" size="sm" disabled={deleteCouncilSkillMutation.isPending} onClick={() => handleDeleteCouncilSkill(skill)}>Delete</Button>
+                  </div>
+                  <div className="mt-3 grid gap-3 md:grid-cols-2">
+                    <Input value={draft.description} onChange={(event) => updateSkillDraft(skill.id, { description: event.target.value })} placeholder="Description" />
+                    <Input value={draft.bestFor} onChange={(event) => updateSkillDraft(skill.id, { bestFor: event.target.value })} placeholder="Best for, comma separated" />
+                    <Input value={draft.style} onChange={(event) => updateSkillDraft(skill.id, { style: event.target.value })} placeholder="Thinking style" />
+                    <Input value={draft.disclaimer} onChange={(event) => updateSkillDraft(skill.id, { disclaimer: event.target.value })} placeholder="Disclaimer" />
+                  </div>
+                  <label className="mt-3 flex items-center gap-2 text-sm text-[var(--text-secondary)]">
+                    <Checkbox checked={skill.enabled} disabled={updateCouncilSkillMutation.isPending} onChange={(event) => handleToggleCouncilSkill(skill.id, event.target.checked)} /> Enabled in Council
+                  </label>
                 </div>
-                <label className="flex shrink-0 items-center gap-2 text-sm text-[var(--text-secondary)]">
-                  <Checkbox checked={skill.enabled} disabled={updateCouncilSkillMutation.isPending} onChange={(event) => handleToggleCouncilSkill(skill.id, event.target.checked)} /> Enabled
-                </label>
+              )
+            })}
+            <div className="rounded-[var(--radius-card)] border border-dashed border-[var(--border-default)] p-4">
+              <div className="mb-3 text-sm font-medium text-[var(--text-primary)]">Create Council Skill</div>
+              <div className="grid gap-3 md:grid-cols-2">
+                <Input value={newSkillDraft.name} onChange={(event) => updateNewSkillDraft({ name: event.target.value })} placeholder="Skill name" />
+                <Input value={newSkillDraft.shortName} onChange={(event) => updateNewSkillDraft({ shortName: event.target.value })} placeholder="Short name" />
+                <Input value={newSkillDraft.description} onChange={(event) => updateNewSkillDraft({ description: event.target.value })} placeholder="Description" />
+                <Input value={newSkillDraft.bestFor} onChange={(event) => updateNewSkillDraft({ bestFor: event.target.value })} placeholder="Best for, comma separated" />
+                <Input value={newSkillDraft.style} onChange={(event) => updateNewSkillDraft({ style: event.target.value })} placeholder="Thinking style" />
+                <Input value={newSkillDraft.disclaimer} onChange={(event) => updateNewSkillDraft({ disclaimer: event.target.value })} placeholder="Disclaimer" />
               </div>
-            ))}
+              <div className="mt-3 flex items-center justify-between gap-3">
+                <label className="flex items-center gap-2 text-sm text-[var(--text-secondary)]"><Checkbox checked={newSkillDraft.enabled} onChange={(event) => updateNewSkillDraft({ enabled: event.target.checked })} /> Enabled by default</label>
+                <Button variant="secondary" disabled={createCouncilSkillMutation.isPending || !newSkillDraft.name.trim()} onClick={handleCreateCouncilSkill}>Create Skill</Button>
+              </div>
+            </div>
           </Card>
         </SettingsSection>
 
@@ -319,4 +416,32 @@ function toPositiveInteger(value: string | number, fallback: number): number {
   const parsed = Number(value)
   if (!Number.isFinite(parsed) || parsed < 1) return fallback
   return Math.round(parsed)
+}
+
+function skillToDraft(skill: AdvisorSkill): SkillDraft {
+  return {
+    name: skill.name,
+    shortName: skill.shortName,
+    description: skill.description,
+    bestFor: skill.bestFor.join(", "),
+    style: skill.style,
+    disclaimer: skill.disclaimer,
+    enabled: skill.enabled,
+  }
+}
+
+function skillDraftToInput(draft: SkillDraft): Pick<AdvisorSkill, "name"> & Partial<Pick<AdvisorSkill, "shortName" | "description" | "bestFor" | "style" | "disclaimer" | "enabled">> {
+  return {
+    name: draft.name.trim(),
+    shortName: draft.shortName.trim() || undefined,
+    description: draft.description.trim() || undefined,
+    bestFor: splitCommaList(draft.bestFor),
+    style: draft.style.trim() || undefined,
+    disclaimer: draft.disclaimer.trim() || undefined,
+    enabled: draft.enabled,
+  }
+}
+
+function splitCommaList(value: string): string[] {
+  return value.split(/[,，]/).map((item) => item.trim()).filter(Boolean)
 }

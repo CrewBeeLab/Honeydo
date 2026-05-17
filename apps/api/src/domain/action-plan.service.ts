@@ -4,6 +4,8 @@ import { createActionId, createPlanId } from "../shared/ids";
 import { nowIso } from "../shared/time";
 import { executeConfirmedAction } from "./action-plan-executor";
 
+const DEFAULT_ACTION_PLAN_TTL_MS = 30 * 60 * 1000;
+
 export class ActionPlanStateError extends Error {
   constructor(message: string) {
     super(message);
@@ -13,6 +15,7 @@ export class ActionPlanStateError extends Error {
 
 export function createActionPlan(productStore: PlanBeeProductStore, input: CreateActionPlanInput): AgentActionPlan {
   const now = nowIso();
+  const expiresAt = new Date(new Date(now).getTime() + DEFAULT_ACTION_PLAN_TTL_MS).toISOString();
   const plan: AgentActionPlan = {
     id: createPlanId(),
     workspaceId: input.workspaceId,
@@ -29,6 +32,7 @@ export function createActionPlan(productStore: PlanBeeProductStore, input: Creat
       status: "pending" as const,
     })),
     createdAt: now,
+    expiresAt,
   };
 
   productStore.actionPlans.set(plan.id, plan);
@@ -42,6 +46,11 @@ export function confirmAndExecuteActionPlan(productStore: PlanBeeProductStore, p
   }
   if (plan.status !== "pending_confirmation") {
     throw new ActionPlanStateError(`ActionPlan is not confirmable from status ${plan.status}.`);
+  }
+  if (isExpired(plan.expiresAt)) {
+    const expiredPlan: AgentActionPlan = { ...plan, status: "expired" };
+    productStore.actionPlans.set(planId, expiredPlan);
+    throw new ActionPlanStateError("ActionPlan has expired and must be regenerated.");
   }
 
   const now = nowIso();
@@ -61,4 +70,10 @@ export function confirmAndExecuteActionPlan(productStore: PlanBeeProductStore, p
   };
   productStore.actionPlans.set(planId, executedPlan);
   return executedPlan;
+}
+
+function isExpired(expiresAt: string | undefined): boolean {
+  if (!expiresAt) return false;
+  const expiresAtTime = new Date(expiresAt).getTime();
+  return Number.isFinite(expiresAtTime) && expiresAtTime <= Date.now();
 }

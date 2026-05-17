@@ -1,4 +1,4 @@
-import { AlertTriangle, CheckCircle2, ListTodo, SkipForward } from "lucide-react"
+import { AlertTriangle, CheckCircle2, FileText, ListTodo, SkipForward } from "lucide-react"
 import type { ReactNode } from "react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -8,9 +8,13 @@ interface ExecutionResultCardProps {
   plan: AgentActionPlan;
   skippedDuplicates?: DuplicateMatch[];
   onViewTodos?: () => void;
+  onSaveToDoc?: () => void;
+  isSavingDoc?: boolean;
+  savedDocTitle?: string;
+  saveDocError?: string;
 }
 
-export function ExecutionResultCard({ plan, skippedDuplicates = [], onViewTodos }: ExecutionResultCardProps) {
+export function ExecutionResultCard({ plan, skippedDuplicates = [], onViewTodos, onSaveToDoc, isSavingDoc = false, savedDocTitle, saveDocError }: ExecutionResultCardProps) {
   const executedActions = plan.actions.filter((action) => action.status === "executed")
   const failedActions = plan.actions.filter((action) => action.status === "failed")
   const hasFailures = failedActions.length > 0 || plan.status === "failed"
@@ -55,7 +59,9 @@ export function ExecutionResultCard({ plan, skippedDuplicates = [], onViewTodos 
 
       <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-[var(--pb-border-subtle)] pt-4">
         <Button variant="secondary" size="sm" onClick={onViewTodos}><ListTodo size={14} /> 查看 Todo List</Button>
-        <span className="text-xs text-[var(--text-muted)]">后续可从这里生成 Agent 总结文档。</span>
+        <Button variant="ghost" size="sm" disabled={!onSaveToDoc || isSavingDoc || Boolean(savedDocTitle)} onClick={onSaveToDoc}><FileText size={14} /> {isSavingDoc ? "Saving" : savedDocTitle ? "Saved to Docs" : "Save Agent Summary"}</Button>
+        {savedDocTitle && <span className="text-xs text-[var(--text-muted)]">Saved: {savedDocTitle}</span>}
+        {saveDocError && <span className="text-xs text-[var(--danger)]" role="alert">{saveDocError}</span>}
       </div>
     </div>
   )

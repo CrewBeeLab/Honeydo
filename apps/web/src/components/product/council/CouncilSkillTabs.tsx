@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils"
 
 interface CouncilSkillTabsProps {
   skills: CouncilSkill[];
-  activeSkillId: string;
+  activeSkillId: string | undefined;
   onChange: (skillId: string) => void;
 }
 

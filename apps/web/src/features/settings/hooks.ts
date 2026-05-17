@@ -1,7 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import type { PriorityConfig, TypeConfig } from "@planbee/shared"
 import {
+  createCouncilSkill,
   createType,
+  deleteCouncilSkill,
   deleteType,
   listCouncilSkillSettings,
   readSettings,
@@ -10,7 +12,8 @@ import {
   updateCouncilSkill,
   updateType,
 } from "./api"
-import type { AgentBehaviorSettingsInput } from "./types"
+import type { AgentBehaviorSettingsInput, CouncilSkillSettings } from "./types"
+import type { CouncilSkillInput } from "./api"
 
 export function useSettingsQuery() {
   return useQuery({
@@ -69,7 +72,29 @@ export function useDeleteTypeMutation() {
 export function useUpdateCouncilSkillMutation() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (input: { skillId: string; enabled: boolean }) => updateCouncilSkill(input),
+    mutationFn: (input: { skillId: string; body: Partial<CouncilSkillSettings> }) => updateCouncilSkill(input),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["settings", "council-skills"] })
+      queryClient.invalidateQueries({ queryKey: ["council", "skills"] })
+    },
+  })
+}
+
+export function useCreateCouncilSkillMutation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: CouncilSkillInput) => createCouncilSkill(input),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["settings", "council-skills"] })
+      queryClient.invalidateQueries({ queryKey: ["council", "skills"] })
+    },
+  })
+}
+
+export function useDeleteCouncilSkillMutation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (skillId: string) => deleteCouncilSkill(skillId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["settings", "council-skills"] })
       queryClient.invalidateQueries({ queryKey: ["council", "skills"] })

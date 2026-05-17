@@ -26,7 +26,7 @@
     "clean": "node scripts/clean.mjs",
     "lint": "tsc -p apps/web/tsconfig.json && tsc -p packages/repositories/tsconfig.json && tsc -p apps/api/tsconfig.json && tsc -p apps/worker/tsconfig.json",
     "typecheck": "npm run lint",
-    "test": "tsx apps/api/src/domain/action-plan.service.test.ts && tsx apps/api/src/modules/settings/settings-state.test.ts && tsx apps/api/src/modules/agent/routes.test.ts && tsx apps/api/src/shared/errors.test.ts",
+    "test": "tsx apps/api/src/domain/action-plan.service.test.ts && tsx apps/api/src/modules/settings/settings-state.test.ts && tsx apps/api/src/modules/agent/routes.test.ts && tsx apps/api/src/modules/product-routes.test.ts && tsx apps/api/src/shared/errors.test.ts",
     "ci:discover": "node scripts/ci/repo-discovery.mjs",
     "ci:doctor": "node scripts/ci/doctor.mjs",
     "ci:static": "npm run lint && npm run build",

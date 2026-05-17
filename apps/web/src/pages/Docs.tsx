@@ -4,7 +4,7 @@ import { DocEditor, DocEditorToolbar } from "@/components/product/docs/DocEditor
 import { DocList } from "@/components/product/docs/DocList"
 import { DocTodoLinksPanel } from "@/components/product/docs/DocTodoLinksPanel"
 import { Button } from "@/components/ui/button"
-import { useCreateDocMutation, useDocsQuery, useLinkDocToTodoMutation, useUnlinkDocFromTodoMutation, useUpdateDocMutation } from "@/features/docs/hooks"
+import { useCreateDocMutation, useDeleteDocMutation, useDocsQuery, useLinkDocToTodoMutation, useUnlinkDocFromTodoMutation, useUpdateDocMutation } from "@/features/docs/hooks"
 import { useTodosQuery } from "@/features/todos/hooks"
 
 export default function Docs() {
@@ -19,6 +19,7 @@ export default function Docs() {
   const todosQuery = useTodosQuery()
   const createDocMutation = useCreateDocMutation()
   const updateDocMutation = useUpdateDocMutation()
+  const deleteDocMutation = useDeleteDocMutation()
   const linkDocToTodoMutation = useLinkDocToTodoMutation()
   const unlinkDocFromTodoMutation = useUnlinkDocFromTodoMutation()
   const docs = docsQuery.data ?? []
@@ -62,6 +63,19 @@ export default function Docs() {
     )
   }
 
+  function handleDeleteDoc() {
+    if (!activeDoc || deleteDocMutation.isPending) return
+    const confirmed = window.confirm(`Delete "${activeDoc.title}"? This archives the document and keeps linked Todos intact.`)
+    if (!confirmed) return
+    const nextDoc = docs.find((doc) => doc.id !== activeDoc.id)
+    deleteDocMutation.mutate(activeDoc.id, {
+      onSuccess: () => {
+        setActiveDocId(nextDoc?.id)
+        setLinkPanelOpen(false)
+      },
+    })
+  }
+
   async function handleCopyMarkdown() {
     try {
       await navigator.clipboard.writeText(draftMarkdown)
@@ -93,7 +107,7 @@ export default function Docs() {
   return (
     <DocumentLayout
       sidebar={<DocList docs={docs} activeDocId={activeDoc.id} onSelect={setActiveDocId} onCreate={handleCreateDoc} isCreating={createDocMutation.isPending} />}
-      toolbar={<DocEditorToolbar doc={activeDoc} title={draftTitle} onTitleChange={setDraftTitle} previewMode={previewMode} onPreviewModeChange={setPreviewMode} isDirty={isDirty} isSaving={updateDocMutation.isPending} copyState={copyState} onSave={handleSaveDoc} onLinkTodo={() => setLinkPanelOpen((open) => !open)} onCopy={handleCopyMarkdown} />}
+      toolbar={<DocEditorToolbar doc={activeDoc} title={draftTitle} onTitleChange={setDraftTitle} previewMode={previewMode} onPreviewModeChange={setPreviewMode} isDirty={isDirty} isSaving={updateDocMutation.isPending} isDeleting={deleteDocMutation.isPending} copyState={copyState} onSave={handleSaveDoc} onLinkTodo={() => setLinkPanelOpen((open) => !open)} onCopy={handleCopyMarkdown} onDelete={handleDeleteDoc} />}
     >
       <DocEditor doc={activeDoc} markdown={draftMarkdown} onMarkdownChange={setDraftMarkdown} previewMode={previewMode} />
       {linkPanelOpen && (
@@ -110,6 +124,7 @@ export default function Docs() {
         />
       )}
       {copyState === "failed" && <div className="px-10 pb-6 text-xs text-[var(--danger)]">Copy failed. Select and copy the Markdown manually.</div>}
+      {deleteDocMutation.isError && <div className="px-10 pb-6 text-xs text-[var(--danger)]">Delete failed. Please retry.</div>}
     </DocumentLayout>
   )
 }

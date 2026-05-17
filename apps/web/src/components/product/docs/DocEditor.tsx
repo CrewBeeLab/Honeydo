@@ -1,4 +1,4 @@
-import { Check, Copy, Download, Edit3, Eye, Link as LinkIcon, Save } from "lucide-react"
+import { Check, Copy, Download, Edit3, Eye, Link as LinkIcon, Save, Trash2 } from "lucide-react"
 import type { ReactNode } from "react"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -15,13 +15,15 @@ interface DocEditorToolbarProps {
   onPreviewModeChange: (value: boolean) => void;
   isDirty?: boolean;
   isSaving?: boolean;
+  isDeleting?: boolean;
   copyState?: "idle" | "copied" | "failed";
   onSave?: () => void;
   onLinkTodo?: () => void;
   onCopy?: () => void;
+  onDelete?: () => void;
 }
 
-export function DocEditorToolbar({ doc, title, onTitleChange, previewMode, onPreviewModeChange, isDirty = false, isSaving = false, copyState = "idle", onSave, onLinkTodo, onCopy }: DocEditorToolbarProps) {
+export function DocEditorToolbar({ doc, title, onTitleChange, previewMode, onPreviewModeChange, isDirty = false, isSaving = false, isDeleting = false, copyState = "idle", onSave, onLinkTodo, onCopy, onDelete }: DocEditorToolbarProps) {
   return (
     <div className="flex h-full items-center justify-between">
       <div className="flex min-w-0 items-center gap-3">
@@ -40,6 +42,7 @@ export function DocEditorToolbar({ doc, title, onTitleChange, previewMode, onPre
         <Button variant="ghost" size="icon" className="h-7 w-7" title="Link to Todo" onClick={onLinkTodo}><LinkIcon size={12} /></Button>
         <Button variant="ghost" size="icon" className="h-7 w-7" title="Copy Markdown" onClick={onCopy}>{copyState === "copied" ? <Check size={12} /> : <Copy size={12} />}</Button>
         <Button variant="ghost" size="icon" className="h-7 w-7" title="Export Markdown"><Download size={12} /></Button>
+        <Button variant="ghost" size="icon" className="h-7 w-7 text-[var(--danger)]" title="Delete document" disabled={isDeleting} onClick={onDelete}><Trash2 size={12} /></Button>
       </div>
     </div>
   )

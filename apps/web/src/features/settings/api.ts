@@ -1,4 +1,4 @@
-import type { PriorityConfig, TypeConfig } from "@planbee/shared"
+import type { AdvisorSkill, PriorityConfig, TypeConfig } from "@planbee/shared"
 import { apiClient } from "@/lib/api-client"
 import type { AgentBehaviorSettings, AgentBehaviorSettingsInput, CouncilSkillSettings, SettingsState } from "./types"
 
@@ -44,9 +44,22 @@ export async function listCouncilSkillSettings(): Promise<CouncilSkillSettings[]
   return response.items
 }
 
-export async function updateCouncilSkill(input: { skillId: string; enabled: boolean }): Promise<CouncilSkillSettings> {
+export type CouncilSkillInput = Pick<AdvisorSkill, "name"> & Partial<Pick<AdvisorSkill, "shortName" | "description" | "bestFor" | "style" | "disclaimer" | "enabled">>
+
+export async function createCouncilSkill(input: CouncilSkillInput): Promise<CouncilSkillSettings> {
+  return apiClient<CouncilSkillSettings>("/settings/council-skills", {
+    method: "POST",
+    body: JSON.stringify(input),
+  })
+}
+
+export async function updateCouncilSkill(input: { skillId: string; body: Partial<CouncilSkillSettings> }): Promise<CouncilSkillSettings> {
   return apiClient<CouncilSkillSettings>(`/settings/council-skills/${input.skillId}`, {
     method: "PATCH",
-    body: JSON.stringify({ enabled: input.enabled }),
+    body: JSON.stringify(input.body),
   })
+}
+
+export async function deleteCouncilSkill(skillId: string): Promise<CouncilSkillSettings> {
+  return apiClient<CouncilSkillSettings>(`/settings/council-skills/${skillId}`, { method: "DELETE" })
 }

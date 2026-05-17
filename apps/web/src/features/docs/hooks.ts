@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { createDoc, linkDocToTodo, listDocs, unlinkDocFromTodo, updateDoc, type CreateDocRequest, type UpdateDocRequest } from "./api"
+import { createDoc, deleteDoc, draftDocFromChat, linkDocToTodo, listDocs, unlinkDocFromTodo, updateDoc, type CreateDocRequest, type DraftDocFromChatRequest, type UpdateDocRequest } from "./api"
 
 export function useDocsQuery() {
   return useQuery({
@@ -16,10 +16,24 @@ export function useCreateDocMutation() {
   })
 }
 
+export function useDraftDocFromChatMutation() {
+  return useMutation({
+    mutationFn: (input: DraftDocFromChatRequest) => draftDocFromChat(input),
+  })
+}
+
 export function useUpdateDocMutation() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (input: UpdateDocRequest) => updateDoc(input),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["docs"] }),
+  })
+}
+
+export function useDeleteDocMutation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (docId: string) => deleteDoc(docId),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["docs"] }),
   })
 }
