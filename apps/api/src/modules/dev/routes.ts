@@ -5,6 +5,23 @@ import type { PlanBeeProductStore } from "../../product-store/product-store";
 import { apiError } from "../../shared/errors";
 
 export function registerDevRoutes(app: FastifyInstance, productStore: PlanBeeProductStore): void {
+  app.addHook("preHandler", async (request, reply) => {
+    if (process.env.NODE_ENV === "production" && process.env.PLANBEE_DEV_MODE !== "true") {
+      reply.status(404).send(apiError("DEV_MODE_DISABLED", "Developer API is disabled"));
+      return reply;
+    }
+
+    const expectedToken = process.env.PLANBEE_DEV_TOKEN;
+    if (!expectedToken) return;
+    const authorizationHeader = request.headers.authorization;
+    const authorization = Array.isArray(authorizationHeader) ? authorizationHeader[0] : authorizationHeader ?? "";
+    const token = authorization.startsWith("Bearer ") ? authorization.slice("Bearer ".length) : "";
+    if (token !== expectedToken) {
+      reply.status(401).send(apiError("UNAUTHORIZED", "Invalid Developer Mode token"));
+      return reply;
+    }
+  });
+
   app.get("/agent-package/planbee-agent", async () => {
     return {
       id: "planbee-agent",

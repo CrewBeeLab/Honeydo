@@ -15,15 +15,15 @@ export function executeConfirmedAction(productStore: PlanBeeProductStore, worksp
   }
 
   if (action.type === "update_todo") {
-    return executeUpdateTodoAction(productStore, action, executedAt);
+    return executeUpdateTodoAction(productStore, workspaceId, action, executedAt);
   }
 
   if (action.type === "complete_todo") {
-    return executeTodoStatusAction(productStore, action, "done", executedAt);
+    return executeTodoStatusAction(productStore, workspaceId, action, "done", executedAt);
   }
 
   if (action.type === "archive_todo" || action.type === "delete_todo") {
-    return executeTodoStatusAction(productStore, action, "archived", executedAt);
+    return executeTodoStatusAction(productStore, workspaceId, action, "archived", executedAt);
   }
 
   return { ...action, status: "failed", error: `Unsupported action type: ${action.type}`, executedAt };
@@ -58,8 +58,8 @@ function executeCreateTodoAction(productStore: PlanBeeProductStore, workspaceId:
   return { ...action, status: "executed", result: { todoId: todo.id }, executedAt };
 }
 
-function executeUpdateTodoAction(productStore: PlanBeeProductStore, action: AgentAction, executedAt: string): AgentAction {
-  const todo = findTargetTodo(productStore, action);
+function executeUpdateTodoAction(productStore: PlanBeeProductStore, workspaceId: string, action: AgentAction, executedAt: string): AgentAction {
+  const todo = findTargetTodo(productStore, workspaceId, action);
   if (!todo) {
     return { ...action, status: "failed", error: "update_todo target Todo not found", executedAt };
   }
@@ -89,8 +89,8 @@ function executeUpdateTodoAction(productStore: PlanBeeProductStore, action: Agen
   return { ...action, status: "executed", result: { todoId: updated.id }, executedAt };
 }
 
-function executeTodoStatusAction(productStore: PlanBeeProductStore, action: AgentAction, status: TodoStatus, executedAt: string): AgentAction {
-  const todo = findTargetTodo(productStore, action);
+function executeTodoStatusAction(productStore: PlanBeeProductStore, workspaceId: string, action: AgentAction, status: TodoStatus, executedAt: string): AgentAction {
+  const todo = findTargetTodo(productStore, workspaceId, action);
   if (!todo) {
     return { ...action, status: "failed", error: `${action.type} target Todo not found`, executedAt };
   }
@@ -106,11 +106,11 @@ function executeTodoStatusAction(productStore: PlanBeeProductStore, action: Agen
   return { ...action, status: "executed", result: { todoId: updated.id, status }, executedAt };
 }
 
-function findTargetTodo(productStore: PlanBeeProductStore, action: AgentAction): TodoItem | undefined {
+function findTargetTodo(productStore: PlanBeeProductStore, workspaceId: string, action: AgentAction): TodoItem | undefined {
   const targetId = action.targetId ?? (typeof action.payload.todoId === "string" ? action.payload.todoId : undefined);
   if (!targetId) return undefined;
   const todo = productStore.todos.get(targetId);
-  if (!todo || todo.deletedAt) return undefined;
+  if (!todo || todo.deletedAt || todo.workspaceId !== workspaceId) return undefined;
   return todo;
 }
 

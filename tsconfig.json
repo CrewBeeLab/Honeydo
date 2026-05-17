@@ -30,6 +30,12 @@
       ],
       "@planbee/repositories/*": [
         "./packages/repositories/src/*"
+      ],
+      "@planbee/db": [
+        "./packages/db/src/index.ts"
+      ],
+      "@planbee/db/*": [
+        "./packages/db/src/*"
       ]
     },
     "esModuleInterop": true,

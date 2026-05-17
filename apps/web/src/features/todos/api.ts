@@ -33,6 +33,7 @@ export interface UpdateTodoRequest {
   priority?: TodoPriority;
   type?: string;
   dueAt?: string | null;
+  links?: Array<{ title: string; url: string }>;
 }
 
 const PRIORITY_RANK: Record<TodoPriority, number> = {

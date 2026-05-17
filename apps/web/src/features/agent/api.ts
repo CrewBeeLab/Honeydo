@@ -1,7 +1,6 @@
-import type { AgentActionPlan as ApiAgentActionPlan, AgentAction as ApiAgentAction, DuplicateMatch as ApiDuplicateMatch, TodoCandidate as ApiTodoCandidate } from "@planbee/shared"
+import type { AgentActionPlan as ApiAgentActionPlan, AgentAction as ApiAgentAction, ChatMessage as ApiChatMessage, ChatSession as ApiChatSession, DuplicateMatch as ApiDuplicateMatch, TodoCandidate as ApiTodoCandidate } from "@planbee/shared"
 import { apiClient } from "@/lib/api-client"
-import { mockActionPlan, mockCandidates } from "./mock"
-import type { AgentActionPlan, AgentPlannedAction, DuplicateMatch, ExtractionCandidate } from "./types"
+import type { AgentActionPlan, AgentChatMessage, AgentPlannedAction, DuplicateMatch, ExtractionCandidate } from "./types"
 
 interface AgentMessageResponse {
   sessionId: string;
@@ -29,12 +28,21 @@ export interface ReviseAgentActionPlanInput {
   actions: AgentPlannedAction[];
 }
 
-export async function getAgentActionPlan(): Promise<AgentActionPlan> {
-  return mockActionPlan
+export interface AgentSessionHistory {
+  id: string;
+  messages: AgentChatMessage[];
 }
 
-export async function listDuplicateCandidates(): Promise<ExtractionCandidate[]> {
-  return mockCandidates
+interface AgentSessionResponse extends ApiChatSession {
+  messages: ApiChatMessage[];
+}
+
+export async function getAgentSession(sessionId: string): Promise<AgentSessionHistory> {
+  const response = await apiClient<AgentSessionResponse>(`/agent/sessions/${sessionId}`)
+  return {
+    id: response.id,
+    messages: response.messages.map(mapApiChatMessageToAgentMessage),
+  }
 }
 
 export async function sendAgentMessage(input: SendAgentMessageInput): Promise<SendAgentMessageResult> {
@@ -74,6 +82,15 @@ export async function reviseAgentActionPlan(input: ReviseAgentActionPlanInput): 
     }),
   })
   return mapApiActionPlan(plan)
+}
+
+function mapApiChatMessageToAgentMessage(message: ApiChatMessage): AgentChatMessage {
+  return {
+    id: message.id,
+    role: message.role === "user" || message.role === "system" ? message.role : "agent",
+    content: message.content,
+    createdAt: message.createdAt,
+  }
 }
 
 function mapApiActionPlan(plan: ApiAgentActionPlan): AgentActionPlan {

@@ -1,4 +1,4 @@
-import type { AdvisorSkill } from "@planbee/shared"
+import type { AdvisorSkill, ChatMessage as ApiChatMessage, ChatSession as ApiChatSession } from "@planbee/shared"
 import { apiClient } from "@/lib/api-client"
 import type { CouncilMessage, CouncilSkill } from "./types"
 
@@ -7,6 +7,16 @@ interface CouncilMessageResponse {
   skillId?: string;
   role: string;
   content: string;
+}
+
+interface CouncilSessionResponse extends ApiChatSession {
+  messages: ApiChatMessage[];
+}
+
+export interface CouncilSessionHistory {
+  id: string;
+  activeSkillId?: string;
+  messages: CouncilMessage[];
 }
 
 export interface SendCouncilMessageInput {
@@ -28,6 +38,15 @@ export async function listCouncilSkills(): Promise<CouncilSkill[]> {
   }))
 }
 
+export async function getCouncilSession(sessionId: string): Promise<CouncilSessionHistory> {
+  const response = await apiClient<CouncilSessionResponse>(`/council/sessions/${sessionId}`)
+  return {
+    id: response.id,
+    activeSkillId: response.skillId,
+    messages: response.messages.map(mapApiChatMessageToCouncilMessage),
+  }
+}
+
 export async function sendCouncilMessage(input: SendCouncilMessageInput): Promise<CouncilMessage> {
   const response = await apiClient<CouncilMessageResponse>(`/council/sessions/${input.sessionId}/messages`, {
     method: "POST",
@@ -36,9 +55,19 @@ export async function sendCouncilMessage(input: SendCouncilMessageInput): Promis
 
   return {
     id: `council_${Date.now()}`,
-    role: "council",
+    role: response.role === "system" ? "system" : "council",
     skillId: response.skillId ?? input.skillId,
     content: response.content,
     createdAt: new Date().toISOString(),
+  }
+}
+
+function mapApiChatMessageToCouncilMessage(message: ApiChatMessage): CouncilMessage {
+  return {
+    id: message.id,
+    role: message.role === "user" || message.role === "system" ? message.role : "council",
+    skillId: typeof message.payload?.skillId === "string" ? message.payload.skillId : undefined,
+    content: message.content,
+    createdAt: message.createdAt,
   }
 }

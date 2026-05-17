@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react"
-import { Archive, CheckCircle2, Clock, FileText, Folder, Link2, Save, Sparkles, Trash2 } from "lucide-react"
+import { Archive, CheckCircle2, Clock, ExternalLink, FileText, Folder, Link2, Save, Sparkles, Trash2 } from "lucide-react"
 import { useAppStore } from "@/store"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -26,6 +26,8 @@ export function TodoDetailPanel() {
   const [typeName, setTypeName] = useState("整理")
   const [dueDate, setDueDate] = useState("")
   const [docToLink, setDocToLink] = useState("")
+  const [linkTitle, setLinkTitle] = useState("")
+  const [linkUrl, setLinkUrl] = useState("")
 
   useEffect(() => {
     if (!selectedItem) return
@@ -36,6 +38,8 @@ export function TodoDetailPanel() {
     setTypeName(selectedItem.type?.name ?? "整理")
     setDueDate(selectedItem.dueAt ? selectedItem.dueAt.slice(0, 10) : "")
     setDocToLink("")
+    setLinkTitle("")
+    setLinkUrl("")
   }, [selectedItem])
 
   const docs = docsQuery.data ?? []
@@ -103,6 +107,28 @@ export function TodoDetailPanel() {
       { todoId: selectedItem.id, docId },
       { onSuccess: () => updateSelectedItem({ ...selectedItem, linkedDocIds: (selectedItem.linkedDocIds ?? []).filter((id) => id !== docId) }) },
     )
+  }
+
+  function handleAddExternalLink() {
+    if (!selectedItem || !linkUrl.trim()) return
+    const nextLink = { title: linkTitle.trim() || linkUrl.trim(), url: linkUrl.trim() }
+    const links = [...(selectedItem.links ?? []), nextLink]
+    updateTodoMutation.mutate(
+      { todoId: selectedItem.id, links },
+      {
+        onSuccess: (updated) => {
+          updateSelectedItem(updated)
+          setLinkTitle("")
+          setLinkUrl("")
+        },
+      },
+    )
+  }
+
+  function handleRemoveExternalLink(index: number) {
+    if (!selectedItem) return
+    const links = (selectedItem.links ?? []).filter((_link, linkIndex) => linkIndex !== index)
+    updateTodoMutation.mutate({ todoId: selectedItem.id, links }, { onSuccess: updateSelectedItem })
   }
 
   return (
@@ -173,6 +199,25 @@ export function TodoDetailPanel() {
             {availableDocs.map((doc) => <option key={doc.id} value={doc.id}>{doc.title}</option>)}
           </select>
           <Button type="button" variant="secondary" size="sm" disabled={!docToLink || isSaving} onClick={handleLinkDoc}>Link</Button>
+        </div>
+      </div>
+
+      <div className="border-t border-[var(--border-subtle)] pt-4">
+        <h3 className="mb-3 flex items-center gap-2 text-[11px] font-medium uppercase tracking-wider text-[var(--text-tertiary)]"><ExternalLink size={13} /> External Links</h3>
+        <div className="space-y-2">
+          {(selectedItem.links ?? []).length === 0 && <div className="text-[13px] text-[var(--text-muted)]">No external links yet.</div>}
+          {(selectedItem.links ?? []).map((link, index) => (
+            <div key={`${link.url}-${index}`} className="flex items-center gap-3 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-1)] px-3 py-2">
+              <ExternalLink size={14} className="text-[var(--text-muted)]" />
+              <a href={link.url} target="_blank" rel="noreferrer" className="min-w-0 flex-1 truncate text-sm text-[var(--accent-strong)] hover:underline">{link.title || link.url}</a>
+              <Button type="button" variant="ghost" size="sm" disabled={isSaving} onClick={() => handleRemoveExternalLink(index)}>Remove</Button>
+            </div>
+          ))}
+        </div>
+        <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
+          <Input value={linkTitle} onChange={(event) => setLinkTitle(event.target.value)} placeholder="Link title" disabled={isSaving} />
+          <Input value={linkUrl} onChange={(event) => setLinkUrl(event.target.value)} placeholder="https://example.com" disabled={isSaving} />
+          <Button type="button" variant="secondary" size="sm" disabled={!linkUrl.trim() || isSaving} onClick={handleAddExternalLink}>Add link</Button>
         </div>
       </div>
 

@@ -15,6 +15,7 @@ export default function Docs() {
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle")
   const [linkPanelOpen, setLinkPanelOpen] = useState(false)
   const [todoSearch, setTodoSearch] = useState("")
+  const [docSearch, setDocSearch] = useState("")
   const docsQuery = useDocsQuery()
   const todosQuery = useTodosQuery()
   const createDocMutation = useCreateDocMutation()
@@ -24,7 +25,8 @@ export default function Docs() {
   const unlinkDocFromTodoMutation = useUnlinkDocFromTodoMutation()
   const docs = docsQuery.data ?? []
   const todos = todosQuery.data ?? []
-  const activeDoc = docs.find((doc) => doc.id === activeDocId) ?? docs[0]
+  const filteredDocs = useMemo(() => filterDocs(docs, docSearch), [docs, docSearch])
+  const activeDoc = docs.find((doc) => doc.id === activeDocId) ?? filteredDocs[0] ?? docs[0]
   const isDirty = Boolean(activeDoc && (draftTitle !== activeDoc.title || draftMarkdown !== activeDoc.markdown))
 
   useEffect(() => {
@@ -44,6 +46,19 @@ export default function Docs() {
         onSuccess: (doc) => {
           setActiveDocId(doc.id)
           setPreviewMode(false)
+        },
+      },
+    )
+  }
+
+  function handleCreateIdeaNote() {
+    createDocMutation.mutate(
+      { title: "Idea Note", content: "# Idea Note\n\n## Idea\n\n## Why it matters\n\n## Next action\n\n- [ ] ", sourceType: "idea_note" },
+      {
+        onSuccess: (doc) => {
+          setActiveDocId(doc.id)
+          setPreviewMode(false)
+          setDocSearch("")
         },
       },
     )
@@ -85,6 +100,19 @@ export default function Docs() {
     }
   }
 
+  function handleExportMarkdown() {
+    if (!activeDoc) return
+    const blob = new Blob([draftMarkdown], { type: "text/markdown;charset=utf-8" })
+    const url = URL.createObjectURL(blob)
+    const anchor = document.createElement("a")
+    anchor.href = url
+    anchor.download = `${toSafeFileName(draftTitle || activeDoc.title)}.md`
+    document.body.appendChild(anchor)
+    anchor.click()
+    anchor.remove()
+    URL.revokeObjectURL(url)
+  }
+
   function handleLinkTodo(todoId: string) {
     if (!activeDoc || linkDocToTodoMutation.isPending) return
     linkDocToTodoMutation.mutate({ docId: activeDoc.id, todoId })
@@ -100,14 +128,17 @@ export default function Docs() {
   if (!activeDoc) return (
     <div className="p-8 text-sm text-[var(--text-muted)]">
       <div className="mb-4">No documents yet. Generate one from Agent or Council, or create a manual note.</div>
-      <Button variant="secondary" disabled={createDocMutation.isPending} onClick={handleCreateDoc}>Create manual note</Button>
+      <div className="flex gap-2">
+        <Button variant="secondary" disabled={createDocMutation.isPending} onClick={handleCreateDoc}>Create manual note</Button>
+        <Button variant="ghost" disabled={createDocMutation.isPending} onClick={handleCreateIdeaNote}>Create idea note</Button>
+      </div>
     </div>
   )
 
   return (
     <DocumentLayout
-      sidebar={<DocList docs={docs} activeDocId={activeDoc.id} onSelect={setActiveDocId} onCreate={handleCreateDoc} isCreating={createDocMutation.isPending} />}
-      toolbar={<DocEditorToolbar doc={activeDoc} title={draftTitle} onTitleChange={setDraftTitle} previewMode={previewMode} onPreviewModeChange={setPreviewMode} isDirty={isDirty} isSaving={updateDocMutation.isPending} isDeleting={deleteDocMutation.isPending} copyState={copyState} onSave={handleSaveDoc} onLinkTodo={() => setLinkPanelOpen((open) => !open)} onCopy={handleCopyMarkdown} onDelete={handleDeleteDoc} />}
+      sidebar={<DocList docs={filteredDocs} activeDocId={activeDoc.id} onSelect={setActiveDocId} onCreate={handleCreateDoc} onCreateIdea={handleCreateIdeaNote} isCreating={createDocMutation.isPending} search={docSearch} onSearchChange={setDocSearch} />}
+      toolbar={<DocEditorToolbar doc={activeDoc} title={draftTitle} onTitleChange={setDraftTitle} previewMode={previewMode} onPreviewModeChange={setPreviewMode} isDirty={isDirty} isSaving={updateDocMutation.isPending} isDeleting={deleteDocMutation.isPending} copyState={copyState} onSave={handleSaveDoc} onLinkTodo={() => setLinkPanelOpen((open) => !open)} onCopy={handleCopyMarkdown} onExport={handleExportMarkdown} onDelete={handleDeleteDoc} />}
     >
       <DocEditor doc={activeDoc} markdown={draftMarkdown} onMarkdownChange={setDraftMarkdown} previewMode={previewMode} />
       {linkPanelOpen && (
@@ -127,4 +158,17 @@ export default function Docs() {
       {deleteDocMutation.isError && <div className="px-10 pb-6 text-xs text-[var(--danger)]">Delete failed. Please retry.</div>}
     </DocumentLayout>
   )
+}
+
+function filterDocs<T extends { title: string; markdown: string; source: string; tags?: string[] }>(docs: T[], search: string): T[] {
+  const query = search.trim().toLowerCase()
+  if (!query) return docs
+  return docs.filter((doc) => {
+    const haystack = [doc.title, doc.markdown, doc.source, ...(doc.tags ?? [])].join("\n").toLowerCase()
+    return haystack.includes(query)
+  })
+}
+
+function toSafeFileName(value: string): string {
+  return value.trim().replace(/[<>:"/\\|?*\u0000-\u001F]/g, "-").replace(/\s+/g, " ").slice(0, 80) || "planbee-doc"
 }

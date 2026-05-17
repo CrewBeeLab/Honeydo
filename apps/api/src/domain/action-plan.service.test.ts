@@ -29,7 +29,7 @@ assert.equal(plan.status, "pending_confirmation");
 assert.ok(plan.expiresAt, "pending ActionPlan must have an expiry timestamp");
 assert.ok(new Date(plan.expiresAt).getTime() > new Date(plan.createdAt).getTime(), "ActionPlan expiry must be after creation");
 
-const executed = confirmAndExecuteActionPlan(store, plan.id);
+const executed = await confirmAndExecuteActionPlan(store, plan.id);
 
 assert.equal(executed.status, "executed");
 assert.equal(store.todos.size, initialTodoCount + 1, "confirmed ActionPlan creates Todo exactly once");
@@ -55,7 +55,7 @@ const updatePlan = createActionPlan(store, {
 
 assert.equal(store.todos.get("todo_seed_1")?.priority, "P1", "pending update must not modify Todo");
 
-const executedUpdate = confirmAndExecuteActionPlan(store, updatePlan.id);
+const executedUpdate = await confirmAndExecuteActionPlan(store, updatePlan.id);
 assert.equal(executedUpdate.status, "executed");
 assert.equal(store.todos.get("todo_seed_1")?.priority, "P2", "confirmed update_todo modifies Todo");
 
@@ -77,7 +77,7 @@ const completePlan = createActionPlan(store, {
   ],
 });
 
-const executedComplete = confirmAndExecuteActionPlan(store, completePlan.id);
+const executedComplete = await confirmAndExecuteActionPlan(store, completePlan.id);
 assert.equal(executedComplete.status, "executed");
 assert.equal(store.todos.get("todo_seed_1")?.status, "done", "confirmed complete_todo marks Todo done");
 assert.ok(store.todos.get("todo_seed_1")?.completedAt, "complete_todo records completedAt");
@@ -100,7 +100,7 @@ const archivePlan = createActionPlan(store, {
   ],
 });
 
-const executedArchive = confirmAndExecuteActionPlan(store, archivePlan.id);
+const executedArchive = await confirmAndExecuteActionPlan(store, archivePlan.id);
 assert.equal(executedArchive.status, "executed");
 assert.equal(store.todos.get("todo_seed_1")?.status, "archived", "delete_todo maps to archive in MVP");
 assert.ok(store.todos.get("todo_seed_1")?.archivedAt, "delete_todo records archivedAt");
@@ -123,7 +123,7 @@ const expiredPlan = createActionPlan(expiringStore, {
   ],
 });
 expiringStore.actionPlans.set(expiredPlan.id, { ...expiredPlan, expiresAt: "2000-01-01T00:00:00.000Z" });
-assert.throws(() => confirmAndExecuteActionPlan(expiringStore, expiredPlan.id), /expired/);
+await assert.rejects(() => confirmAndExecuteActionPlan(expiringStore, expiredPlan.id), /expired/);
 assert.equal(expiringStore.actionPlans.get(expiredPlan.id)?.status, "expired", "expired ActionPlan should be marked expired");
 
 console.log("action-plan.service.test passed");

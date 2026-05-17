@@ -17,5 +17,5 @@ export function createTodoId(): string {
 }
 
 export function createTimestampedId(prefix: string): string {
-  return `${prefix}_${Date.now()}`;
+  return `${prefix}_${Date.now()}_${randomUUID().slice(0, 8)}`;
 }

@@ -39,7 +39,12 @@ export function createActionPlan(productStore: PlanBeeProductStore, input: Creat
   return plan;
 }
 
-export function confirmAndExecuteActionPlan(productStore: PlanBeeProductStore, planId: string): AgentActionPlan {
+export async function confirmAndExecuteActionPlan(productStore: PlanBeeProductStore, planId: string): Promise<AgentActionPlan> {
+  const execute = () => confirmAndExecuteActionPlanUnsafe(productStore, planId);
+  return productStore.transaction ? productStore.transaction(execute) : execute();
+}
+
+function confirmAndExecuteActionPlanUnsafe(productStore: PlanBeeProductStore, planId: string): AgentActionPlan {
   const plan = productStore.actionPlans.get(planId);
   if (!plan) {
     throw new ActionPlanStateError("ActionPlan not found.");

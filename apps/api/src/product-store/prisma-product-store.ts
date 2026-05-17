@@ -1,0 +1,424 @@
+import { PrismaPg } from "@prisma/adapter-pg";
+import { Prisma, PrismaClient } from "@planbee/db";
+import type { AgentAction, AgentActionPlan, AgentActionPlanStatus, AdvisorSkill, ChatMessage, ChatRole, ChatSession, MarkdownDocument, MarkdownDocumentSourceType, MessageType, TodoCreatedVia, TodoItem, TodoPriority, TodoStatus } from "@planbee/shared";
+import { createInMemoryProductStore } from "./in-memory-product-store";
+import type { PlanBeeProductStore } from "./product-store";
+
+type PrismaWriter = Pick<PrismaClient, "advisorSkill" | "agentAction" | "agentActionPlan" | "chatMessage" | "chatSession" | "documentTodoLink" | "markdownDocument" | "todoItem">;
+type PersistKind = "todo" | "doc" | "actionPlan" | "chatSession" | "chatMessage" | "skill";
+
+interface PrismaBackedStore extends PlanBeeProductStore {
+  flush: () => Promise<void>;
+  transaction: <T>(work: () => T | Promise<T>) => Promise<T>;
+  close: () => Promise<void>;
+}
+
+export async function createPrismaProductStore(databaseUrl = requireDatabaseUrl()): Promise<PlanBeeProductStore> {
+  const adapter = new PrismaPg(databaseUrl);
+  const prisma = new PrismaClient({ adapter });
+  await seedPrismaDefaults(prisma);
+  const links = await prisma.documentTodoLink.findMany();
+  const docLinks = groupLinks(links, "docId", "todoId");
+  const todoLinks = groupLinks(links, "todoId", "docId");
+
+  let activeWriter: PrismaWriter | undefined;
+  const pendingWrites = new Set<Promise<unknown>>();
+  const schedule = (write: Promise<unknown>) => {
+    const tracked = write.finally(() => pendingWrites.delete(tracked));
+    pendingWrites.add(tracked);
+    tracked.catch(() => undefined);
+  };
+  const writer = () => activeWriter ?? prisma;
+
+  const store: PrismaBackedStore = {
+    todos: new PersistedMap((await prisma.todoItem.findMany()).map((row) => [row.id, mapTodoFromPrisma(row, todoLinks.get(row.id) ?? [])]), "todo", writer, schedule),
+    docs: new PersistedMap((await prisma.markdownDocument.findMany()).map((row) => [row.id, mapDocFromPrisma(row, docLinks.get(row.id) ?? [])]), "doc", writer, schedule),
+    actionPlans: new PersistedMap((await prisma.agentActionPlan.findMany({ include: { actions: true } })).map((row) => [row.id, mapActionPlanFromPrisma(row)]), "actionPlan", writer, schedule),
+    chatSessions: new PersistedMap((await prisma.chatSession.findMany()).map((row) => [row.id, mapChatSessionFromPrisma(row)]), "chatSession", writer, schedule),
+    chatMessages: new PersistedMap((await prisma.chatMessage.findMany()).map((row) => [row.id, mapChatMessageFromPrisma(row)]), "chatMessage", writer, schedule),
+    skills: new PersistedMap((await prisma.advisorSkill.findMany()).map((row) => [row.id, mapSkillFromPrisma(row)]), "skill", writer, schedule),
+    flush: async () => {
+      while (pendingWrites.size > 0) {
+        await Promise.all(Array.from(pendingWrites));
+      }
+    },
+    transaction: async (work) => prisma.$transaction(async (tx) => {
+      activeWriter = tx;
+      try {
+        const result = await work();
+        await store.flush();
+        return result;
+      } finally {
+        activeWriter = undefined;
+      }
+    }),
+    close: async () => prisma.$disconnect(),
+  };
+
+  return store;
+}
+
+class PersistedMap<TValue extends { id: string }> extends Map<string, TValue> {
+  constructor(
+    entries: Array<[string, TValue]>,
+    private readonly kind: PersistKind,
+    private readonly writer: () => PrismaWriter,
+    private readonly schedule: (write: Promise<unknown>) => void,
+  ) {
+    super(entries);
+  }
+
+  override set(key: string, value: TValue): this {
+    super.set(key, value);
+    this.schedule(persistValue(this.writer(), this.kind, value));
+    return this;
+  }
+
+  override delete(key: string): boolean {
+    const deleted = super.delete(key);
+    if (deleted) this.schedule(deleteValue(this.writer(), this.kind, key));
+    return deleted;
+  }
+}
+
+async function persistValue(writer: PrismaWriter, kind: PersistKind, value: { id: string }): Promise<void> {
+  switch (kind) {
+    case "todo":
+      await upsertTodo(writer, value as TodoItem);
+      return;
+    case "doc":
+      await upsertDoc(writer, value as MarkdownDocument);
+      return;
+    case "actionPlan":
+      await upsertActionPlan(writer, value as AgentActionPlan);
+      return;
+    case "chatSession":
+      await upsertChatSession(writer, value as ChatSession);
+      return;
+    case "chatMessage":
+      await upsertChatMessage(writer, value as ChatMessage);
+      return;
+    case "skill":
+      await upsertSkill(writer, value as AdvisorSkill);
+      return;
+  }
+}
+
+async function deleteValue(writer: PrismaWriter, kind: PersistKind, id: string): Promise<void> {
+  if (kind === "skill") await writer.advisorSkill.deleteMany({ where: { id } });
+}
+
+async function upsertTodo(writer: PrismaWriter, todo: TodoItem): Promise<void> {
+  await writer.todoItem.upsert({
+    where: { id: todo.id },
+    create: {
+      id: todo.id,
+      workspaceId: todo.workspaceId,
+      title: todo.title,
+      description: todo.description,
+      status: todo.status,
+      priority: todo.priority,
+      type: todo.type,
+      category: todo.category,
+      dueAt: toDate(todo.dueAt),
+      links: toJsonArray(todo.links),
+      sourceRawText: todo.sourceRawText,
+      sourceSessionId: todo.sourceSessionId,
+      sourceDocId: todo.sourceDocId,
+      createdVia: todo.createdVia,
+      createdAt: toDate(todo.createdAt) ?? new Date(),
+      updatedAt: toDate(todo.updatedAt) ?? new Date(),
+      completedAt: toDate(todo.completedAt),
+      archivedAt: toDate(todo.archivedAt),
+      deletedAt: toDate(todo.deletedAt),
+    },
+    update: {
+      workspaceId: todo.workspaceId,
+      title: todo.title,
+      description: todo.description,
+      status: todo.status,
+      priority: todo.priority,
+      type: todo.type,
+      category: todo.category,
+      dueAt: toDate(todo.dueAt),
+      links: toJsonArray(todo.links),
+      sourceRawText: todo.sourceRawText,
+      sourceSessionId: todo.sourceSessionId,
+      sourceDocId: todo.sourceDocId,
+      createdVia: todo.createdVia,
+      createdAt: toDate(todo.createdAt) ?? new Date(),
+      updatedAt: toDate(todo.updatedAt) ?? new Date(),
+      completedAt: toDate(todo.completedAt),
+      archivedAt: toDate(todo.archivedAt),
+      deletedAt: toDate(todo.deletedAt),
+    },
+  });
+  await writer.documentTodoLink.deleteMany({ where: { todoId: todo.id } });
+  if (todo.linkedDocIds.length > 0) {
+    await writer.documentTodoLink.createMany({ data: todo.linkedDocIds.map((docId) => ({ workspaceId: todo.workspaceId, todoId: todo.id, docId })), skipDuplicates: true });
+  }
+}
+
+async function upsertDoc(writer: PrismaWriter, doc: MarkdownDocument): Promise<void> {
+  await writer.markdownDocument.upsert({
+    where: { id: doc.id },
+    create: {
+      id: doc.id,
+      workspaceId: doc.workspaceId,
+      title: doc.title,
+      content: doc.content,
+      sourceType: doc.sourceType,
+      sourceSessionId: doc.sourceSessionId,
+      tags: toJsonArray(doc.tags),
+      createdAt: toDate(doc.createdAt) ?? new Date(),
+      updatedAt: toDate(doc.updatedAt) ?? new Date(),
+      deletedAt: toDate(doc.deletedAt),
+    },
+    update: {
+      workspaceId: doc.workspaceId,
+      title: doc.title,
+      content: doc.content,
+      sourceType: doc.sourceType,
+      sourceSessionId: doc.sourceSessionId,
+      tags: toJsonArray(doc.tags),
+      createdAt: toDate(doc.createdAt) ?? new Date(),
+      updatedAt: toDate(doc.updatedAt) ?? new Date(),
+      deletedAt: toDate(doc.deletedAt),
+    },
+  });
+  await writer.documentTodoLink.deleteMany({ where: { docId: doc.id } });
+  if (doc.linkedTodoIds.length > 0) {
+    await writer.documentTodoLink.createMany({ data: doc.linkedTodoIds.map((todoId) => ({ workspaceId: doc.workspaceId, docId: doc.id, todoId })), skipDuplicates: true });
+  }
+}
+
+async function upsertActionPlan(writer: PrismaWriter, plan: AgentActionPlan): Promise<void> {
+  await writer.agentActionPlan.upsert({
+    where: { id: plan.id },
+    create: {
+      id: plan.id,
+      workspaceId: plan.workspaceId,
+      sessionId: plan.sessionId,
+      agentRunId: plan.agentRunId,
+      userMessageId: plan.userMessageId,
+      userMessage: plan.userMessage,
+      understanding: plan.understanding,
+      summary: plan.summary,
+      status: plan.status,
+      riskLevel: plan.riskLevel,
+      requiresConfirmation: plan.requiresConfirmation,
+      createdAt: toDate(plan.createdAt) ?? new Date(),
+      confirmedAt: toDate(plan.confirmedAt),
+      executedAt: toDate(plan.executedAt),
+      expiresAt: toDate(plan.expiresAt),
+    },
+    update: {
+      workspaceId: plan.workspaceId,
+      sessionId: plan.sessionId,
+      agentRunId: plan.agentRunId,
+      userMessageId: plan.userMessageId,
+      userMessage: plan.userMessage,
+      understanding: plan.understanding,
+      summary: plan.summary,
+      status: plan.status,
+      riskLevel: plan.riskLevel,
+      requiresConfirmation: plan.requiresConfirmation,
+      createdAt: toDate(plan.createdAt) ?? new Date(),
+      confirmedAt: toDate(plan.confirmedAt),
+      executedAt: toDate(plan.executedAt),
+      expiresAt: toDate(plan.expiresAt),
+    },
+  });
+  await writer.agentAction.deleteMany({ where: { actionPlanId: plan.id } });
+  if (plan.actions.length > 0) {
+    await writer.agentAction.createMany({ data: plan.actions.map((action) => mapActionToPrisma(plan, action)) });
+  }
+}
+
+async function upsertChatSession(writer: PrismaWriter, session: ChatSession): Promise<void> {
+  await writer.chatSession.upsert({
+    where: { id: session.id },
+    create: { id: session.id, workspaceId: session.workspaceId, mode: session.mode, title: session.title, skillId: session.skillId, createdAt: toDate(session.createdAt) ?? new Date(), updatedAt: toDate(session.updatedAt) ?? new Date() },
+    update: { workspaceId: session.workspaceId, mode: session.mode, title: session.title, skillId: session.skillId, createdAt: toDate(session.createdAt) ?? new Date(), updatedAt: toDate(session.updatedAt) ?? new Date() },
+  });
+}
+
+async function upsertChatMessage(writer: PrismaWriter, message: ChatMessage): Promise<void> {
+  const session = await writer.chatSession.findUnique({ where: { id: message.sessionId } });
+  const workspaceId = session?.workspaceId ?? "default";
+  await writer.chatMessage.upsert({
+    where: { id: message.id },
+    create: { id: message.id, workspaceId, sessionId: message.sessionId, role: message.role, content: message.content, messageType: message.messageType, payload: toJsonObject(message.payload), createdAt: toDate(message.createdAt) ?? new Date() },
+    update: { workspaceId, sessionId: message.sessionId, role: message.role, content: message.content, messageType: message.messageType, payload: toJsonObject(message.payload), createdAt: toDate(message.createdAt) ?? new Date() },
+  });
+}
+
+async function upsertSkill(writer: PrismaWriter, skill: AdvisorSkill): Promise<void> {
+  await writer.advisorSkill.upsert({
+    where: { id: skill.id },
+    create: { id: skill.id, name: skill.name, shortName: skill.shortName, description: skill.description, bestFor: toJsonArray(skill.bestFor), style: skill.style, disclaimer: skill.disclaimer, enabled: skill.enabled },
+    update: { name: skill.name, shortName: skill.shortName, description: skill.description, bestFor: toJsonArray(skill.bestFor), style: skill.style, disclaimer: skill.disclaimer, enabled: skill.enabled },
+  });
+}
+
+function mapTodoFromPrisma(row: Prisma.TodoItemGetPayload<object>, linkedDocIds: string[]): TodoItem {
+  return {
+    id: row.id,
+    workspaceId: row.workspaceId,
+    title: row.title,
+    description: row.description ?? undefined,
+    status: toTodoStatus(row.status),
+    priority: toTodoPriority(row.priority),
+    type: row.type,
+    category: row.category ?? undefined,
+    dueAt: toIso(row.dueAt),
+    links: toLinks(row.links),
+    sourceRawText: row.sourceRawText ?? undefined,
+    sourceSessionId: row.sourceSessionId ?? undefined,
+    sourceDocId: row.sourceDocId ?? undefined,
+    createdVia: toCreatedVia(row.createdVia),
+    linkedDocIds,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+    completedAt: toIso(row.completedAt),
+    archivedAt: toIso(row.archivedAt),
+    deletedAt: toIso(row.deletedAt),
+  };
+}
+
+function mapDocFromPrisma(row: Prisma.MarkdownDocumentGetPayload<object>, linkedTodoIds: string[]): MarkdownDocument {
+  return { id: row.id, workspaceId: row.workspaceId, title: row.title, content: row.content, sourceType: toDocSourceType(row.sourceType), sourceSessionId: row.sourceSessionId ?? undefined, linkedTodoIds, tags: toStringArray(row.tags), createdAt: row.createdAt.toISOString(), updatedAt: row.updatedAt.toISOString(), deletedAt: toIso(row.deletedAt) };
+}
+
+function mapActionPlanFromPrisma(row: Prisma.AgentActionPlanGetPayload<{ include: { actions: true } }>): AgentActionPlan {
+  return { id: row.id, workspaceId: row.workspaceId, sessionId: row.sessionId ?? undefined, agentRunId: row.agentRunId ?? undefined, userMessageId: row.userMessageId ?? undefined, userMessage: row.userMessage, understanding: row.understanding, summary: row.summary, riskLevel: toRiskLevel(row.riskLevel), status: toActionPlanStatus(row.status), requiresConfirmation: row.requiresConfirmation, actions: row.actions.map(mapActionFromPrisma), createdAt: row.createdAt.toISOString(), confirmedAt: toIso(row.confirmedAt), executedAt: toIso(row.executedAt), expiresAt: toIso(row.expiresAt) };
+}
+
+function mapActionFromPrisma(row: Prisma.AgentActionGetPayload<object>): AgentAction {
+  return { id: row.id, type: toActionType(row.actionType), targetId: row.targetId ?? undefined, previewText: row.previewText, payload: toRecord(row.payload), status: toActionStatus(row.status), result: toOptionalRecord(row.result), error: row.error ?? undefined, idempotencyKey: row.idempotencyKey ?? undefined, executedAt: toIso(row.executedAt) };
+}
+
+function mapActionToPrisma(plan: AgentActionPlan, action: AgentAction): Prisma.AgentActionCreateManyInput {
+  return { id: action.id ?? `${plan.id}_${action.type}`, workspaceId: plan.workspaceId, actionPlanId: plan.id, actionType: action.type, targetId: action.targetId, payload: toJsonObject(action.payload), previewText: action.previewText, status: action.status ?? "pending", result: toJsonObject(action.result), error: action.error, idempotencyKey: action.idempotencyKey, createdAt: toDate(plan.createdAt) ?? new Date(), executedAt: toDate(action.executedAt) };
+}
+
+function mapChatSessionFromPrisma(row: Prisma.ChatSessionGetPayload<object>): ChatSession {
+  return { id: row.id, workspaceId: row.workspaceId, mode: row.mode as ChatSession["mode"], title: row.title, skillId: row.skillId ?? undefined, createdAt: row.createdAt.toISOString(), updatedAt: row.updatedAt.toISOString() };
+}
+
+function mapChatMessageFromPrisma(row: Prisma.ChatMessageGetPayload<object>): ChatMessage {
+  return { id: row.id, sessionId: row.sessionId, role: toChatRole(row.role), content: row.content, messageType: toMessageType(row.messageType), payload: toOptionalRecord(row.payload), createdAt: row.createdAt.toISOString() };
+}
+
+function mapSkillFromPrisma(row: Prisma.AdvisorSkillGetPayload<object>): AdvisorSkill {
+  return { id: row.id, name: row.name, shortName: row.shortName, description: row.description, bestFor: toStringArray(row.bestFor), style: row.style, disclaimer: row.disclaimer, enabled: row.enabled };
+}
+
+async function seedPrismaDefaults(prisma: PrismaClient): Promise<void> {
+  if (await prisma.todoItem.count() === 0 && await prisma.advisorSkill.count() === 0) {
+    const fixture = createInMemoryProductStore();
+    for (const todo of fixture.todos.values()) await upsertTodo(prisma, todo);
+    for (const skill of fixture.skills.values()) await upsertSkill(prisma, skill);
+  }
+}
+
+function groupLinks<TFrom extends "docId" | "todoId", TTo extends "docId" | "todoId">(links: Array<{ docId: string; todoId: string }>, from: TFrom, to: TTo): Map<string, string[]> {
+  const grouped = new Map<string, string[]>();
+  for (const link of links) grouped.set(link[from], [...(grouped.get(link[from]) ?? []), link[to]]);
+  return grouped;
+}
+
+function requireDatabaseUrl(): string {
+  const value = process.env.DATABASE_URL;
+  if (!value) throw new Error("DATABASE_URL is required when PLANBEE_STORE=prisma. Use PLANBEE_DEV_IN_MEMORY=true only for explicit local/test stubs.");
+  return value;
+}
+
+function toDate(value: string | undefined): Date | null {
+  return value ? new Date(value) : null;
+}
+
+function toIso(value: Date | null): string | undefined {
+  return value ? value.toISOString() : undefined;
+}
+
+function toJsonArray(value: unknown[]): Prisma.InputJsonArray {
+  return value.map((item) => toJsonValue(item));
+}
+
+function toJsonObject(value: Record<string, unknown> | undefined): Prisma.InputJsonObject | typeof Prisma.JsonNull {
+  if (!value) return Prisma.JsonNull;
+  return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, toJsonValue(entry)]));
+}
+
+function toJsonValue(value: unknown): Prisma.InputJsonValue | null {
+  if (value === null) return null;
+  if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") return value;
+  if (Array.isArray(value)) return value.map((item) => toJsonValue(item));
+  if (typeof value === "object") return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, toJsonValue(entry)]));
+  return String(value);
+}
+
+function toLinks(value: Prisma.JsonValue): TodoItem["links"] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item) => {
+    if (!item || typeof item !== "object" || Array.isArray(item)) return [];
+    const title = item.title;
+    const url = item.url;
+    return typeof title === "string" && typeof url === "string" ? [{ title, url }] : [];
+  });
+}
+
+function toStringArray(value: Prisma.JsonValue): string[] {
+  return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
+}
+
+function toRecord(value: Prisma.JsonValue): Record<string, unknown> {
+  return value && typeof value === "object" && !Array.isArray(value) ? value : {};
+}
+
+function toOptionalRecord(value: Prisma.JsonValue | null): Record<string, unknown> | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
+  return value;
+}
+
+function toTodoStatus(value: string): TodoStatus {
+  return value === "active" || value === "in_progress" || value === "waiting" || value === "done" || value === "archived" ? value : "active";
+}
+
+function toTodoPriority(value: string): TodoPriority {
+  return value === "P1" || value === "P2" || value === "P3" || value === "P4" ? value : "P3";
+}
+
+function toCreatedVia(value: string): TodoCreatedVia {
+  return value === "manual" || value === "agent" || value === "import" || value === "api" ? value : "manual";
+}
+
+function toDocSourceType(value: string): MarkdownDocumentSourceType {
+  return value === "agent_chat" || value === "decision_council" || value === "manual" || value === "idea_note" ? value : "manual";
+}
+
+function toActionPlanStatus(value: string): AgentActionPlanStatus {
+  return value === "pending_confirmation" || value === "confirmed" || value === "executing" || value === "executed" || value === "cancelled" || value === "expired" || value === "failed" ? value : "pending_confirmation";
+}
+
+function toActionStatus(value: string): AgentAction["status"] {
+  return value === "pending" || value === "executed" || value === "failed" ? value : "pending";
+}
+
+function toRiskLevel(value: string): AgentActionPlan["riskLevel"] {
+  return value === "low" || value === "medium" || value === "high" ? value : "low";
+}
+
+function toActionType(value: string): AgentAction["type"] {
+  if (value === "create_todo" || value === "update_todo" || value === "complete_todo" || value === "archive_todo" || value === "delete_todo" || value === "merge_todos" || value === "link_doc" || value === "unlink_doc" || value === "create_doc" || value === "update_doc") return value;
+  return "create_todo";
+}
+
+function toChatRole(value: string): ChatRole {
+  return value === "user" || value === "agent" || value === "skill" || value === "system" ? value : "system";
+}
+
+function toMessageType(value: string): MessageType {
+  return value === "text" || value === "understanding" || value === "candidate" || value === "duplicate" || value === "confirmation" || value === "execution_result" || value === "doc_preview" || value === "skill_response" ? value : "text";
+}

@@ -3,11 +3,13 @@ import type { TodoItem, TodoPriority, TodoStatus } from "@planbee/shared";
 import type { PlanBeeProductStore } from "../../product-store/product-store";
 import { apiError } from "../../shared/errors";
 import { createTodoId } from "../../shared/ids";
+import { getWorkspaceId } from "../../shared/request-context";
 import { nowIso } from "../../shared/time";
 
 export function registerTodosRoutes(app: FastifyInstance, productStore: PlanBeeProductStore): void {
   app.get("/", async (request) => {
     const query = request.query as { search?: string; status?: string; priority?: string; type?: string; createdVia?: string; dueFrom?: string; dueTo?: string };
+    const workspaceId = getWorkspaceId(request);
     const search = String(query.search ?? "").toLowerCase();
     const status = splitQueryList(query.status);
     const priorities = splitQueryList(query.priority);
@@ -16,6 +18,7 @@ export function registerTodosRoutes(app: FastifyInstance, productStore: PlanBeeP
     const dueFrom = parseQueryDate(query.dueFrom);
     const dueTo = parseQueryDate(query.dueTo);
     const todos = Array.from(productStore.todos.values()).filter((todo) => {
+      const matchesWorkspace = todo.workspaceId === workspaceId;
       const matchesSearch = !search
         || todo.title.toLowerCase().includes(search)
         || (todo.description ?? "").toLowerCase().includes(search)
@@ -28,13 +31,14 @@ export function registerTodosRoutes(app: FastifyInstance, productStore: PlanBeeP
       const dueTime = todo.dueAt ? new Date(todo.dueAt).getTime() : undefined;
       const matchesDueFrom = !dueFrom || (typeof dueTime === "number" && dueTime >= dueFrom.getTime());
       const matchesDueTo = !dueTo || (typeof dueTime === "number" && dueTime <= endOfDay(dueTo).getTime());
-      return matchesSearch && matchesStatus && matchesPriority && matchesType && matchesCreatedVia && matchesDueFrom && matchesDueTo && !todo.deletedAt;
+      return matchesWorkspace && matchesSearch && matchesStatus && matchesPriority && matchesType && matchesCreatedVia && matchesDueFrom && matchesDueTo && !todo.deletedAt;
     });
     return { items: todos, total: todos.length };
   });
 
   app.post("/", async (request, reply) => {
     const body = request.body as Partial<TodoItem>;
+    const workspaceId = getWorkspaceId(request);
     if (!body.title?.trim()) {
       reply.status(400).send(apiError("VALIDATION_ERROR", "title is required"));
       return;
@@ -43,7 +47,7 @@ export function registerTodosRoutes(app: FastifyInstance, productStore: PlanBeeP
     const now = nowIso();
     const todo: TodoItem = {
       id: createTodoId(),
-      workspaceId: body.workspaceId ?? "default",
+      workspaceId,
       title: body.title.trim(),
       description: body.description,
       status: body.status ?? "active",
@@ -62,8 +66,9 @@ export function registerTodosRoutes(app: FastifyInstance, productStore: PlanBeeP
 
   app.get("/:todoId", async (request, reply) => {
     const { todoId } = request.params as { todoId: string };
+    const workspaceId = getWorkspaceId(request);
     const todo = productStore.todos.get(todoId);
-    if (!todo || todo.deletedAt) {
+    if (!todo || todo.deletedAt || todo.workspaceId !== workspaceId) {
       reply.status(404).send(apiError("TODO_NOT_FOUND", "Todo not found"));
       return;
     }
@@ -72,8 +77,9 @@ export function registerTodosRoutes(app: FastifyInstance, productStore: PlanBeeP
 
   app.patch("/:todoId", async (request, reply) => {
     const { todoId } = request.params as { todoId: string };
+    const workspaceId = getWorkspaceId(request);
     const todo = productStore.todos.get(todoId);
-    if (!todo || todo.deletedAt) {
+    if (!todo || todo.deletedAt || todo.workspaceId !== workspaceId) {
       reply.status(404).send(apiError("TODO_NOT_FOUND", "Todo not found"));
       return;
     }
@@ -86,6 +92,7 @@ export function registerTodosRoutes(app: FastifyInstance, productStore: PlanBeeP
       priority: (body.priority as TodoPriority | undefined) ?? todo.priority,
       type: body.type ?? todo.type,
       dueAt: body.dueAt === null ? undefined : body.dueAt ?? todo.dueAt,
+      links: Array.isArray(body.links) ? body.links : todo.links,
       updatedAt: nowIso(),
     };
     productStore.todos.set(updated.id, updated);
@@ -94,17 +101,17 @@ export function registerTodosRoutes(app: FastifyInstance, productStore: PlanBeeP
 
   app.post("/:todoId/complete", async (request, reply) => {
     const { todoId } = request.params as { todoId: string };
-    return updateTodoStatus(productStore, todoId, "done", reply);
+    return updateTodoStatus(productStore, getWorkspaceId(request), todoId, "done", reply);
   });
 
   app.post("/:todoId/archive", async (request, reply) => {
     const { todoId } = request.params as { todoId: string };
-    return updateTodoStatus(productStore, todoId, "archived", reply);
+    return updateTodoStatus(productStore, getWorkspaceId(request), todoId, "archived", reply);
   });
 
   app.delete("/:todoId", async (request, reply) => {
     const { todoId } = request.params as { todoId: string };
-    return updateTodoStatus(productStore, todoId, "archived", reply);
+    return updateTodoStatus(productStore, getWorkspaceId(request), todoId, "archived", reply);
   });
 }
 
@@ -127,9 +134,9 @@ function endOfDay(date: Date): Date {
   return end;
 }
 
-function updateTodoStatus(productStore: PlanBeeProductStore, todoId: string, status: TodoStatus, reply: FastifyReply): TodoItem | undefined {
+function updateTodoStatus(productStore: PlanBeeProductStore, workspaceId: string, todoId: string, status: TodoStatus, reply: FastifyReply): TodoItem | undefined {
   const todo = productStore.todos.get(todoId);
-  if (!todo || todo.deletedAt) {
+  if (!todo || todo.deletedAt || todo.workspaceId !== workspaceId) {
     reply.status(404).send(apiError("TODO_NOT_FOUND", "Todo not found"));
     return undefined;
   }

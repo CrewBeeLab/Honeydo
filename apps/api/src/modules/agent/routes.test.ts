@@ -74,6 +74,10 @@ assert.ok(deleteBody.actionPlanId);
 await app.inject({ method: "POST", url: `/api/v1/agent/action-plans/${deleteBody.actionPlanId}/confirm` });
 assert.equal(routeStore.todos.get("todo_seed_1")?.status, "archived", "confirmed Agent delete maps to archive");
 
+const sessionHistoryResponse = await app.inject({ method: "GET", url: "/api/v1/agent/sessions/session_route_test" });
+assert.equal(sessionHistoryResponse.statusCode, 200);
+assert.equal(sessionHistoryResponse.json<{ messages: unknown[] }>().messages.length, 6, "Agent session history should replay user and agent messages");
+
 await app.close();
 
 console.log("agent routes extraction test passed");

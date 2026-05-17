@@ -9,7 +9,7 @@ import { DuplicateInlineCard } from "@/components/product/agent/DuplicateInlineC
 import { ExecutionResultCard } from "@/components/product/agent/ExecutionResultCard"
 import { TodoCandidateCard, type CandidateDraftPatch } from "@/components/product/agent/TodoCandidateCard"
 import { ChatLayout } from "@/components/layout/ChatLayout"
-import { useCancelAgentActionPlanMutation, useConfirmAgentActionPlanMutation, useReviseAgentActionPlanMutation, useSendAgentMessageMutation } from "@/features/agent/hooks"
+import { useAgentSessionQuery, useCancelAgentActionPlanMutation, useConfirmAgentActionPlanMutation, useReviseAgentActionPlanMutation, useSendAgentMessageMutation } from "@/features/agent/hooks"
 import { useCreateDocMutation } from "@/features/docs/hooks"
 import type { AgentActionPlan, AgentChatMessage, AgentPlannedAction, DuplicateMatch, ExtractionCandidate } from "@/features/agent/types"
 
@@ -33,6 +33,7 @@ export default function AgentWorkspace({ compact = false }: { compact?: boolean 
   const [executionResult, setExecutionResult] = useState<{ plan: AgentActionPlan; skippedDuplicates: DuplicateMatch[] } | undefined>()
   const [savedSummaryDocTitle, setSavedSummaryDocTitle] = useState<string | undefined>()
   const [summaryDocError, setSummaryDocError] = useState<string | undefined>()
+  const agentSessionQuery = useAgentSessionQuery(SESSION_ID)
   const sendAgentMessageMutation = useSendAgentMessageMutation()
   const confirmActionPlanMutation = useConfirmAgentActionPlanMutation()
   const cancelActionPlanMutation = useCancelAgentActionPlanMutation()
@@ -44,6 +45,12 @@ export default function AgentWorkspace({ compact = false }: { compact?: boolean 
   useEffect(() => {
     scrollAnchorRef.current?.scrollIntoView({ block: "end", behavior: "smooth" })
   }, [messages.length, actionPlan?.status, candidates.length, duplicates.length, executionResult?.plan.id, isAgentBusy])
+
+  useEffect(() => {
+    if (agentSessionQuery.data?.messages) {
+      setMessages(agentSessionQuery.data.messages)
+    }
+  }, [agentSessionQuery.data?.id])
 
   function handleSubmit() {
     const message = chatInput.trim()
@@ -87,6 +94,10 @@ export default function AgentWorkspace({ compact = false }: { compact?: boolean 
 
   function handleConfirmActionPlan() {
     if (!actionPlan || confirmActionPlanMutation.isPending) return
+    if (requiresSecondConfirmation(actionPlan)) {
+      const confirmed = window.confirm("This ActionPlan archives/deletes Todo data. Confirm again before executing this irreversible MVP write?")
+      if (!confirmed) return
+    }
     confirmActionPlanMutation.mutate(actionPlan.id, {
       onSuccess: (confirmedPlan) => {
         setActionPlan(confirmedPlan)
@@ -203,7 +214,8 @@ export default function AgentWorkspace({ compact = false }: { compact?: boolean 
       statusBar={<AgentStatusBar status={agentStatus} />}
       composer={<AgentComposer value={chatInput} onChange={handleComposerChange} onSubmit={handleSubmit} disabled={isAgentBusy} disabledReason="PlanBeeAgent is finishing the current step." isBusy={isAgentBusy} error={composerError} suggestions={AGENT_PROMPT_SUGGESTIONS} onSuggestionSelect={handleSuggestionSelect} />}
     >
-      {messages.length === 0 && <AgentWelcome onSelectPrompt={handleSuggestionSelect} />}
+      {agentSessionQuery.isLoading && messages.length === 0 && <AgentThinkingBubble label="Loading PlanBeeAgent history" />}
+      {messages.length === 0 && !agentSessionQuery.isLoading && <AgentWelcome onSelectPrompt={handleSuggestionSelect} />}
       {messages.map((message) => <AgentMessage key={message.id} role={message.role}>{message.content}</AgentMessage>)}
       {sendAgentMessageMutation.isPending && <AgentThinkingBubble label="PlanBeeAgent is reading your request" />}
       {actionPlan && <div className="flex flex-col items-start gap-1"><AgentUnderstandingCard text={actionPlan.understandingText} summary={actionPlan.summary} /></div>}
@@ -271,6 +283,10 @@ function getAgentStatus(isSending: boolean, isRevising: boolean, isConfirming: b
   if (planStatus === "pending_confirmation") return { label: "ActionPlan pending confirmation", busy: false, safe: true, done: false }
   if (planStatus === "executed") return { label: "Execution completed", busy: false, safe: false, done: true }
   return { label: "Ready", busy: false, safe: true, done: false }
+}
+
+function requiresSecondConfirmation(plan: AgentActionPlan): boolean {
+  return plan.actions.some((action) => action.type === "archive_todo" || action.type === "delete_todo" || action.type === "merge_todos")
 }
 
 function buildAgentSummaryTitle(plan: AgentActionPlan): string {

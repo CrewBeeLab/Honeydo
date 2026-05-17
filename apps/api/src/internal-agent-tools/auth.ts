@@ -5,6 +5,10 @@ export function requireAgentToolAuth(request: FastifyRequest, reply: FastifyRepl
   const expectedToken = process.env.PLANBEE_AGENT_TOOL_TOKEN;
 
   if (!expectedToken) {
+    if (process.env.NODE_ENV === "production") {
+      reply.status(503).send(apiError("AGENT_TOOL_TOKEN_REQUIRED", "PLANBEE_AGENT_TOOL_TOKEN must be configured in production"));
+      return false;
+    }
     return true;
   }
 

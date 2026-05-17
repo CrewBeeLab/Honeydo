@@ -1,4 +1,4 @@
-import type { AgentActionPlan, AdvisorSkill, MarkdownDocument, TodoItem } from "@planbee/shared";
+import type { AgentActionPlan, AdvisorSkill, ChatMessage, ChatSession, MarkdownDocument, TodoItem } from "@planbee/shared";
 import { nowIso } from "../shared/time";
 import type { PlanBeeProductStore } from "./product-store";
 
@@ -29,6 +29,8 @@ export function createInMemoryProductStore(): PlanBeeProductStore {
     ]),
     docs: new Map<string, MarkdownDocument>(),
     actionPlans: new Map<string, AgentActionPlan>(),
+    chatSessions: new Map<string, ChatSession>(),
+    chatMessages: new Map<string, ChatMessage>(),
     skills: new Map<string, AdvisorSkill>(createDefaultCouncilSkills().map((skill) => [skill.id, skill])),
   };
 }

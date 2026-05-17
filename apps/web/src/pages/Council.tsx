@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { Download } from "lucide-react"
+import { Download, Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { PageHeader } from "@/components/layout/PageHeader"
 import { ChatLayout } from "@/components/layout/ChatLayout"
@@ -8,7 +8,7 @@ import { AgentComposer } from "@/components/product/agent/AgentComposer"
 import { DocPreviewCard } from "@/components/product/docs/DocPreviewCard"
 import { CouncilMessage } from "@/components/product/council/CouncilMessage"
 import { CouncilSkillTabs } from "@/components/product/council/CouncilSkillTabs"
-import { useCouncilSessionQuery, useSendCouncilMessageMutation } from "@/features/council/hooks"
+import { useCouncilHistoryQuery, useCouncilSessionQuery, useSendCouncilMessageMutation } from "@/features/council/hooks"
 import { useCreateDocMutation, useDraftDocFromChatMutation } from "@/features/docs/hooks"
 import type { CouncilMessage as CouncilMessageData, CouncilSkill } from "@/features/council/types"
 
@@ -23,6 +23,7 @@ export default function Council() {
   const [docDraft, setDocDraft] = useState<{ title: string; markdown: string } | undefined>()
   const [docDraftError, setDocDraftError] = useState<string | undefined>()
   const [messages, setMessages] = useState<CouncilMessageData[]>([])
+  const councilHistoryQuery = useCouncilHistoryQuery(SESSION_ID)
   const sendCouncilMessageMutation = useSendCouncilMessageMutation()
   const draftDocMutation = useDraftDocFromChatMutation()
   const createDocMutation = useCreateDocMutation()
@@ -42,6 +43,13 @@ export default function Council() {
     setDocDraft(undefined)
     setDocDraftError(undefined)
   }, [activeSkillId])
+
+  useEffect(() => {
+    if (councilHistoryQuery.data?.messages) {
+      setMessages(councilHistoryQuery.data.messages)
+      if (councilHistoryQuery.data.activeSkillId && !activeSkillId) setActiveSkillId(councilHistoryQuery.data.activeSkillId)
+    }
+  }, [activeSkillId, councilHistoryQuery.data?.id])
 
   function handleSubmit() {
     const message = chatInput.trim()
@@ -120,7 +128,9 @@ export default function Council() {
       )}
       composer={<AgentComposer value={chatInput} onChange={handleComposerChange} placeholder={activeSkill ? `向 ${activeSkill.shortName} 提问，描述你的决策背景或问题...` : "选择一个 Council Skill 后继续提问..."} ariaLabel="Message Council Skill" showAttach={false} disabled={!activeSkill || sendCouncilMessageMutation.isPending} disabledReason={activeSkill ? "Council Skill is preparing the current response." : "Select a Council Skill to continue."} isBusy={sendCouncilMessageMutation.isPending} busyLabel="Council Skill is analyzing..." error={composerError} onSubmit={handleSubmit} />}
     >
-      {activeSkill ? <AgentMessage role="agent">Hello, I act as an analytical lens focusing on <strong className="font-medium text-[var(--text-primary)]">{activeSkill.description}</strong>.<p className="mt-2 text-[13px] text-[var(--text-tertiary)]">Please share your product or business challenge.</p></AgentMessage> : <AgentMessage role="system">No Council Skill is enabled. Add or enable a custom Skill in Settings to start a Council conversation.</AgentMessage>}
+      {councilHistoryQuery.isLoading && messages.length === 0 && <AgentMessage role="system"><span className="inline-flex items-center gap-2"><Loader2 size={13} className="animate-spin" /> Loading Council history...</span></AgentMessage>}
+      {activeSkill && messages.length === 0 ? <AgentMessage role="agent">Hello, I act as an analytical lens focusing on <strong className="font-medium text-[var(--text-primary)]">{activeSkill.description}</strong>.<p className="mt-2 text-[13px] text-[var(--text-tertiary)]">Please share your product or business challenge.</p></AgentMessage> : null}
+      {!activeSkill && <AgentMessage role="system">No Council Skill is enabled. Add or enable a custom Skill in Settings to start a Council conversation.</AgentMessage>}
       {activeSkill?.disclaimer && <AgentMessage role="system">{activeSkill.disclaimer}</AgentMessage>}
       {messages.map((message) => <div key={message.id}><CouncilMessage message={message} skill={skills.find((skill) => skill.id === message.skillId) ?? activeSkill} /></div>)}
       {docDraft && (

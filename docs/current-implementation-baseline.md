@@ -421,13 +421,13 @@ Dev API：`apps/api/src/modules/dev/routes.ts`
 - `AgentBehaviorConfig`
 - `AuditLog`
 
-当前 API 没有接入 Prisma Client；schema 是 planned persistence boundary。
+当前 API 已接入 Prisma 7 Client 与 PostgreSQL adapter；`packages/db/prisma/schema.prisma` 和 `packages/db/prisma/migrations` 是运行态持久化边界。测试仍可使用 InMemory / file-backed fixture。
 
 ### 6.5 `packages/repositories`
 
 当前是 V0.3 Milestone 1 的 Repository interface boundary，定义 Todo、Doc、Chat、ActionPlan、AgentRun、Dedupe、Settings、Audit 和 Idempotency repository contracts。
 
-当前限制：尚未实现 PrismaRepositoryBundle；API 仍使用 `PlanBeeProductStore` in-memory scaffold。该包用于约束后续从 Map store 迁移到 PostgreSQL repository 的接口，不代表数据库已接入运行态。
+当前限制：Repository interface package 仍是边界约束；运行态先通过 Prisma-backed `PlanBeeProductStore` 适配现有 API。后续仍需把 routes/domain 从 Map adapter 进一步迁移到 `RepositoryBundle`。
 
 ### 6.6 `packages/ui-contracts`
 

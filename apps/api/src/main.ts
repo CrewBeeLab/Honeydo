@@ -9,15 +9,31 @@ import { registerDevRoutes } from "./modules/dev/routes";
 import { registerHarnessCallbacksRoutes } from "./modules/harness-callbacks/routes";
 import { registerTodosRoutes } from "./modules/todos/routes";
 import { registerInternalAgentToolsRoutes } from "./internal-agent-tools/routes";
+import { createFileBackedProductStore } from "./product-store/file-product-store";
 import { createInMemoryProductStore } from "./product-store/in-memory-product-store";
+import { createPrismaProductStore } from "./product-store/prisma-product-store";
 import type { PlanBeeProductStore } from "./product-store/product-store";
+import { requireAppAuth } from "./shared/request-context";
 
 const port = Number(process.env.PLANBEE_API_PORT ?? 4000);
 
-export function buildApp(productStore: PlanBeeProductStore = createInMemoryProductStore()): FastifyInstance {
+export function buildApp(productStore: PlanBeeProductStore = createFileBackedProductStore()): FastifyInstance {
   const app = Fastify({ logger: true, bodyLimit: 2 * 1024 * 1024 });
 
   app.get("/health", async () => ({ status: "ok", service: "planbee-api" }));
+
+  app.addHook("preHandler", async (request, reply) => {
+    if (request.url.startsWith("/health") || request.url.startsWith("/internal/") || request.url.startsWith("/dev/")) return;
+    if (!requireAppAuth(request, reply)) return reply;
+  });
+
+  app.addHook("onResponse", async () => {
+    await productStore.flush?.();
+  });
+
+  app.addHook("onClose", async () => {
+    await productStore.close?.();
+  });
 
   app.register(async (routes) => registerTodosRoutes(routes, productStore), { prefix: "/api/v1/todos" });
   app.register(async (routes) => registerDocsRoutes(routes, productStore), { prefix: "/api/v1/docs" });
@@ -33,9 +49,15 @@ export function buildApp(productStore: PlanBeeProductStore = createInMemoryProdu
   return app;
 }
 
-const app = buildApp();
+async function createRuntimeProductStore(): Promise<PlanBeeProductStore> {
+  if (process.env.PLANBEE_DEV_IN_MEMORY === "true") return createInMemoryProductStore();
+  if (process.env.PLANBEE_STORE === "file") return createFileBackedProductStore();
+  return createPrismaProductStore();
+}
 
-if (process.env.NODE_ENV !== "test") {
+const app = process.env.NODE_ENV !== "test" ? buildApp(await createRuntimeProductStore()) : undefined;
+
+if (app) {
   app.listen({ port, host: "0.0.0.0" }).catch((error) => {
     app.log.error(error);
     process.exit(1);

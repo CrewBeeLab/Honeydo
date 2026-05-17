@@ -79,7 +79,7 @@ export default function Todos() {
           actions={(
             <Tabs
               value={viewMode}
-              onValueChange={setViewMode}
+              onValueChange={(value) => setViewMode(value === "type" ? "type" : "priority")}
               items={[{ value: "priority", label: "Priority", icon: <List size={14} /> }, { value: "type", label: "Type", icon: <Layers size={14} /> }]}
             />
           )}

@@ -1,4 +1,8 @@
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createFileBackedProductStore } from "../product-store/file-product-store";
 import { createInMemoryProductStore } from "../product-store/in-memory-product-store";
 
 process.env.NODE_ENV = "test";
@@ -27,10 +31,15 @@ assert.equal(createdTodo.priority, "P2");
 const patchTodoResponse = await app.inject({
   method: "PATCH",
   url: `/api/v1/todos/${createdTodo.id}`,
-  payload: { priority: "P1", status: "waiting" },
+  payload: { priority: "P1", status: "waiting", links: [{ title: "Spec", url: "https://example.com/spec" }] },
 });
 assert.equal(patchTodoResponse.statusCode, 200);
 assert.equal(patchTodoResponse.json<{ priority: string; status: string }>().status, "waiting");
+assert.equal(patchTodoResponse.json<{ links: Array<{ title: string; url: string }> }>().links[0]?.title, "Spec");
+
+const otherWorkspaceTodosResponse = await app.inject({ method: "GET", url: "/api/v1/todos/", headers: { "x-workspace-id": "other" } });
+assert.equal(otherWorkspaceTodosResponse.statusCode, 200);
+assert.equal(otherWorkspaceTodosResponse.json<{ total: number }>().total, 0, "Todos should be isolated by workspace header");
 
 const dedupeResponse = await app.inject({
   method: "POST",
@@ -127,6 +136,12 @@ const councilMessageResponse = await app.inject({
 });
 assert.equal(councilMessageResponse.statusCode, 200);
 assert.match(councilMessageResponse.json<{ content: string }>().content, /不会直接修改 Todo/);
+assert.equal(Array.from(store.chatSessions.values()).some((session) => session.id === "council_route_test"), true, "Council route should persist ChatSession");
+assert.equal(Array.from(store.chatMessages.values()).filter((message) => message.sessionId === "council_route_test").length, 2, "Council route should persist user and skill messages");
+
+const councilHistoryResponse = await app.inject({ method: "GET", url: "/api/v1/council/sessions/council_route_test" });
+assert.equal(councilHistoryResponse.statusCode, 200);
+assert.equal(councilHistoryResponse.json<{ messages: unknown[] }>().messages.length, 2, "Council session history should replay user and skill messages");
 
 const deleteExampleSkillResponse = await app.inject({ method: "DELETE", url: "/api/v1/settings/council-skills/example_product_lens" });
 assert.equal(deleteExampleSkillResponse.statusCode, 200);
@@ -135,5 +150,28 @@ const enabledCouncilSkillsAfterDeleteResponse = await app.inject({ method: "GET"
 assert.equal(enabledCouncilSkillsAfterDeleteResponse.json<{ items: unknown[] }>().items.length, 0);
 
 await app.close();
+
+const tempDir = mkdtempSync(join(tmpdir(), "planbee-store-test-"));
+try {
+  const storePath = join(tempDir, "product-store.json");
+  const persistedStore = createFileBackedProductStore(storePath);
+  persistedStore.todos.set("todo_persisted", {
+    id: "todo_persisted",
+    workspaceId: "default",
+    title: "Persisted Todo",
+    status: "active",
+    priority: "P2",
+    type: "开发",
+    links: [],
+    createdVia: "manual",
+    linkedDocIds: [],
+    createdAt: "2026-01-01T00:00:00.000Z",
+    updatedAt: "2026-01-01T00:00:00.000Z",
+  });
+  const reloadedStore = createFileBackedProductStore(storePath);
+  assert.equal(reloadedStore.todos.get("todo_persisted")?.title, "Persisted Todo", "file-backed ProductStore should survive process reload");
+} finally {
+  rmSync(tempDir, { recursive: true, force: true });
+}
 
 console.log("product routes test passed");

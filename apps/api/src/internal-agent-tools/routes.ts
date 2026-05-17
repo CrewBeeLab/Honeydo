@@ -44,7 +44,7 @@ export function registerInternalAgentToolsRoutes(app: FastifyInstance, productSt
   });
 
   app.post("/dedupe.check", async (request) => {
-    return checkTodoDuplicatesForAgent(productStore, request.body as { candidate?: { title?: string } });
+    return checkTodoDuplicatesForAgent(productStore, request.body as { candidate?: { title?: string; description?: string; sourceRawText?: string } });
   });
 
   app.post("/action_plans.create", async (request, reply) => {
@@ -53,14 +53,14 @@ export function registerInternalAgentToolsRoutes(app: FastifyInstance, productSt
   });
 
   app.post("/docs.draft_from_chat", async (request) => {
-    return draftDocumentFromAgentChat(request.body as { title?: string });
+    return draftDocumentFromAgentChat(request.body as { title?: string; transcript?: string; summary?: string });
   });
 
   app.post("/docs.draft_decision_note", async (request) => {
-    return draftDecisionNoteFromCouncil(request.body as { title?: string });
+    return draftDecisionNoteFromCouncil(request.body as { title?: string; question?: string; transcript?: string; conclusion?: string });
   });
 
-  app.post("/docs.propose_link_todos", async () => {
-    return proposeTodoLinksForDocument();
+  app.post("/docs.propose_link_todos", async (request) => {
+    return proposeTodoLinksForDocument(productStore, request.body as { title?: string; content?: string; limit?: number });
   });
 }

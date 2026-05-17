@@ -1,7 +1,9 @@
 import { createActionPlan } from "../domain/action-plan.service";
 import type { AgentActionPlan, CreateActionPlanInput, TodoItem } from "@planbee/shared";
+import { findTodoDuplicateMatches, textSimilarity } from "../domain/dedupe.service";
 import type { PlanBeeProductStore } from "../product-store/product-store";
 import { createTimestampedId } from "../shared/ids";
+import { readAgentBehaviorSettings, readSettingsState } from "../modules/settings/settings-state";
 
 export function searchTodosForAgent(productStore: PlanBeeProductStore, input: { query?: string; limit?: number }): { items: TodoItem[] } {
   const query = input.query?.toLowerCase() ?? "";
@@ -17,11 +19,13 @@ export function getTodoForAgent(productStore: PlanBeeProductStore, input: { todo
 }
 
 export function getAgentReadableTaxonomy(): Record<string, unknown> {
+  const settings = readSettingsState();
   return {
-    priorities: ["P1", "P2", "P3", "P4"],
-    types: ["整理", "开发", "沟通", "评审", "决策"],
+    priorities: settings.priorities,
+    types: settings.types,
     writeConfirmationRequired: true,
     dedupeRequiredBeforeCreate: true,
+    dedupeThreshold: settings.agentBehavior.dedupeThreshold,
   };
 }
 
@@ -45,18 +49,8 @@ export function buildTodoCandidatesFromText(input: { sourceRawText?: string }): 
   };
 }
 
-export function checkTodoDuplicatesForAgent(productStore: PlanBeeProductStore, input: { candidate?: { title?: string } }): Record<string, unknown> {
-  const candidateTitle = input.candidate?.title?.toLowerCase() ?? "";
-  const matches = Array.from(productStore.todos.values())
-    .filter((todo) => candidateTitle && todo.title.toLowerCase() === candidateTitle)
-    .map((todo) => ({
-      existingTodoId: todo.id,
-      existingTitle: todo.title,
-      similarity: 0.95,
-      reason: "标题完全一致，需用户确认是否重复。",
-      matchedFields: ["title"],
-      suggestedAction: "ask_user",
-    }));
+export function checkTodoDuplicatesForAgent(productStore: PlanBeeProductStore, input: { candidate?: { title?: string; description?: string; sourceRawText?: string } }): Record<string, unknown> {
+  const matches = findTodoDuplicateMatches(productStore, input.candidate ?? {}, { threshold: readAgentBehaviorSettings().dedupeThreshold });
   return { matches };
 }
 
@@ -64,16 +58,27 @@ export function createPendingActionPlanForAgent(productStore: PlanBeeProductStor
   return createActionPlan(productStore, input);
 }
 
-export function draftDocumentFromAgentChat(input: { title?: string }): Record<string, unknown> {
+export function draftDocumentFromAgentChat(input: { title?: string; transcript?: string; summary?: string }): Record<string, unknown> {
   const title = input.title ?? "PlanBee Agent Summary";
-  return { title, content: `# ${title}\n\n## 摘要\n\n待根据聊天内容补充。\n`, sourceType: "agent_chat" };
+  const body = input.summary?.trim() || input.transcript?.trim() || "待根据聊天内容补充。";
+  return { title, content: `# ${title}\n\n## 摘要\n\n${body}\n`, sourceType: "agent_chat" };
 }
 
-export function draftDecisionNoteFromCouncil(input: { title?: string }): Record<string, unknown> {
+export function draftDecisionNoteFromCouncil(input: { title?: string; question?: string; transcript?: string; conclusion?: string }): Record<string, unknown> {
   const title = input.title ?? "Decision Note";
-  return { title, content: `# ${title}\n\n## 决策问题\n\n## 关键判断\n\n## 风险\n\n## 后续建议\n`, sourceType: "decision_council" };
+  return { title, content: `# ${title}\n\n## 决策问题\n\n${input.question?.trim() || "待补充决策问题。"}\n\n## 对话摘要\n\n${input.transcript?.trim() || "待补充对话摘要。"}\n\n## 关键判断\n\n${input.conclusion?.trim() || "待补充关键判断。"}\n\n## 风险\n\n- 待补充风险。\n\n## 后续建议\n\n- [ ] 明确下一步行动。\n`, sourceType: "decision_council" };
 }
 
-export function proposeTodoLinksForDocument(): { todoIds: string[] } {
-  return { todoIds: [] };
+export function proposeTodoLinksForDocument(productStore: PlanBeeProductStore, input: { title?: string; content?: string; limit?: number }): { todoIds: string[] } {
+  const documentText = [input.title, input.content].map((value) => value?.trim()).filter(Boolean).join("\n");
+  if (!documentText) return { todoIds: [] };
+  const limit = Math.max(1, Math.min(input.limit ?? 5, 20));
+  const todoIds = Array.from(productStore.todos.values())
+    .filter((todo) => !todo.deletedAt && todo.status !== "archived")
+    .map((todo) => ({ todoId: todo.id, score: textSimilarity(documentText, [todo.title, todo.description, todo.type].filter(Boolean).join("\n")) }))
+    .filter((item) => item.score >= 0.2)
+    .sort((left, right) => right.score - left.score)
+    .slice(0, limit)
+    .map((item) => item.todoId);
+  return { todoIds };
 }

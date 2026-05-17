@@ -1,10 +1,14 @@
 generator client {
-  provider = "prisma-client-js"
+  provider               = "prisma-client"
+  output                 = "../src/generated/prisma"
+  moduleFormat           = "esm"
+  runtime                = "nodejs"
+  generatedFileExtension = "ts"
+  importFileExtension    = "ts"
 }
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
 }
 
 model TodoItem {
@@ -28,6 +32,10 @@ model TodoItem {
   archivedAt      DateTime?
   deletedAt       DateTime?
   embedding        Unsupported("vector")?
+
+  @@index([workspaceId, status, priority])
+  @@index([workspaceId, type])
+  @@index([workspaceId, dueAt])
 }
 
 model MarkdownDocument {
@@ -41,14 +49,19 @@ model MarkdownDocument {
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
   deletedAt       DateTime?
+
+  @@index([workspaceId, sourceType])
+  @@index([workspaceId, updatedAt])
 }
 
 model DocumentTodoLink {
+  workspaceId String
   docId     String
   todoId    String
   createdAt DateTime @default(now())
 
   @@id([docId, todoId])
+  @@index([workspaceId, todoId])
 }
 
 model ChatSession {
@@ -63,6 +76,7 @@ model ChatSession {
 
 model ChatMessage {
   id          String   @id
+  workspaceId String
   sessionId   String
   role        String
   content     String
@@ -70,6 +84,9 @@ model ChatMessage {
   payload     Json?
   agentRunId  String?
   createdAt   DateTime @default(now())
+
+  @@index([workspaceId, sessionId, createdAt])
+  @@index([workspaceId, agentRunId])
 }
 
 model AgentActionPlan {
@@ -78,6 +95,7 @@ model AgentActionPlan {
   sessionId             String?
   agentRunId            String?
   userMessageId         String?
+  userMessage           String
   understanding         String
   summary               String
   status                String
@@ -88,10 +106,15 @@ model AgentActionPlan {
   confirmedAt           DateTime?
   executedAt            DateTime?
   expiresAt             DateTime?
+  actions               AgentAction[]
+
+  @@index([workspaceId, sessionId])
+  @@index([workspaceId, status])
 }
 
 model AgentAction {
   id             String   @id
+  workspaceId    String
   actionPlanId   String
   actionType     String
   targetId       String?
@@ -100,9 +123,10 @@ model AgentAction {
   status         String   @default("pending")
   result         Json?
   error          String?
-  idempotencyKey String
+  idempotencyKey String?  @unique
   createdAt      DateTime @default(now())
   executedAt     DateTime?
+  actionPlan     AgentActionPlan @relation(fields: [actionPlanId], references: [id], onDelete: Cascade)
 }
 
 model AgentRun {

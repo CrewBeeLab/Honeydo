@@ -1,19 +1,28 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import type { AgentAction, AgentActionType, DuplicateMatch, TodoCandidate, TodoItem, TodoPriority, TodoStatus } from "@planbee/shared";
+import type { AgentAction, AgentActionType, ChatMessage, ChatSession, TodoCandidate, TodoItem, TodoPriority, TodoStatus } from "@planbee/shared";
 import { createActionPlan } from "../../domain/action-plan.service";
+import { findTodoDuplicateMatches } from "../../domain/dedupe.service";
 import type { PlanBeeProductStore } from "../../product-store/product-store";
 import { createTimestampedId } from "../../shared/ids";
+import { getWorkspaceId } from "../../shared/request-context";
+import { readAgentBehaviorSettings } from "../settings/settings-state";
 
 export function registerAgentRoutes(app: FastifyInstance, productStore: PlanBeeProductStore): void {
-  app.get("/sessions", async () => ({ items: [] }));
+  app.get("/sessions", async (request) => {
+    const workspaceId = getWorkspaceId(request);
+    return { items: Array.from(productStore.chatSessions.values()).filter((session) => session.workspaceId === workspaceId && session.mode === "todo-agent") };
+  });
 
-  app.post("/sessions", async (_request, reply) => {
-    reply.status(201).send({ id: createTimestampedId("session"), mode: "todo-agent" });
+  app.post("/sessions", async (request, reply) => {
+    const session = createChatSession(productStore, getWorkspaceId(request), "todo-agent", "PlanBeeAgent Chat");
+    reply.status(201).send(session);
   });
 
   app.get("/sessions/:sessionId", async (request) => {
     const { sessionId } = request.params as { sessionId: string };
-    return { id: sessionId, mode: "todo-agent" };
+    const session = ensureChatSession(productStore, getWorkspaceId(request), sessionId, "todo-agent", "PlanBeeAgent Chat");
+    const messages = Array.from(productStore.chatMessages.values()).filter((message) => message.sessionId === sessionId);
+    return { ...session, messages };
   });
 
   app.post("/sessions/:sessionId/messages", async (request, reply) => {
@@ -35,9 +44,13 @@ export function registerAgentRoutes(app: FastifyInstance, productStore: PlanBeeP
 
 function createPendingTodoPlanFromAgentMessage(productStore: PlanBeeProductStore, sessionId: string, request: FastifyRequest, reply: FastifyReply): void {
   const body = request.body as { message?: string };
+  const workspaceId = getWorkspaceId(request);
   const sourceRawText = body.message?.trim() || "未命名待办";
-  const readOnlyQuery = createReadOnlyTodoQueryResponse(productStore, sourceRawText);
+  ensureChatSession(productStore, workspaceId, sessionId, "todo-agent", "PlanBeeAgent Chat");
+  appendChatMessage(productStore, sessionId, "user", sourceRawText, "text");
+  const readOnlyQuery = createReadOnlyTodoQueryResponse(productStore, workspaceId, sourceRawText);
   if (readOnlyQuery) {
+    appendChatMessage(productStore, sessionId, "agent", readOnlyQuery.reply, "text", { todos: readOnlyQuery.todos });
     reply.send({
       sessionId,
       reply: readOnlyQuery.reply,
@@ -46,17 +59,18 @@ function createPendingTodoPlanFromAgentMessage(productStore: PlanBeeProductStore
     return;
   }
 
-  const todoWriteResponse = createTodoWriteActionPlanResponse(productStore, sessionId, sourceRawText);
+  const todoWriteResponse = createTodoWriteActionPlanResponse(productStore, workspaceId, sessionId, sourceRawText);
   if (todoWriteResponse) {
+    appendChatMessage(productStore, sessionId, "agent", todoWriteResponse.reply, "confirmation", { cards: todoWriteResponse.cards, actionPlanId: todoWriteResponse.actionPlanId });
     reply.send(todoWriteResponse);
     return;
   }
 
-  const candidates = extractTodoCandidatesFromMessage(productStore, sourceRawText);
+  const candidates = extractTodoCandidatesFromMessage(productStore, workspaceId, sourceRawText);
   const creatableCandidates = candidates.filter((candidate) => (candidate.duplicateMatches?.length ?? 0) === 0);
   const duplicateMatches = candidates.flatMap((candidate) => candidate.duplicateMatches ?? []);
   const plan = createActionPlan(productStore, {
-    workspaceId: "default",
+    workspaceId,
     sessionId,
     userMessage: sourceRawText,
     understanding: "我会先从输入中提取候选 Todo，并检查是否与现有事项重复；确认前不会写入数据库。",
@@ -69,7 +83,7 @@ function createPendingTodoPlanFromAgentMessage(productStore: PlanBeeProductStore
       })),
   });
 
-  reply.send({
+  const response = {
     sessionId,
     reply: duplicateMatches.length > 0
       ? "我已准备好候选待办，并发现疑似重复项；确认执行只会创建未重复候选。"
@@ -81,11 +95,13 @@ function createPendingTodoPlanFromAgentMessage(productStore: PlanBeeProductStore
       { type: "action_plan", payload: plan },
     ],
     actionPlanId: plan.id,
-  });
+  };
+  appendChatMessage(productStore, sessionId, "agent", response.reply, "candidate", { candidates, duplicateMatches, actionPlanId: plan.id });
+  reply.send(response);
 }
 
-function createTodoWriteActionPlanResponse(productStore: PlanBeeProductStore, sessionId: string, message: string): { sessionId: string; reply: string; cards: Array<{ type: string; payload: unknown }>; actionPlanId?: string } | undefined {
-  const intent = parseTodoWriteIntent(productStore, message);
+function createTodoWriteActionPlanResponse(productStore: PlanBeeProductStore, workspaceId: string, sessionId: string, message: string): { sessionId: string; reply: string; cards: Array<{ type: string; payload: unknown }>; actionPlanId?: string } | undefined {
+  const intent = parseTodoWriteIntent(productStore, workspaceId, message);
   if (!intent) return undefined;
 
   if (intent.targets.length !== 1) {
@@ -122,14 +138,14 @@ function createTodoWriteActionPlanResponse(productStore: PlanBeeProductStore, se
   };
 }
 
-function parseTodoWriteIntent(productStore: PlanBeeProductStore, message: string): { type: AgentActionType; targets: TodoItem[]; payload: Record<string, unknown> } | undefined {
+function parseTodoWriteIntent(productStore: PlanBeeProductStore, workspaceId: string, message: string): { type: AgentActionType; targets: TodoItem[]; payload: Record<string, unknown> } | undefined {
   const normalized = message.trim().toLowerCase();
   if (!normalized) return undefined;
 
   const type = parseTodoWriteActionType(normalized);
   if (!type) return undefined;
 
-  const targets = findTodoTargetsForMessage(productStore, normalized);
+  const targets = findTodoTargetsForMessage(productStore, workspaceId, normalized);
   return { type, targets, payload: buildTodoWritePayload(type, normalized) };
 }
 
@@ -170,9 +186,9 @@ function extractTypeForUpdate(normalized: string): string | undefined {
   return match?.[1];
 }
 
-function findTodoTargetsForMessage(productStore: PlanBeeProductStore, normalizedMessage: string): TodoItem[] {
+function findTodoTargetsForMessage(productStore: PlanBeeProductStore, workspaceId: string, normalizedMessage: string): TodoItem[] {
   const openTodos = Array.from(productStore.todos.values())
-    .filter((todo) => !todo.deletedAt && todo.status !== "archived")
+    .filter((todo) => todo.workspaceId === workspaceId && !todo.deletedAt && todo.status !== "archived")
     .sort((a, b) => b.title.length - a.title.length);
 
   const exactTitleMatches = openTodos.filter((todo) => normalizedMessage.includes(todo.title.toLowerCase()));
@@ -229,12 +245,15 @@ function formatPayloadPreview(payload: Record<string, unknown>): string {
   return parts.length > 0 ? `（${parts.join("，")}）` : "";
 }
 
-export function createReadOnlyTodoQueryResponse(productStore: PlanBeeProductStore, message: string): { reply: string; todos: TodoItem[] } | undefined {
+export function createReadOnlyTodoQueryResponse(productStore: PlanBeeProductStore, workspaceIdOrMessage: string, maybeMessage?: string): { reply: string; todos: TodoItem[] } | undefined {
+  const workspaceId = maybeMessage === undefined ? "default" : workspaceIdOrMessage;
+  const message = maybeMessage ?? workspaceIdOrMessage;
   if (!isReadOnlyTodoQuery(message)) return undefined;
 
   const query = buildTodoQueryFromMessage(message);
   const todos = Array.from(productStore.todos.values())
     .filter((todo) => !todo.deletedAt)
+    .filter((todo) => todo.workspaceId === workspaceId)
     .filter((todo) => query.statuses.includes(todo.status))
     .filter((todo) => !query.priority || todo.priority === query.priority)
     .filter((todo) => {
@@ -328,7 +347,9 @@ function priorityRank(priority: TodoPriority): number {
   }
 }
 
-export function extractTodoCandidatesFromMessage(productStore: PlanBeeProductStore, sourceRawText: string): TodoCandidate[] {
+export function extractTodoCandidatesFromMessage(productStore: PlanBeeProductStore, workspaceIdOrText: string, maybeSourceRawText?: string): TodoCandidate[] {
+  const workspaceId = maybeSourceRawText === undefined ? "default" : workspaceIdOrText;
+  const sourceRawText = maybeSourceRawText ?? workspaceIdOrText;
   const lines = sourceRawText
     .split(/\r?\n|[；;]/)
     .map((line) => line.replace(/^\s*[-*•\d.、]+\s*/, "").trim())
@@ -336,7 +357,7 @@ export function extractTodoCandidatesFromMessage(productStore: PlanBeeProductSto
   const titles = (lines.length > 1 ? lines : [sourceRawText]).map((line) => line.slice(0, 80));
 
   return titles.slice(0, 8).map((title, index) => {
-    const duplicateMatches = findDuplicateMatches(productStore, title);
+    const duplicateMatches = findTodoDuplicateMatches(productStore, { title, description: sourceRawText, sourceRawText }, { threshold: readAgentBehaviorSettings().dedupeThreshold, workspaceId });
     return {
       id: `${createTimestampedId("candidate")}_${index}`,
       title,
@@ -351,16 +372,23 @@ export function extractTodoCandidatesFromMessage(productStore: PlanBeeProductSto
   });
 }
 
-function findDuplicateMatches(productStore: PlanBeeProductStore, candidateTitle: string): DuplicateMatch[] {
-  const normalizedTitle = candidateTitle.trim().toLowerCase();
-  return Array.from(productStore.todos.values())
-    .filter((todo) => !todo.deletedAt && todo.status !== "archived" && todo.title.trim().toLowerCase() === normalizedTitle)
-    .map((todo) => ({
-      existingTodoId: todo.id,
-      existingTitle: todo.title,
-      similarity: 0.95,
-      reason: "标题完全一致，需用户确认是否重复。",
-      matchedFields: ["title"],
-      suggestedAction: "ask_user" as const,
-    }));
+function createChatSession(productStore: PlanBeeProductStore, workspaceId: string, mode: ChatSession["mode"], title: string, id = createTimestampedId("session")): ChatSession {
+  const now = new Date().toISOString();
+  const session: ChatSession = { id, workspaceId, mode, title, createdAt: now, updatedAt: now };
+  productStore.chatSessions.set(session.id, session);
+  return session;
+}
+
+function ensureChatSession(productStore: PlanBeeProductStore, workspaceId: string, sessionId: string, mode: ChatSession["mode"], title: string): ChatSession {
+  const existing = productStore.chatSessions.get(sessionId);
+  if (existing && existing.workspaceId === workspaceId) return existing;
+  return createChatSession(productStore, workspaceId, mode, title, sessionId);
+}
+
+function appendChatMessage(productStore: PlanBeeProductStore, sessionId: string, role: ChatMessage["role"], content: string, messageType: ChatMessage["messageType"], payload?: Record<string, unknown>): ChatMessage {
+  const message: ChatMessage = { id: createTimestampedId("message"), sessionId, role, content, messageType, payload, createdAt: new Date().toISOString() };
+  productStore.chatMessages.set(message.id, message);
+  const session = productStore.chatSessions.get(sessionId);
+  if (session) productStore.chatSessions.set(sessionId, { ...session, updatedAt: message.createdAt });
+  return message;
 }
