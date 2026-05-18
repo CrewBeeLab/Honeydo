@@ -2,8 +2,9 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { Prisma, PrismaClient } from "@planbee/db";
 import type { AgentAction, AgentActionPlan, AgentActionPlanStatus, AdvisorSkill, ChatMessage, ChatRole, ChatSession, MarkdownDocument, MarkdownDocumentSourceType, MessageType, TodoCreatedVia, TodoItem, TodoPriority, TodoStatus, AgentBehaviorConfig, PriorityConfig, TypeConfig } from "@planbee/shared";
 import { createDefaultAgentBehavior, createDefaultPriorities, createDefaultTypes } from "../modules/settings/settings-state";
-import { createInMemoryProductStore } from "./in-memory-product-store";
 import type { PlanBeeProductStore } from "./product-store";
+
+const DEFAULT_DATABASE_URL = "postgresql://planbee:planbee@localhost:15432/planbee";
 
 type PrismaWriter = Pick<PrismaClient, "advisorSkill" | "agentAction" | "agentActionPlan" | "agentBehaviorConfig" | "chatMessage" | "chatSession" | "documentTodoLink" | "markdownDocument" | "priorityConfig" | "todoItem" | "typeConfig">;
 type PersistKind = "todo" | "doc" | "actionPlan" | "chatSession" | "chatMessage" | "skill" | "priority" | "type" | "agentBehavior";
@@ -377,9 +378,8 @@ function mapAgentBehaviorFromPrisma(row: Prisma.AgentBehaviorConfigGetPayload<ob
 
 async function seedPrismaDefaults(prisma: PrismaClient): Promise<void> {
   if (await prisma.todoItem.count() === 0 && await prisma.advisorSkill.count() === 0) {
-    const fixture = createInMemoryProductStore();
-    for (const todo of fixture.todos.values()) await upsertTodo(prisma, todo);
-    for (const skill of fixture.skills.values()) await upsertSkill(prisma, skill);
+    for (const todo of createDefaultSeedTodos()) await upsertTodo(prisma, todo);
+    for (const skill of createDefaultCouncilSkills()) await upsertSkill(prisma, skill);
   }
   if (await prisma.priorityConfig.count() === 0) for (const priority of createDefaultPriorities()) await upsertPriority(prisma, priority);
   if (await prisma.typeConfig.count() === 0) for (const type of createDefaultTypes()) await upsertType(prisma, type);
@@ -393,9 +393,42 @@ function groupLinks<TFrom extends "docId" | "todoId", TTo extends "docId" | "tod
 }
 
 function requireDatabaseUrl(): string {
-  const value = process.env.DATABASE_URL;
-  if (!value) throw new Error("DATABASE_URL is required when PLANBEE_STORE=prisma. Use PLANBEE_DEV_IN_MEMORY=true only for explicit local/test stubs.");
-  return value;
+  return process.env.DATABASE_URL ?? DEFAULT_DATABASE_URL;
+}
+
+function createDefaultSeedTodos(): TodoItem[] {
+  const now = new Date().toISOString();
+  return [
+    {
+      id: "todo_seed_1",
+      workspaceId: "default",
+      title: "完成 PlanBee v0.2 框架搭建",
+      description: "建立 Todos、Agent、Council、Docs 与 Settings 的后端边界。",
+      status: "active",
+      priority: "P1",
+      type: "开发",
+      createdVia: "manual",
+      linkedDocIds: [],
+      links: [],
+      createdAt: now,
+      updatedAt: now,
+    },
+  ];
+}
+
+function createDefaultCouncilSkills(): AdvisorSkill[] {
+  return [
+    {
+      id: "example_product_lens",
+      name: "示例：产品取舍顾问",
+      shortName: "Example Lens",
+      description: "一个可修改或删除的 Council Skill 示例，用于展示用户可自定义的决策辅助风格。",
+      bestFor: ["产品取舍", "体验判断", "风险识别"],
+      style: "先判断目标，再列出取舍、风险和下一步。",
+      disclaimer: "这是用户可自定义的 AI 决策辅助 Skill 示例，不代表真实人物本人。",
+      enabled: true,
+    },
+  ];
 }
 
 function toDate(value: string | undefined): Date | null {

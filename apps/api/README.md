@@ -23,7 +23,7 @@ src/modules/council         Decision Skill chat, no Todo writes
 src/modules/settings        Priority/type/Agent behavior boundaries
 src/internal-agent-tools    Service-to-service Agent tool API; no confirmed write executor
 src/domain                  Domain services and ActionPlan executor
-src/product-store           Product store contract and temporary in-memory scaffold
+src/product-store           Product store contract, Prisma runtime adapter, and unit-test fixture store
 ```
 
 See `docs/product-positioning.md` and `docs/framework-alignment.md` before changing module boundaries.

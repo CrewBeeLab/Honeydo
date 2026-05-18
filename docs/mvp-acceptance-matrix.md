@@ -2,7 +2,7 @@
 
 Source: PRD v0.4, sections 18 and core P0/P1 flows. This matrix defines the MVP release-candidate acceptance gate and links each area to automated evidence where available.
 
-Status legend: `Automated E2E` = covered by `npm run test:e2e`; `API/domain test` = covered by `npm run test`; `Static guard` = covered by product/contract CI; `Manual RC` = must be checked manually before external release; `Deferred` = explicitly outside the current MVP RC scope.
+Status legend: `Automated E2E` = covered by `npm run test:e2e` against Prisma/PostgreSQL; `API/domain test` = covered by `npm run test`; `Static guard` = covered by product/contract CI; `Manual RC` = must be checked manually before external release; `Deferred` = explicitly outside the current MVP RC scope.
 
 | Area | PRD acceptance | Status | Evidence |
 | --- | --- | --- | --- |
@@ -52,6 +52,8 @@ npm run ci:product
 npm run ci:contracts
 npm run test:e2e
 ```
+
+E2E and local preview require a reachable PostgreSQL/pgvector database. The default local URL is `postgresql://planbee:planbee@localhost:15432/planbee` from `docker-compose.yml`.
 
 If Playwright browsers are not installed on the machine, run once:
 

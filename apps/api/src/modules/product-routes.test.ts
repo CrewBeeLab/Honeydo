@@ -1,8 +1,4 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { createFileBackedProductStore } from "../product-store/file-product-store";
 import { createInMemoryProductStore } from "../product-store/in-memory-product-store";
 
 process.env.NODE_ENV = "test";
@@ -162,32 +158,5 @@ const enabledCouncilSkillsAfterDeleteResponse = await app.inject({ method: "GET"
 assert.equal(enabledCouncilSkillsAfterDeleteResponse.json<{ items: unknown[] }>().items.length, 0);
 
 await app.close();
-
-const tempDir = mkdtempSync(join(tmpdir(), "planbee-store-test-"));
-try {
-  const storePath = join(tempDir, "product-store.json");
-  const persistedStore = createFileBackedProductStore(storePath);
-  persistedStore.todos.set("todo_persisted", {
-    id: "todo_persisted",
-    workspaceId: "default",
-    title: "Persisted Todo",
-    status: "active",
-    priority: "P2",
-    type: "开发",
-    links: [],
-    createdVia: "manual",
-    linkedDocIds: [],
-    createdAt: "2026-01-01T00:00:00.000Z",
-    updatedAt: "2026-01-01T00:00:00.000Z",
-  });
-  persistedStore.agentBehavior.set("workspace_file", { id: "workspace_file", workspaceId: "workspace_file", dedupeThreshold: 0.75, writeConfirmationRequired: true, deleteSecondConfirm: false });
-  persistedStore.priorities.set("P4", { code: "P4", name: "Later", rank: 4 });
-  const reloadedStore = createFileBackedProductStore(storePath);
-  assert.equal(reloadedStore.todos.get("todo_persisted")?.title, "Persisted Todo", "file-backed ProductStore should survive process reload");
-  assert.equal(reloadedStore.agentBehavior.get("workspace_file")?.dedupeThreshold, 0.75, "file-backed ProductStore should persist agent behavior settings");
-  assert.equal(reloadedStore.priorities.get("P4")?.name, "Later", "file-backed ProductStore should persist priority settings");
-} finally {
-  rmSync(tempDir, { recursive: true, force: true });
-}
 
 console.log("product routes test passed");

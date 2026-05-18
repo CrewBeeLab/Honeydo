@@ -43,7 +43,7 @@ Core rule: **PlanBee Backend owns business data. BeeLoop runs agents. Agent writ
 | Agent runtime | BeeLoop external harness using PI adapter |
 | Observability target | OpenTelemetry + structured logs |
 
-The current API defaults to a Prisma/PostgreSQL-backed ProductStore adapter. Explicit in-memory/file stores remain dev/test fixtures, and long-term persistent state belongs behind `packages/db` / future repositories.
+The current API runtime uses a Prisma/PostgreSQL-backed ProductStore adapter only. In-memory stores are unit-test fixtures, not preview/runtime storage; file-backed storage has been removed.
 
 Status labels used in this repository:
 

@@ -8,7 +8,7 @@
 | 区域 | 当前状态 | 说明 |
 | --- | --- | --- |
 | Web 产品界面 | scaffold + 部分 implemented UI | React/Vite 应用已能渲染 Todos、Agent、Council、Docs、Settings 路由；Todos / Agent / Council / Docs / Settings 已开始通过 feature adapter 连接 Fastify API，部分页面内容仍保留 mock 或 scaffold。 |
-| API 服务 | implemented scaffold | Fastify 服务已注册产品 API、内部 Agent Tool API、Harness callback 和 dev API；默认运行态使用 Prisma/PostgreSQL-backed ProductStore，显式 dev/test 可使用 in-memory / file-backed fixture。 |
+| API 服务 | implemented scaffold | Fastify 服务已注册产品 API、内部 Agent Tool API、Harness callback 和 dev API；运行态使用 Prisma/PostgreSQL-backed ProductStore；in-memory 仅保留为单元测试 fixture，file-backed runtime 已移除。 |
 | ActionPlan 写入门禁 | partially implemented | Agent 消息会生成 `pending_confirmation` ActionPlan；确认后可执行 `create_todo`。其他 action type 目前返回 failed。 |
 | Dedupe | scaffold | 只做标题完全一致匹配，返回固定相似度 `0.95`。 |
 | Docs | partially implemented | API 支持 MarkdownDocument CRUD、聊天草稿和 Todo 链接；Web 支持文档列表、创建手动笔记、编辑保存、轻量预览、复制 Markdown，以及在 Docs 页面内关联 / 解除关联 Todo。 |
@@ -425,7 +425,7 @@ Dev API：`apps/api/src/modules/dev/routes.ts`
 - `AgentBehaviorConfig`
 - `AuditLog`
 
-当前 API 已接入 Prisma 7 Client 与 PostgreSQL adapter；`packages/db/prisma/schema.prisma` 和 `packages/db/prisma/migrations` 是运行态持久化边界。测试仍可使用 InMemory / file-backed fixture。
+当前 API 已接入 Prisma 7 Client 与 PostgreSQL adapter；`packages/db/prisma/schema.prisma` 和 `packages/db/prisma/migrations` 是运行态持久化边界。测试仍可使用 InMemory fixture；file-backed runtime 已移除。
 
 ### 6.5 `packages/repositories`
 

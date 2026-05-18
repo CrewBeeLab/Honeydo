@@ -45,7 +45,7 @@ Current API-side boundary examples:
 | Internal Agent Tool request guarding | `apps/api/src/internal-agent-tools/tool-request-guard.ts` |
 | PlanBeeAgent tool capabilities | `apps/api/src/internal-agent-tools/planbee-agent-tools.ts` |
 | Product store contract | `apps/api/src/product-store/product-store.ts` |
-| In-memory scaffold store implementation | `apps/api/src/product-store/in-memory-product-store.ts` |
+| In-memory unit-test fixture store | `apps/api/src/product-store/in-memory-product-store.ts` |
 
 Route files may parse request bodies and choose status codes, but should avoid owning durable domain rules when a named domain/state module exists.
 
@@ -55,7 +55,7 @@ Modules should depend on the smallest stable contract they need.
 
 Rules:
 
-1. Modules that only need store shape import `PlanBeeProductStore` from `product-store/product-store`, not from the in-memory implementation.
+1. Modules that only need store shape import `PlanBeeProductStore` from `product-store/product-store`, not from the in-memory test fixture.
 2. Route modules do not need to know Agent Tool auth, context and idempotency internals; they call the request guard.
 3. Agent Tool code calls PlanBee domain/store contracts only through backend-owned APIs and in-process scaffold contracts. It must not assume database or Harness internals.
 4. Shared mechanics such as `apiError`, `createTodoId`, `createDocId`, `createPlanId`, `createActionId`, `createTimestampedId` and `nowIso` are stable utilities; they must not import route or domain modules.
@@ -69,7 +69,7 @@ Good examples:
 
 - extracting `action-plan-executor.ts` because ActionPlan state transition and action execution change for different reasons;
 - extracting `settings-state.ts` because Settings route adaptation and scaffold state mutation change for different reasons;
-- extracting `product-store.ts` because the store contract is consumed by many modules while the in-memory implementation is temporary.
+- extracting `product-store.ts` because the store contract is consumed by many modules while runtime storage is backed by Prisma/PostgreSQL.
 
 Avoid:
 
@@ -97,7 +97,7 @@ Preferred patterns:
 - `action-plan-executor`: executes confirmed ActionPlan actions.
 - `settings-state`: owns Settings scaffold state and update rules.
 - `product-store`: declares the product store contract.
-- `in-memory-product-store`: constructs the temporary in-memory store.
+- `in-memory-product-store`: constructs the unit-test fixture store only; runtime and preview storage use Prisma/PostgreSQL.
 - `planbee-agent-tools`: implements PlanBeeAgent tool capabilities.
 - `tool-request-guard`: authorizes and guards internal Agent Tool requests.
 - `ids` and `time`: tiny shared modules for stable ID/time mechanics.

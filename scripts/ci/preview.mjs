@@ -12,6 +12,12 @@ async function start() {
   await mkdir(stateDir, { recursive: true });
   const docker = run("docker", ["compose", "up", "-d"]);
   if (!docker.ok) console.warn("Docker Compose services were not started:", docker.stderr || docker.stdout);
+  const migrate = run("npm", ["run", "prisma:migrate:deploy"]);
+  if (!migrate.ok) {
+    console.error("Prisma migration failed. Preview requires PostgreSQL/pgvector and an up-to-date schema.");
+    console.error(migrate.stderr || migrate.stdout);
+    process.exit(1);
+  }
 
   const services = [
     { name: "api", command: "npm", args: ["run", "dev:api"], log: "api.log" },

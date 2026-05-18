@@ -1,12 +1,9 @@
 process.env.NODE_ENV = "test";
 
-const [{ buildApp }, { createInMemoryProductStore }] = await Promise.all([
-  import("../../apps/api/src/main"),
-  import("../../apps/api/src/product-store/in-memory-product-store"),
-]);
+const [{ buildApp }, { createPrismaProductStore }] = await Promise.all([import("../../apps/api/src/main"), import("../../apps/api/src/product-store/prisma-product-store")]);
 
 const port = Number(process.env.PLANBEE_API_PORT ?? 4000);
-const app = buildApp(createInMemoryProductStore());
+const app = buildApp(await createPrismaProductStore());
 
 await app.listen({ port, host: "127.0.0.1" });
 

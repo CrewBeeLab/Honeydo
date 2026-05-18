@@ -9,6 +9,7 @@
   ],
   "scripts": {
     "dev": "npm run dev:web",
+    "dev:db": "docker compose up -d postgres",
     "dev:web": "npm --workspace @planbee/web run dev",
     "dev:api": "tsx apps/api/src/main.ts",
     "dev:worker": "tsx apps/worker/src/main.ts",

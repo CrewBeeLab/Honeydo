@@ -61,22 +61,23 @@ Important docs:
 
 **Prerequisites:** Node.js 24 LTS and PostgreSQL with pgvector for the default API runtime.
 
-PlanBee API now defaults to Prisma/PostgreSQL. For local development, set:
+PlanBee API runtime uses Prisma/PostgreSQL only. For local development, start PostgreSQL via Docker Compose and use:
 
 ```bash
+docker compose up -d postgres
 DATABASE_URL=postgresql://planbee:planbee@localhost:15432/planbee
 npm run prisma:migrate:deploy
 npm run prisma:generate
 ```
 
-Only explicit stubs should use `PLANBEE_DEV_IN_MEMORY=true` or `PLANBEE_STORE=file`.
-
 ```bash
 npm install
-npm run dev:web
 npm run dev:api
+npm run dev:web
 npm run dev:worker
 ```
+
+`npm run preview:up` also starts Docker Compose and runs Prisma migrations before launching the API/Web/Worker preview stack.
 
 ## Checks
 

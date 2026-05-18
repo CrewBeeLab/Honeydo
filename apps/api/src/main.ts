@@ -9,15 +9,13 @@ import { registerDevRoutes } from "./modules/dev/routes";
 import { registerHarnessCallbacksRoutes } from "./modules/harness-callbacks/routes";
 import { registerTodosRoutes } from "./modules/todos/routes";
 import { registerInternalAgentToolsRoutes } from "./internal-agent-tools/routes";
-import { createFileBackedProductStore } from "./product-store/file-product-store";
-import { createInMemoryProductStore } from "./product-store/in-memory-product-store";
 import { createPrismaProductStore } from "./product-store/prisma-product-store";
 import type { PlanBeeProductStore } from "./product-store/product-store";
 import { requireAppAuth } from "./shared/request-context";
 
 const port = Number(process.env.PLANBEE_API_PORT ?? 4000);
 
-export function buildApp(productStore: PlanBeeProductStore = createFileBackedProductStore()): FastifyInstance {
+export function buildApp(productStore: PlanBeeProductStore): FastifyInstance {
   const app = Fastify({ logger: true, bodyLimit: 2 * 1024 * 1024 });
 
   app.get("/health", async () => ({ status: "ok", service: "planbee-api" }));
@@ -50,8 +48,6 @@ export function buildApp(productStore: PlanBeeProductStore = createFileBackedPro
 }
 
 async function createRuntimeProductStore(): Promise<PlanBeeProductStore> {
-  if (process.env.PLANBEE_DEV_IN_MEMORY === "true") return createInMemoryProductStore();
-  if (process.env.PLANBEE_STORE === "file") return createFileBackedProductStore();
   return createPrismaProductStore();
 }
 
