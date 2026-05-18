@@ -23,8 +23,8 @@ export function DocList({ docs, activeDocId, onSelect, onCreate, onCreateIdea, i
           <FileText size={18} className="text-[var(--text-muted)]" /> Docs
         </h2>
         <div className="flex items-center gap-1">
-          <Button variant="ghost" size="icon" className="h-8 w-8" disabled={isCreating} onClick={onCreateIdea} title="New idea note"><Lightbulb size={16} /></Button>
-          <Button variant="ghost" size="icon" className="h-8 w-8" disabled={isCreating} onClick={onCreate} title="New document"><Plus size={16} /></Button>
+          <Button variant="ghost" size="icon" className="h-8 w-8" disabled={isCreating} onClick={onCreateIdea} title="New idea note" aria-label="New idea note"><Lightbulb size={16} /></Button>
+          <Button variant="ghost" size="icon" className="h-8 w-8" disabled={isCreating} onClick={onCreate} title="New document" aria-label="New document"><Plus size={16} /></Button>
         </div>
       </div>
       <div className="shrink-0 border-b border-[var(--border-hairline)] p-4">

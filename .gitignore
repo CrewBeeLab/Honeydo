@@ -5,6 +5,8 @@ dist-api/
 dist-worker/
 coverage/
 reports/ci/
+reports/playwright/
+test-results/
 docs/project-view/
 .DS_Store
 *.log

@@ -1,6 +1,6 @@
 # PRD Traceability Matrix
 
-This matrix maps PRD P0/P1 requirements to current framework owners.
+This matrix maps PRD P0/P1 requirements to current framework owners. The executable MVP release-candidate gate lives in [`docs/mvp-acceptance-matrix.md`](./mvp-acceptance-matrix.md).
 
 | PRD area | Requirement summary | Framework owner | Status |
 | --- | --- | --- | --- |
@@ -29,4 +29,4 @@ This matrix maps PRD P0/P1 requirements to current framework owners.
 
 ## Remaining product implementation work
 
-The current framework intentionally uses in-memory/mock behavior. Production work still needs persistent repositories, real ChatSession storage, real dedupe embeddings/rerank, complete UI editing states, SSE streaming, Harness integration, audit logs, and full end-to-end tests.
+The current framework now includes browser-level MVP smoke coverage through Playwright. Production work still needs real BeeLoop/LLM ChatSession orchestration, real dedupe embeddings/rerank, deeper failure-mode E2E, SSE streaming, Harness integration, audit logs, and external-release auth hardening.

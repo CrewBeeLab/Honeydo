@@ -28,7 +28,7 @@ export function DocEditorToolbar({ doc, title, onTitleChange, previewMode, onPre
   return (
     <div className="flex h-full items-center justify-between">
       <div className="flex min-w-0 items-center gap-3">
-        <input value={title} onChange={(event) => onTitleChange(event.target.value)} className="w-[300px] truncate border-none bg-transparent text-[15px] font-semibold tracking-tight text-[var(--text-primary)] focus:outline-none" />
+        <input aria-label="Document title" value={title} onChange={(event) => onTitleChange(event.target.value)} className="w-[300px] truncate border-none bg-transparent text-[15px] font-semibold tracking-tight text-[var(--text-primary)] focus:outline-none" />
         <span className="flex h-6 items-center rounded-md border border-[var(--border-default)] bg-[var(--surface-2)] px-2 py-1 text-[11px] text-[var(--text-muted)]">Source: {doc.source}</span>
         {isDirty && <span className="text-[11px] text-[var(--text-muted)]">Unsaved changes</span>}
       </div>
@@ -40,10 +40,10 @@ export function DocEditorToolbar({ doc, title, onTitleChange, previewMode, onPre
         />
         <Separator className="h-4 w-px" />
         <Button variant="secondary" size="sm" disabled={!isDirty || isSaving || !title.trim()} onClick={onSave}><Save size={12} /> {isSaving ? "Saving" : "Save"}</Button>
-        <Button variant="ghost" size="icon" className="h-7 w-7" title="Link to Todo" onClick={onLinkTodo}><LinkIcon size={12} /></Button>
-        <Button variant="ghost" size="icon" className="h-7 w-7" title="Copy Markdown" onClick={onCopy}>{copyState === "copied" ? <Check size={12} /> : <Copy size={12} />}</Button>
-        <Button variant="ghost" size="icon" className="h-7 w-7" title="Export Markdown" onClick={onExport}><Download size={12} /></Button>
-        <Button variant="ghost" size="icon" className="h-7 w-7 text-[var(--danger)]" title="Delete document" disabled={isDeleting} onClick={onDelete}><Trash2 size={12} /></Button>
+        <Button variant="ghost" size="icon" className="h-7 w-7" title="Link to Todo" aria-label="Link to Todo" onClick={onLinkTodo}><LinkIcon size={12} /></Button>
+        <Button variant="ghost" size="icon" className="h-7 w-7" title="Copy Markdown" aria-label="Copy Markdown" onClick={onCopy}>{copyState === "copied" ? <Check size={12} /> : <Copy size={12} />}</Button>
+        <Button variant="ghost" size="icon" className="h-7 w-7" title="Export Markdown" aria-label="Export Markdown" onClick={onExport}><Download size={12} /></Button>
+        <Button variant="ghost" size="icon" className="h-7 w-7 text-[var(--danger)]" title="Delete document" aria-label="Delete document" disabled={isDeleting} onClick={onDelete}><Trash2 size={12} /></Button>
       </div>
     </div>
   )
@@ -58,7 +58,7 @@ interface DocEditorProps {
 
 export function DocEditor({ doc, markdown, onMarkdownChange, previewMode }: DocEditorProps) {
   if (!previewMode) {
-    return <textarea value={markdown} onChange={(event) => onMarkdownChange(event.target.value)} className="h-[500px] w-full resize-y rounded-[var(--pb-radius-2xl)] border border-[var(--pb-border-subtle)] bg-transparent p-8 font-mono text-sm leading-relaxed text-[var(--pb-text-secondary)] shadow-[var(--pb-shadow-card)] focus:outline-none" />
+    return <textarea aria-label="Document markdown" value={markdown} onChange={(event) => onMarkdownChange(event.target.value)} className="h-[500px] w-full resize-y rounded-[var(--pb-radius-2xl)] border border-[var(--pb-border-subtle)] bg-transparent p-8 font-mono text-sm leading-relaxed text-[var(--pb-text-secondary)] shadow-[var(--pb-shadow-card)] focus:outline-none" />
   }
 
   return (
