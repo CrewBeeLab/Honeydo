@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import type { TodoItem } from "@planbee/shared";
-import { deleteUnusedTypeConfig, readAgentBehaviorSettings, readSettingsState, replacePriorities, updateAgentBehaviorSettings } from "./settings-state";
+import { createInMemoryProductStore } from "../../product-store/in-memory-product-store";
+import { deleteUnusedTypeConfig, deleteUnusedTypeConfigInStore, readAgentBehaviorSettings, readAgentBehaviorSettingsFromStore, readSettingsState, readSettingsStateFromStore, replacePriorities, replacePrioritiesInStore, updateAgentBehaviorSettings, updateAgentBehaviorSettingsInStore } from "./settings-state";
 
 const initialSettings = readSettingsState();
 
@@ -33,5 +34,20 @@ const todosUsingDevelopmentType: TodoItem[] = [
 
 assert.equal(deleteUnusedTypeConfig("type开发", todosUsingDevelopmentType).status, "in_use");
 assert.equal(deleteUnusedTypeConfig("type_missing", []).status, "not_found");
+
+const store = createInMemoryProductStore();
+const storeSettings = readSettingsStateFromStore(store, "workspace_settings_test");
+assert.deepEqual(storeSettings.priorities.map((priority) => priority.code), ["P1", "P2", "P3", "P4"]);
+assert.equal(storeSettings.agentBehavior.workspaceId, "workspace_settings_test");
+
+const storeBehavior = updateAgentBehaviorSettingsInStore(store, { dedupeThreshold: 0.2, writeConfirmationRequired: false, deleteSecondConfirm: false }, "workspace_settings_test");
+assert.equal(storeBehavior.dedupeThreshold, 0.6, "store-backed settings keep the dedupe safety floor");
+assert.equal(storeBehavior.writeConfirmationRequired, true, "store-backed Agent writes remain confirmation-gated");
+assert.equal(readAgentBehaviorSettingsFromStore(store, "workspace_settings_test").deleteSecondConfirm, false);
+
+replacePrioritiesInStore(store, undefined);
+assert.deepEqual(readSettingsStateFromStore(store).priorities.map((priority) => priority.code), ["P1", "P2", "P3", "P4"]);
+assert.equal(deleteUnusedTypeConfigInStore(store, "type开发", todosUsingDevelopmentType).status, "in_use");
+assert.equal(deleteUnusedTypeConfigInStore(store, "type_missing", []).status, "not_found");
 
 console.log("settings-state.test passed");

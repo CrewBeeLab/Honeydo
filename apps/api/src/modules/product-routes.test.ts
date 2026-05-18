@@ -48,6 +48,7 @@ const dedupeResponse = await app.inject({
 });
 assert.equal(dedupeResponse.statusCode, 200);
 assert.equal(dedupeResponse.json<{ matches: unknown[] }>().matches.length, 1);
+assert.equal(dedupeResponse.json<{ matches: Array<{ matchedFields?: string[] }> }>().matches[0]?.matchedFields?.includes("title"), true, "dedupe response should expose rule matched fields");
 
 const createDocResponse = await app.inject({
   method: "POST",
@@ -94,6 +95,17 @@ const behaviorResponse = await app.inject({
 assert.equal(behaviorResponse.statusCode, 200);
 assert.equal(behaviorResponse.json<{ dedupeThreshold: number; writeConfirmationRequired: boolean }>().dedupeThreshold, 0.6);
 assert.equal(behaviorResponse.json<{ dedupeThreshold: number; writeConfirmationRequired: boolean }>().writeConfirmationRequired, true);
+
+const persistedSettingsResponse = await app.inject({ method: "GET", url: "/api/v1/settings/agent-behavior" });
+assert.equal(persistedSettingsResponse.json<{ dedupeThreshold: number }>().dedupeThreshold, 0.6, "settings routes should read agent behavior from ProductStore");
+
+const agentDocPreviewResponse = await app.inject({
+  method: "POST",
+  url: "/api/v1/agent/sessions/agent_doc_preview_test/messages",
+  payload: { message: "请总结这段 Agent 对话并生成 Markdown 文档" },
+});
+assert.equal(agentDocPreviewResponse.statusCode, 200);
+assert.equal(agentDocPreviewResponse.json<{ cards: Array<{ type: string }> }>().cards.some((card) => card.type === "doc_preview"), true, "Agent summary intent should return a doc_preview card");
 
 const councilSkillsResponse = await app.inject({ method: "GET", url: "/api/v1/council/skills" });
 assert.equal(councilSkillsResponse.statusCode, 200);
@@ -168,8 +180,12 @@ try {
     createdAt: "2026-01-01T00:00:00.000Z",
     updatedAt: "2026-01-01T00:00:00.000Z",
   });
+  persistedStore.agentBehavior.set("workspace_file", { id: "workspace_file", workspaceId: "workspace_file", dedupeThreshold: 0.75, writeConfirmationRequired: true, deleteSecondConfirm: false });
+  persistedStore.priorities.set("P4", { code: "P4", name: "Later", rank: 4 });
   const reloadedStore = createFileBackedProductStore(storePath);
   assert.equal(reloadedStore.todos.get("todo_persisted")?.title, "Persisted Todo", "file-backed ProductStore should survive process reload");
+  assert.equal(reloadedStore.agentBehavior.get("workspace_file")?.dedupeThreshold, 0.75, "file-backed ProductStore should persist agent behavior settings");
+  assert.equal(reloadedStore.priorities.get("P4")?.name, "Later", "file-backed ProductStore should persist priority settings");
 } finally {
   rmSync(tempDir, { recursive: true, force: true });
 }

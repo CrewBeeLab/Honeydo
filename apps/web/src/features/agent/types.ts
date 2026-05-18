@@ -10,3 +10,8 @@ export interface AgentChatMessage {
 }
 
 export type DuplicateMatch = SharedDuplicateMatch & { candidateTitle: string; existingTitle: string };
+
+export interface AgentDocPreview {
+  title: string;
+  markdown: string;
+}

@@ -105,6 +105,54 @@ assert.equal(executedArchive.status, "executed");
 assert.equal(store.todos.get("todo_seed_1")?.status, "archived", "delete_todo maps to archive in MVP");
 assert.ok(store.todos.get("todo_seed_1")?.archivedAt, "delete_todo records archivedAt");
 
+const createDocPlan = createActionPlan(store, {
+  workspaceId: "default",
+  userMessage: "把 Agent 总结保存成文档",
+  understanding: "用户希望创建一份 Markdown 文档，确认后写入 Docs。",
+  summary: "创建 1 份文档",
+  riskLevel: "low",
+  actions: [
+    {
+      type: "create_doc",
+      previewText: "创建文档：Agent Summary",
+      payload: {
+        title: "Agent Summary",
+        content: "# Agent Summary\n\n- 已复核。",
+        sourceType: "agent_chat",
+        linkedTodoIds: ["todo_seed_1"],
+      },
+    },
+  ],
+});
+
+const executedCreateDoc = await confirmAndExecuteActionPlan(store, createDocPlan.id);
+const createdDocId = executedCreateDoc.actions[0]?.result?.docId;
+assert.equal(executedCreateDoc.status, "executed");
+assert.equal(typeof createdDocId, "string", "create_doc returns created doc id");
+assert.equal(store.docs.get(String(createdDocId))?.title, "Agent Summary", "confirmed create_doc writes Docs");
+assert.equal(store.todos.get("todo_seed_1")?.linkedDocIds.includes(String(createdDocId)), true, "create_doc links Todo when linkedTodoIds is provided");
+
+const unlinkDocPlan = createActionPlan(store, {
+  workspaceId: "default",
+  userMessage: "取消文档和 Todo 的关联",
+  understanding: "用户希望取消 Docs 与 Todo 的链接。",
+  summary: "取消 1 个链接",
+  riskLevel: "low",
+  actions: [
+    {
+      type: "unlink_doc",
+      targetId: "todo_seed_1",
+      previewText: "取消链接：Agent Summary → Todo",
+      payload: { docId: String(createdDocId), todoId: "todo_seed_1" },
+    },
+  ],
+});
+
+const executedUnlinkDoc = await confirmAndExecuteActionPlan(store, unlinkDocPlan.id);
+assert.equal(executedUnlinkDoc.status, "executed");
+assert.equal(store.docs.get(String(createdDocId))?.linkedTodoIds.includes("todo_seed_1"), false, "unlink_doc removes Doc side link");
+assert.equal(store.todos.get("todo_seed_1")?.linkedDocIds.includes(String(createdDocId)), false, "unlink_doc removes Todo side link");
+
 const expiringStore = createInMemoryProductStore();
 const expiredPlan = createActionPlan(expiringStore, {
   workspaceId: "default",

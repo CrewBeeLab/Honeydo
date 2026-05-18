@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import type { AgentActionPlan, AdvisorSkill, ChatMessage, ChatSession, MarkdownDocument, TodoItem } from "@planbee/shared";
+import type { AgentActionPlan, AdvisorSkill, ChatMessage, ChatSession, MarkdownDocument, TodoItem, AgentBehaviorConfig, PriorityConfig, TypeConfig } from "@planbee/shared";
 import type { PlanBeeProductStore } from "./product-store";
 import { createInMemoryProductStore } from "./in-memory-product-store";
 
@@ -11,6 +11,9 @@ interface ProductStoreSnapshot {
   chatSessions: ChatSession[];
   chatMessages: ChatMessage[];
   skills: AdvisorSkill[];
+  priorities: PriorityConfig[];
+  types: TypeConfig[];
+  agentBehavior: AgentBehaviorConfig[];
 }
 
 type SnapshotKey = keyof ProductStoreSnapshot;
@@ -29,13 +32,16 @@ export function createFileBackedProductStore(filePath = defaultStorePath()): Pla
     chatSessions: new PersistedMap(snapshot.chatSessions.map((item) => [item.id, item]), save),
     chatMessages: new PersistedMap(snapshot.chatMessages.map((item) => [item.id, item]), save),
     skills: new PersistedMap(snapshot.skills.map((item) => [item.id, item]), save),
+    priorities: new PersistedMap(snapshot.priorities.map((item) => [item.code, item]), save),
+    types: new PersistedMap(snapshot.types.map((item) => [item.id, item]), save),
+    agentBehavior: new PersistedMap(snapshot.agentBehavior.map((item) => [item.workspaceId, item]), save),
   };
 
   if (!fileExists) save();
   return store;
 }
 
-class PersistedMap<TValue extends { id: string }> extends Map<string, TValue> {
+class PersistedMap<TValue> extends Map<string, TValue> {
   private readonly onChange: () => void;
 
   constructor(entries: Array<[string, TValue]>, onChange: () => void) {
@@ -78,6 +84,9 @@ function readSnapshot(filePath: string): ProductStoreSnapshot {
     chatSessions: readArray(parsed, "chatSessions"),
     chatMessages: readArray(parsed, "chatMessages"),
     skills: readArray(parsed, "skills"),
+    priorities: readArray(parsed, "priorities"),
+    types: readArray(parsed, "types"),
+    agentBehavior: readArray(parsed, "agentBehavior"),
   };
 }
 
@@ -96,6 +105,9 @@ function snapshotFromStore(store: PlanBeeProductStore): ProductStoreSnapshot {
     chatSessions: Array.from(store.chatSessions.values()),
     chatMessages: Array.from(store.chatMessages.values()),
     skills: Array.from(store.skills.values()),
+    priorities: Array.from(store.priorities.values()),
+    types: Array.from(store.types.values()),
+    agentBehavior: Array.from(store.agentBehavior.values()),
   };
 }
 

@@ -3,7 +3,7 @@ import type { AgentActionPlan, CreateActionPlanInput, TodoItem } from "@planbee/
 import { findTodoDuplicateMatches, textSimilarity } from "../domain/dedupe.service";
 import type { PlanBeeProductStore } from "../product-store/product-store";
 import { createTimestampedId } from "../shared/ids";
-import { readAgentBehaviorSettings, readSettingsState } from "../modules/settings/settings-state";
+import { readAgentBehaviorSettingsFromStore, readSettingsStateFromStore } from "../modules/settings/settings-state";
 
 export function searchTodosForAgent(productStore: PlanBeeProductStore, input: { query?: string; limit?: number }): { items: TodoItem[] } {
   const query = input.query?.toLowerCase() ?? "";
@@ -18,8 +18,8 @@ export function getTodoForAgent(productStore: PlanBeeProductStore, input: { todo
   return input.todoId ? productStore.todos.get(input.todoId) : undefined;
 }
 
-export function getAgentReadableTaxonomy(): Record<string, unknown> {
-  const settings = readSettingsState();
+export function getAgentReadableTaxonomy(productStore: PlanBeeProductStore, workspaceId = "default"): Record<string, unknown> {
+  const settings = readSettingsStateFromStore(productStore, workspaceId);
   return {
     priorities: settings.priorities,
     types: settings.types,
@@ -49,8 +49,9 @@ export function buildTodoCandidatesFromText(input: { sourceRawText?: string }): 
   };
 }
 
-export function checkTodoDuplicatesForAgent(productStore: PlanBeeProductStore, input: { candidate?: { title?: string; description?: string; sourceRawText?: string } }): Record<string, unknown> {
-  const matches = findTodoDuplicateMatches(productStore, input.candidate ?? {}, { threshold: readAgentBehaviorSettings().dedupeThreshold });
+export function checkTodoDuplicatesForAgent(productStore: PlanBeeProductStore, input: { candidate?: { title?: string; description?: string; sourceRawText?: string; dueAt?: string; priority?: string; type?: string; links?: Array<{ title?: string; url?: string }> }; workspaceId?: string }): Record<string, unknown> {
+  const workspaceId = input.workspaceId ?? "default";
+  const matches = findTodoDuplicateMatches(productStore, input.candidate ?? {}, { threshold: readAgentBehaviorSettingsFromStore(productStore, workspaceId).dedupeThreshold, workspaceId });
   return { matches };
 }
 

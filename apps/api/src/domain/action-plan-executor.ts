@@ -1,6 +1,6 @@
-import type { AgentAction, TodoItem, TodoPriority, TodoStatus } from "@planbee/shared";
+import type { AgentAction, MarkdownDocument, MarkdownDocumentSourceType, TodoItem, TodoPriority, TodoStatus } from "@planbee/shared";
 import type { PlanBeeProductStore } from "../product-store/product-store";
-import { createTodoId } from "../shared/ids";
+import { createDocId, createTodoId } from "../shared/ids";
 
 const TODO_PRIORITIES: readonly TodoPriority[] = ["P1", "P2", "P3", "P4"];
 const TODO_STATUSES: readonly TodoStatus[] = ["active", "in_progress", "waiting", "done", "archived"];
@@ -24,6 +24,14 @@ export function executeConfirmedAction(productStore: PlanBeeProductStore, worksp
 
   if (action.type === "archive_todo" || action.type === "delete_todo") {
     return executeTodoStatusAction(productStore, workspaceId, action, "archived", executedAt);
+  }
+
+  if (action.type === "create_doc") {
+    return executeCreateDocAction(productStore, workspaceId, action, executedAt);
+  }
+
+  if (action.type === "link_doc" || action.type === "unlink_doc") {
+    return executeDocLinkAction(productStore, workspaceId, action, action.type === "link_doc", executedAt);
   }
 
   return { ...action, status: "failed", error: `Unsupported action type: ${action.type}`, executedAt };
@@ -56,6 +64,46 @@ function executeCreateTodoAction(productStore: PlanBeeProductStore, workspaceId:
 
   productStore.todos.set(todo.id, todo);
   return { ...action, status: "executed", result: { todoId: todo.id }, executedAt };
+}
+
+function executeCreateDocAction(productStore: PlanBeeProductStore, workspaceId: string, action: AgentAction, executedAt: string): AgentAction {
+  const payload = action.payload;
+  const title = typeof payload.title === "string" ? payload.title.trim() : "PlanBee Agent Document";
+  const content = typeof payload.content === "string" ? payload.content : typeof payload.markdown === "string" ? payload.markdown : "";
+  if (!title) return { ...action, status: "failed", error: "create_doc payload.title is required", executedAt };
+  const doc: MarkdownDocument = {
+    id: typeof payload.id === "string" ? payload.id : createDocId(),
+    workspaceId,
+    title,
+    content,
+    sourceType: toDocSourceType(payload.sourceType),
+    sourceSessionId: typeof payload.sourceSessionId === "string" ? payload.sourceSessionId : undefined,
+    linkedTodoIds: Array.isArray(payload.linkedTodoIds) ? payload.linkedTodoIds.filter((id): id is string => typeof id === "string") : [],
+    tags: Array.isArray(payload.tags) ? payload.tags.filter((tag): tag is string => typeof tag === "string") : [],
+    createdAt: executedAt,
+    updatedAt: executedAt,
+  };
+  productStore.docs.set(doc.id, doc);
+  for (const todoId of doc.linkedTodoIds) {
+    const todo = productStore.todos.get(todoId);
+    if (todo && todo.workspaceId === workspaceId && !todo.deletedAt) productStore.todos.set(todo.id, { ...todo, linkedDocIds: Array.from(new Set([...todo.linkedDocIds, doc.id])), updatedAt: executedAt });
+  }
+  return { ...action, status: "executed", result: { docId: doc.id }, executedAt };
+}
+
+function executeDocLinkAction(productStore: PlanBeeProductStore, workspaceId: string, action: AgentAction, shouldLink: boolean, executedAt: string): AgentAction {
+  const docId = typeof action.payload.docId === "string" ? action.payload.docId : undefined;
+  const todoId = typeof action.payload.todoId === "string" ? action.payload.todoId : action.targetId;
+  if (!docId || !todoId) return { ...action, status: "failed", error: `${action.type} requires docId and todoId`, executedAt };
+  const doc = productStore.docs.get(docId);
+  const todo = productStore.todos.get(todoId);
+  if (!doc || doc.deletedAt || doc.workspaceId !== workspaceId) return { ...action, status: "failed", error: `${action.type} doc not found`, executedAt };
+  if (!todo || todo.deletedAt || todo.workspaceId !== workspaceId) return { ...action, status: "failed", error: `${action.type} Todo not found`, executedAt };
+  const linkedTodoIds = shouldLink ? Array.from(new Set([...doc.linkedTodoIds, todo.id])) : doc.linkedTodoIds.filter((id) => id !== todo.id);
+  const linkedDocIds = shouldLink ? Array.from(new Set([...todo.linkedDocIds, doc.id])) : todo.linkedDocIds.filter((id) => id !== doc.id);
+  productStore.docs.set(doc.id, { ...doc, linkedTodoIds, updatedAt: executedAt });
+  productStore.todos.set(todo.id, { ...todo, linkedDocIds, updatedAt: executedAt });
+  return { ...action, status: "executed", result: { docId: doc.id, todoId: todo.id, linked: shouldLink }, executedAt };
 }
 
 function executeUpdateTodoAction(productStore: PlanBeeProductStore, workspaceId: string, action: AgentAction, executedAt: string): AgentAction {
@@ -120,4 +168,8 @@ function isTodoPriority(value: unknown): value is TodoPriority {
 
 function isTodoStatus(value: unknown): value is TodoStatus {
   return typeof value === "string" && TODO_STATUSES.includes(value as TodoStatus);
+}
+
+function toDocSourceType(value: unknown): MarkdownDocumentSourceType {
+  return value === "agent_chat" || value === "decision_council" || value === "manual" || value === "idea_note" ? value : "agent_chat";
 }

@@ -1,4 +1,5 @@
-import type { AgentActionPlan, AdvisorSkill, ChatMessage, ChatSession, MarkdownDocument, TodoItem } from "@planbee/shared";
+import type { AgentActionPlan, AdvisorSkill, ChatMessage, ChatSession, MarkdownDocument, TodoItem, AgentBehaviorConfig, PriorityConfig, TypeConfig } from "@planbee/shared";
+import { createDefaultAgentBehavior, createDefaultPriorities, createDefaultTypes } from "../modules/settings/settings-state";
 import { nowIso } from "../shared/time";
 import type { PlanBeeProductStore } from "./product-store";
 
@@ -32,6 +33,9 @@ export function createInMemoryProductStore(): PlanBeeProductStore {
     chatSessions: new Map<string, ChatSession>(),
     chatMessages: new Map<string, ChatMessage>(),
     skills: new Map<string, AdvisorSkill>(createDefaultCouncilSkills().map((skill) => [skill.id, skill])),
+    priorities: new Map<string, PriorityConfig>(createDefaultPriorities().map((priority) => [priority.code, priority])),
+    types: new Map<string, TypeConfig>(createDefaultTypes().map((type) => [type.id, type])),
+    agentBehavior: new Map<string, AgentBehaviorConfig>([["default", createDefaultAgentBehavior("default")]]),
   };
 }
 

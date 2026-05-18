@@ -10,11 +10,13 @@ interface AgentActionCardProps {
   status?: string;
   isConfirming?: boolean;
   isCancelling?: boolean;
+  requiresSecondConfirmation?: boolean;
+  secondConfirmationArmed?: boolean;
   onConfirm?: () => void;
   onCancel?: () => void;
 }
 
-export function AgentActionCard({ title, riskLabel, actions, status = "pending_confirmation", isConfirming = false, isCancelling = false, onConfirm, onCancel }: AgentActionCardProps) {
+export function AgentActionCard({ title, riskLabel, actions, status = "pending_confirmation", isConfirming = false, isCancelling = false, requiresSecondConfirmation = false, secondConfirmationArmed = false, onConfirm, onCancel }: AgentActionCardProps) {
   const canConfirm = status === "pending_confirmation"
   const isBusy = isConfirming || isCancelling
 
@@ -50,11 +52,16 @@ export function AgentActionCard({ title, riskLabel, actions, status = "pending_c
       </div>
 
       <div className="flex items-center gap-3 pt-2 border-t border-[var(--pb-border-subtle)]">
-        <Button className="pb-button pb-button-primary" disabled={!canConfirm || isBusy || actions.length === 0} onClick={onConfirm}>确认执行这 {actions.length} 项更改</Button>
+        <Button className="pb-button pb-button-primary" disabled={!canConfirm || isBusy || actions.length === 0} onClick={onConfirm}>{requiresSecondConfirmation && !secondConfirmationArmed ? "进入二次确认" : `确认执行这 ${actions.length} 项更改`}</Button>
         <Button className="pb-button pb-button-ghost" disabled={!canConfirm || isBusy || !onCancel} onClick={onCancel}>取消计划</Button>
         {!canConfirm && <span className="text-xs text-[var(--text-muted)]">状态：{status}</span>}
         {actions.length === 0 && canConfirm && <span className="text-xs text-[var(--text-muted)]">当前没有待执行写操作。</span>}
       </div>
+      {requiresSecondConfirmation && canConfirm && (
+        <div className="mt-3 rounded-[var(--radius-md)] border border-[var(--danger)]/40 bg-[var(--surface-1)] p-3 text-xs leading-5 text-[var(--text-secondary)]">
+          {secondConfirmationArmed ? "二次确认已开启：请再次确认执行。删除、归档、合并或覆盖类操作会影响现有 Todo。" : "该计划包含删除、归档、合并或覆盖类高风险操作，需要二次确认。第一次点击只会打开二次确认，不会写入数据。"}
+        </div>
+      )}
     </div>
   )
 }

@@ -1,11 +1,12 @@
 import { PrismaPg } from "@prisma/adapter-pg";
 import { Prisma, PrismaClient } from "@planbee/db";
-import type { AgentAction, AgentActionPlan, AgentActionPlanStatus, AdvisorSkill, ChatMessage, ChatRole, ChatSession, MarkdownDocument, MarkdownDocumentSourceType, MessageType, TodoCreatedVia, TodoItem, TodoPriority, TodoStatus } from "@planbee/shared";
+import type { AgentAction, AgentActionPlan, AgentActionPlanStatus, AdvisorSkill, ChatMessage, ChatRole, ChatSession, MarkdownDocument, MarkdownDocumentSourceType, MessageType, TodoCreatedVia, TodoItem, TodoPriority, TodoStatus, AgentBehaviorConfig, PriorityConfig, TypeConfig } from "@planbee/shared";
+import { createDefaultAgentBehavior, createDefaultPriorities, createDefaultTypes } from "../modules/settings/settings-state";
 import { createInMemoryProductStore } from "./in-memory-product-store";
 import type { PlanBeeProductStore } from "./product-store";
 
-type PrismaWriter = Pick<PrismaClient, "advisorSkill" | "agentAction" | "agentActionPlan" | "chatMessage" | "chatSession" | "documentTodoLink" | "markdownDocument" | "todoItem">;
-type PersistKind = "todo" | "doc" | "actionPlan" | "chatSession" | "chatMessage" | "skill";
+type PrismaWriter = Pick<PrismaClient, "advisorSkill" | "agentAction" | "agentActionPlan" | "agentBehaviorConfig" | "chatMessage" | "chatSession" | "documentTodoLink" | "markdownDocument" | "priorityConfig" | "todoItem" | "typeConfig">;
+type PersistKind = "todo" | "doc" | "actionPlan" | "chatSession" | "chatMessage" | "skill" | "priority" | "type" | "agentBehavior";
 
 interface PrismaBackedStore extends PlanBeeProductStore {
   flush: () => Promise<void>;
@@ -37,6 +38,9 @@ export async function createPrismaProductStore(databaseUrl = requireDatabaseUrl(
     chatSessions: new PersistedMap((await prisma.chatSession.findMany()).map((row) => [row.id, mapChatSessionFromPrisma(row)]), "chatSession", writer, schedule),
     chatMessages: new PersistedMap((await prisma.chatMessage.findMany()).map((row) => [row.id, mapChatMessageFromPrisma(row)]), "chatMessage", writer, schedule),
     skills: new PersistedMap((await prisma.advisorSkill.findMany()).map((row) => [row.id, mapSkillFromPrisma(row)]), "skill", writer, schedule),
+    priorities: new PersistedMap((await prisma.priorityConfig.findMany()).map((row) => [row.code, mapPriorityFromPrisma(row)]), "priority", writer, schedule),
+    types: new PersistedMap((await prisma.typeConfig.findMany()).map((row) => [row.id, mapTypeFromPrisma(row)]), "type", writer, schedule),
+    agentBehavior: new PersistedMap((await prisma.agentBehaviorConfig.findMany()).map((row) => [row.workspaceId, mapAgentBehaviorFromPrisma(row)]), "agentBehavior", writer, schedule),
     flush: async () => {
       while (pendingWrites.size > 0) {
         await Promise.all(Array.from(pendingWrites));
@@ -58,7 +62,7 @@ export async function createPrismaProductStore(databaseUrl = requireDatabaseUrl(
   return store;
 }
 
-class PersistedMap<TValue extends { id: string }> extends Map<string, TValue> {
+class PersistedMap<TValue> extends Map<string, TValue> {
   constructor(
     entries: Array<[string, TValue]>,
     private readonly kind: PersistKind,
@@ -82,9 +86,15 @@ class PersistedMap<TValue extends { id: string }> extends Map<string, TValue> {
     if (deleted) this.schedule(deleteValue(this.writer(), this.kind, key));
     return deleted;
   }
+
+  override clear(): void {
+    const keys = Array.from(this.keys());
+    super.clear();
+    for (const key of keys) this.schedule(deleteValue(this.writer(), this.kind, key));
+  }
 }
 
-async function persistValue(writer: PrismaWriter, kind: PersistKind, value: { id: string }): Promise<void> {
+async function persistValue(writer: PrismaWriter, kind: PersistKind, value: unknown): Promise<void> {
   switch (kind) {
     case "todo":
       await upsertTodo(writer, value as TodoItem);
@@ -104,11 +114,23 @@ async function persistValue(writer: PrismaWriter, kind: PersistKind, value: { id
     case "skill":
       await upsertSkill(writer, value as AdvisorSkill);
       return;
+    case "priority":
+      await upsertPriority(writer, value as PriorityConfig);
+      return;
+    case "type":
+      await upsertType(writer, value as TypeConfig);
+      return;
+    case "agentBehavior":
+      await upsertAgentBehavior(writer, value as AgentBehaviorConfig);
+      return;
   }
 }
 
 async function deleteValue(writer: PrismaWriter, kind: PersistKind, id: string): Promise<void> {
   if (kind === "skill") await writer.advisorSkill.deleteMany({ where: { id } });
+  if (kind === "priority") await writer.priorityConfig.deleteMany({ where: { code: id } });
+  if (kind === "type") await writer.typeConfig.deleteMany({ where: { id } });
+  if (kind === "agentBehavior") await writer.agentBehaviorConfig.deleteMany({ where: { workspaceId: id } });
 }
 
 async function upsertTodo(writer: PrismaWriter, todo: TodoItem): Promise<void> {
@@ -264,6 +286,30 @@ async function upsertSkill(writer: PrismaWriter, skill: AdvisorSkill): Promise<v
   });
 }
 
+async function upsertPriority(writer: PrismaWriter, priority: PriorityConfig): Promise<void> {
+  await writer.priorityConfig.upsert({
+    where: { code: priority.code },
+    create: { code: priority.code, name: priority.name, rank: priority.rank, isDefault: priority.isDefault ?? false },
+    update: { name: priority.name, rank: priority.rank, isDefault: priority.isDefault ?? false },
+  });
+}
+
+async function upsertType(writer: PrismaWriter, type: TypeConfig): Promise<void> {
+  await writer.typeConfig.upsert({
+    where: { id: type.id },
+    create: { id: type.id, name: type.name, sortOrder: type.sortOrder, description: type.description },
+    update: { name: type.name, sortOrder: type.sortOrder, description: type.description },
+  });
+}
+
+async function upsertAgentBehavior(writer: PrismaWriter, behavior: AgentBehaviorConfig): Promise<void> {
+  await writer.agentBehaviorConfig.upsert({
+    where: { id: behavior.id },
+    create: { id: behavior.id, workspaceId: behavior.workspaceId, dedupeThreshold: behavior.dedupeThreshold, writeConfirmationRequired: true, deleteSecondConfirm: behavior.deleteSecondConfirm },
+    update: { workspaceId: behavior.workspaceId, dedupeThreshold: behavior.dedupeThreshold, writeConfirmationRequired: true, deleteSecondConfirm: behavior.deleteSecondConfirm },
+  });
+}
+
 function mapTodoFromPrisma(row: Prisma.TodoItemGetPayload<object>, linkedDocIds: string[]): TodoItem {
   return {
     id: row.id,
@@ -317,12 +363,27 @@ function mapSkillFromPrisma(row: Prisma.AdvisorSkillGetPayload<object>): Advisor
   return { id: row.id, name: row.name, shortName: row.shortName, description: row.description, bestFor: toStringArray(row.bestFor), style: row.style, disclaimer: row.disclaimer, enabled: row.enabled };
 }
 
+function mapPriorityFromPrisma(row: Prisma.PriorityConfigGetPayload<object>): PriorityConfig {
+  return { code: toTodoPriority(row.code), name: row.name, rank: row.rank, isDefault: row.isDefault };
+}
+
+function mapTypeFromPrisma(row: Prisma.TypeConfigGetPayload<object>): TypeConfig {
+  return { id: row.id, name: row.name, sortOrder: row.sortOrder, description: row.description ?? undefined };
+}
+
+function mapAgentBehaviorFromPrisma(row: Prisma.AgentBehaviorConfigGetPayload<object>): AgentBehaviorConfig {
+  return { id: row.id, workspaceId: row.workspaceId, dedupeThreshold: Number(row.dedupeThreshold), writeConfirmationRequired: true, deleteSecondConfirm: row.deleteSecondConfirm };
+}
+
 async function seedPrismaDefaults(prisma: PrismaClient): Promise<void> {
   if (await prisma.todoItem.count() === 0 && await prisma.advisorSkill.count() === 0) {
     const fixture = createInMemoryProductStore();
     for (const todo of fixture.todos.values()) await upsertTodo(prisma, todo);
     for (const skill of fixture.skills.values()) await upsertSkill(prisma, skill);
   }
+  if (await prisma.priorityConfig.count() === 0) for (const priority of createDefaultPriorities()) await upsertPriority(prisma, priority);
+  if (await prisma.typeConfig.count() === 0) for (const type of createDefaultTypes()) await upsertType(prisma, type);
+  if (await prisma.agentBehaviorConfig.count() === 0) await upsertAgentBehavior(prisma, createDefaultAgentBehavior("default"));
 }
 
 function groupLinks<TFrom extends "docId" | "todoId", TTo extends "docId" | "todoId">(links: Array<{ docId: string; todoId: string }>, from: TFrom, to: TTo): Map<string, string[]> {

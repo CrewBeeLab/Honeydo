@@ -3,35 +3,37 @@ import type { AdvisorSkill, PriorityConfig, TypeConfig } from "@planbee/shared";
 import type { PlanBeeProductStore } from "../../product-store/product-store";
 import { apiError } from "../../shared/errors";
 import { createTimestampedId } from "../../shared/ids";
-import { createTypeConfig, deleteUnusedTypeConfig, readAgentBehaviorSettings, readSettingsState, replacePriorities, updateAgentBehaviorSettings, updateTypeConfig, type AgentBehaviorSettingsInput } from "./settings-state";
+import { createTypeConfigInStore, deleteUnusedTypeConfigInStore, readAgentBehaviorSettingsFromStore, readSettingsStateFromStore, replacePrioritiesInStore, updateAgentBehaviorSettingsInStore, updateTypeConfigInStore, type AgentBehaviorSettingsInput } from "./settings-state";
+import { getWorkspaceId } from "../../shared/request-context";
 
 export function registerSettingsRoutes(app: FastifyInstance, productStore: PlanBeeProductStore): void {
-  app.get("/", async () => {
-    return readSettingsState();
+  app.get("/", async (request) => {
+    return readSettingsStateFromStore(productStore, getWorkspaceId(request));
   });
 
   app.patch("/", async (request) => {
+    const workspaceId = getWorkspaceId(request);
     const body = request.body as { agentBehavior?: AgentBehaviorSettingsInput };
     if (body.agentBehavior) {
-      updateAgentBehaviorSettings(body.agentBehavior);
+      updateAgentBehaviorSettingsInStore(productStore, body.agentBehavior, workspaceId);
     }
-    return readSettingsState();
+    return readSettingsStateFromStore(productStore, workspaceId);
   });
 
-  app.get("/priorities", async () => {
-    return { items: readSettingsState().priorities };
+  app.get("/priorities", async (request) => {
+    return { items: readSettingsStateFromStore(productStore, getWorkspaceId(request)).priorities };
   });
 
-  app.get("/types", async () => {
-    return { items: readSettingsState().types };
+  app.get("/types", async (request) => {
+    return { items: readSettingsStateFromStore(productStore, getWorkspaceId(request)).types };
   });
 
-  app.get("/agent-behavior", async () => {
-    return readAgentBehaviorSettings();
+  app.get("/agent-behavior", async (request) => {
+    return readAgentBehaviorSettingsFromStore(productStore, getWorkspaceId(request));
   });
 
   app.patch("/agent-behavior", async (request) => {
-    return updateAgentBehaviorSettings(request.body as AgentBehaviorSettingsInput);
+    return updateAgentBehaviorSettingsInStore(productStore, request.body as AgentBehaviorSettingsInput, getWorkspaceId(request));
   });
 
   app.get("/council-skills", async () => {
@@ -104,7 +106,7 @@ export function registerSettingsRoutes(app: FastifyInstance, productStore: PlanB
 
   app.patch("/priorities", async (request) => {
     const body = request.body as { priorities?: PriorityConfig[] };
-    return { items: replacePriorities(body.priorities) };
+    return { items: replacePrioritiesInStore(productStore, body.priorities) };
   });
 
   app.post("/types", async (request, reply) => {
@@ -113,12 +115,12 @@ export function registerSettingsRoutes(app: FastifyInstance, productStore: PlanB
       reply.status(400).send(apiError("VALIDATION_ERROR", "type name is required"));
       return;
     }
-    reply.status(201).send(createTypeConfig(body));
+    reply.status(201).send(createTypeConfigInStore(productStore, body));
   });
 
   app.patch("/types/:typeId", async (request, reply) => {
     const { typeId } = request.params as { typeId: string };
-    const updated = updateTypeConfig(typeId, request.body as Partial<TypeConfig>);
+    const updated = updateTypeConfigInStore(productStore, typeId, request.body as Partial<TypeConfig>);
     if (!updated) {
       reply.status(404).send(apiError("TYPE_NOT_FOUND", "Type not found"));
       return;
@@ -128,7 +130,7 @@ export function registerSettingsRoutes(app: FastifyInstance, productStore: PlanB
 
   app.delete("/types/:typeId", async (request, reply) => {
     const { typeId } = request.params as { typeId: string };
-    const result = deleteUnusedTypeConfig(typeId, productStore.todos.values());
+    const result = deleteUnusedTypeConfigInStore(productStore, typeId, productStore.todos.values());
     if (result.status === "not_found") {
       reply.status(404).send(apiError("TYPE_NOT_FOUND", "Type not found"));
       return;

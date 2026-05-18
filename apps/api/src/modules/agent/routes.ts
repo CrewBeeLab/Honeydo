@@ -5,7 +5,7 @@ import { findTodoDuplicateMatches } from "../../domain/dedupe.service";
 import type { PlanBeeProductStore } from "../../product-store/product-store";
 import { createTimestampedId } from "../../shared/ids";
 import { getWorkspaceId } from "../../shared/request-context";
-import { readAgentBehaviorSettings } from "../settings/settings-state";
+import { readAgentBehaviorSettingsFromStore } from "../settings/settings-state";
 
 export function registerAgentRoutes(app: FastifyInstance, productStore: PlanBeeProductStore): void {
   app.get("/sessions", async (request) => {
@@ -59,6 +59,13 @@ function createPendingTodoPlanFromAgentMessage(productStore: PlanBeeProductStore
     return;
   }
 
+  const docPreview = createDocPreviewResponse(productStore, sessionId, sourceRawText);
+  if (docPreview) {
+    appendChatMessage(productStore, sessionId, "agent", docPreview.reply, "doc_preview", docPreview.cards[0]?.payload as Record<string, unknown> | undefined);
+    reply.send(docPreview);
+    return;
+  }
+
   const todoWriteResponse = createTodoWriteActionPlanResponse(productStore, workspaceId, sessionId, sourceRawText);
   if (todoWriteResponse) {
     appendChatMessage(productStore, sessionId, "agent", todoWriteResponse.reply, "confirmation", { cards: todoWriteResponse.cards, actionPlanId: todoWriteResponse.actionPlanId });
@@ -98,6 +105,23 @@ function createPendingTodoPlanFromAgentMessage(productStore: PlanBeeProductStore
   };
   appendChatMessage(productStore, sessionId, "agent", response.reply, "candidate", { candidates, duplicateMatches, actionPlanId: plan.id });
   reply.send(response);
+}
+
+function createDocPreviewResponse(productStore: PlanBeeProductStore, sessionId: string, message: string): { sessionId: string; reply: string; cards: Array<{ type: string; payload: unknown }> } | undefined {
+  if (!/总结|整理.*文档|生成.*文档|markdown|summary|summarize/i.test(message)) return undefined;
+  const messages = Array.from(productStore.chatMessages.values()).filter((chatMessage) => chatMessage.sessionId === sessionId);
+  const title = `Agent Summary - ${new Date().toISOString().slice(0, 10)}`;
+  const transcript = messages
+    .filter((chatMessage) => chatMessage.messageType !== "doc_preview")
+    .slice(-12)
+    .map((chatMessage) => `### ${chatMessage.role}\n\n${chatMessage.content}`)
+    .join("\n\n");
+  const markdown = `# ${title}\n\n## 背景\n\n${message}\n\n## 对话摘录\n\n${transcript || "暂无可总结对话。"}\n\n## 后续建议\n\n- [ ] 复核并保存这份 Agent Summary。\n`;
+  return {
+    sessionId,
+    reply: "我已生成 Markdown 草稿预览；保存到 Docs 前请先复核。",
+    cards: [{ type: "doc_preview", payload: { title, markdown, sourceType: "agent_chat", sourceSessionId: sessionId } }],
+  };
 }
 
 function createTodoWriteActionPlanResponse(productStore: PlanBeeProductStore, workspaceId: string, sessionId: string, message: string): { sessionId: string; reply: string; cards: Array<{ type: string; payload: unknown }>; actionPlanId?: string } | undefined {
@@ -357,7 +381,7 @@ export function extractTodoCandidatesFromMessage(productStore: PlanBeeProductSto
   const titles = (lines.length > 1 ? lines : [sourceRawText]).map((line) => line.slice(0, 80));
 
   return titles.slice(0, 8).map((title, index) => {
-    const duplicateMatches = findTodoDuplicateMatches(productStore, { title, description: sourceRawText, sourceRawText }, { threshold: readAgentBehaviorSettings().dedupeThreshold, workspaceId });
+      const duplicateMatches = findTodoDuplicateMatches(productStore, { title, description: sourceRawText, sourceRawText }, { threshold: readAgentBehaviorSettingsFromStore(productStore, workspaceId).dedupeThreshold, workspaceId });
     return {
       id: `${createTimestampedId("candidate")}_${index}`,
       title,

@@ -5,6 +5,10 @@ export interface DedupeCandidateInput {
   title?: string;
   description?: string;
   sourceRawText?: string;
+  dueAt?: string;
+  priority?: string;
+  type?: string;
+  links?: Array<{ title?: string; url?: string }>;
 }
 
 export interface DedupeOptions {
@@ -14,6 +18,14 @@ export interface DedupeOptions {
 }
 
 const DEFAULT_DEDUPE_THRESHOLD = 0.82;
+const TITLE_WEIGHT = 0.35;
+const CONTEXT_WEIGHT = 0.2;
+const OBJECT_WEIGHT = 0.15;
+const DELIVERY_WEIGHT = 0.1;
+const DUE_AT_WEIGHT = 0.1;
+const TYPE_PRIORITY_WEIGHT = 0.1;
+const SOURCE_WEIGHT = 0.05;
+const LINK_WEIGHT = 0.05;
 
 export function findTodoDuplicateMatches(productStore: PlanBeeProductStore, candidate: DedupeCandidateInput, options: DedupeOptions = {}): DuplicateMatch[] {
   const title = candidate.title?.trim() ?? "";
@@ -26,22 +38,53 @@ export function findTodoDuplicateMatches(productStore: PlanBeeProductStore, cand
     .filter((todo) => !options.workspaceId || todo.workspaceId === options.workspaceId)
     .filter((todo) => !todo.deletedAt && (options.includeArchived || todo.status !== "archived"))
     .map((todo) => {
-      const titleScore = textSimilarity(title, todo.title);
-      const contextScore = textSimilarity(candidateText, joinSearchText(todo.title, todo.description, todo.sourceRawText));
-      const similarity = Math.max(titleScore, titleScore * 0.72 + contextScore * 0.28);
-      return { todo, similarity };
+      const score = scoreDuplicateCandidate(candidate, candidateText, todo);
+      return { todo, ...score };
     })
     .filter(({ similarity }) => similarity >= threshold)
     .sort((left, right) => right.similarity - left.similarity)
     .slice(0, 5)
-    .map(({ todo, similarity }) => ({
+    .map(({ todo, similarity, matchedFields }) => ({
       existingTodoId: todo.id,
       existingTitle: todo.title,
       similarity: roundSimilarity(similarity),
-      reason: buildDuplicateReason(similarity),
-      matchedFields: similarity >= 0.96 ? ["title"] : ["title", "description"],
+      reason: buildDuplicateReason(similarity, matchedFields),
+      matchedFields,
       suggestedAction: "ask_user" as const,
     }));
+}
+
+function scoreDuplicateCandidate(candidate: DedupeCandidateInput, candidateText: string, todo: { title: string; description?: string; sourceRawText?: string; type?: string; priority?: string; dueAt?: string; links?: Array<{ title: string; url: string }> }): { similarity: number; matchedFields: string[] } {
+  const todoText = joinSearchText(todo.title, todo.description, todo.sourceRawText);
+  const titleScore = textSimilarity(candidate.title ?? "", todo.title);
+  const contextScore = textSimilarity(candidateText, todoText);
+  const objectScore = textSimilarity(extractObjectText(candidateText), extractObjectText(todoText));
+  const deliveryScore = textSimilarity(extractDeliveryText(candidateText), extractDeliveryText(todoText));
+  const dueAtScore = inferDueAtScore(candidate.dueAt, todo.dueAt);
+  const typePriorityScore = inferTypePriorityScore(candidate, candidateText, todo);
+  const sourceScore = textSimilarity(candidate.sourceRawText ?? "", todo.sourceRawText ?? "");
+  const linkScore = Math.max(inferLinkScore(candidateText, todo.links ?? []), inferCandidateLinkScore(candidate.links ?? [], todo.links ?? []));
+
+  const weighted = titleScore * TITLE_WEIGHT
+    + contextScore * CONTEXT_WEIGHT
+    + objectScore * OBJECT_WEIGHT
+    + deliveryScore * DELIVERY_WEIGHT
+    + dueAtScore * DUE_AT_WEIGHT
+    + typePriorityScore * TYPE_PRIORITY_WEIGHT
+    + sourceScore * SOURCE_WEIGHT
+    + linkScore * LINK_WEIGHT;
+  const similarity = Math.max(titleScore, titleScore * 0.68 + contextScore * 0.22 + objectScore * 0.1, weighted);
+  const matchedFields = [
+    titleScore >= 0.78 ? "title" : undefined,
+    contextScore >= 0.72 ? "description" : undefined,
+    objectScore >= 0.72 ? "object" : undefined,
+    deliveryScore >= 0.72 ? "delivery" : undefined,
+    dueAtScore >= 0.9 ? "due_at" : undefined,
+    typePriorityScore >= 0.7 ? "type_priority" : undefined,
+    sourceScore >= 0.72 ? "source_context" : undefined,
+    linkScore >= 0.7 ? "links" : undefined,
+  ].filter((field): field is string => Boolean(field));
+  return { similarity, matchedFields: matchedFields.length > 0 ? matchedFields : ["semantic_overlap"] };
 }
 
 export function textSimilarity(left: string, right: string): number {
@@ -103,8 +146,49 @@ function roundSimilarity(value: number): number {
   return Math.round(value * 100) / 100;
 }
 
-function buildDuplicateReason(similarity: number): string {
-  if (similarity >= 0.96) return "标题高度一致，需用户确认是否重复。";
-  if (similarity >= 0.86) return "标题和上下文高度相似，可能是同一交付物。";
-  return "标题或描述存在明显重叠，建议人工确认是否重复。";
+function inferTypePriorityScore(candidate: DedupeCandidateInput, candidateText: string, todo: { type?: string; priority?: string }): number {
+  let score = 0;
+  if (todo.type && ((candidate.type && normalizeText(candidate.type) === normalizeText(todo.type)) || normalizeText(candidateText).includes(normalizeText(todo.type)))) score += 0.5;
+  if (todo.priority && ((candidate.priority && candidate.priority.toLowerCase() === todo.priority.toLowerCase()) || candidateText.toLowerCase().includes(todo.priority.toLowerCase()))) score += 0.5;
+  return score;
+}
+
+function inferDueAtScore(candidateDueAt: string | undefined, todoDueAt: string | undefined): number {
+  if (!candidateDueAt || !todoDueAt) return 0;
+  const candidateDate = candidateDueAt.slice(0, 10);
+  const todoDate = todoDueAt.slice(0, 10);
+  return candidateDate && candidateDate === todoDate ? 1 : 0;
+}
+
+function inferLinkScore(candidateText: string, links: Array<{ title: string; url: string }>): number {
+  if (links.length === 0) return 0;
+  const linkText = joinSearchText(...links.flatMap((link) => [link.title, link.url]));
+  return textSimilarity(candidateText, linkText);
+}
+
+function inferCandidateLinkScore(candidateLinks: Array<{ title?: string; url?: string }>, todoLinks: Array<{ title: string; url: string }>): number {
+  if (candidateLinks.length === 0 || todoLinks.length === 0) return 0;
+  const candidateText = joinSearchText(...candidateLinks.flatMap((link) => [link.title, link.url]));
+  const todoText = joinSearchText(...todoLinks.flatMap((link) => [link.title, link.url]));
+  return textSimilarity(candidateText, todoText);
+}
+
+function extractObjectText(value: string): string {
+  return extractDeliveryText(value)
+    .replace(/(整理|总结|发送|同步|确认|完成|开发|修复|更新|review|复核|写|做|处理)/gi, " ")
+    .trim();
+}
+
+function extractDeliveryText(value: string): string {
+  return value
+    .replace(/(请|帮我|需要|todo|待办|任务|事项|新增|创建|整理成待办)/gi, " ")
+    .replace(/(明天|今天|周一|周二|周三|周四|周五|周六|周日|下周|本周|月底|上午|下午|晚上)/g, " ")
+    .trim();
+}
+
+function buildDuplicateReason(similarity: number, matchedFields: string[]): string {
+  const fields = matchedFields.join("、");
+  if (similarity >= 0.96) return `标题/语义高度一致（${fields}），需用户确认是否重复。`;
+  if (similarity >= 0.86) return `候选和已有 Todo 在${fields}上高度相似，可能是同一交付物。`;
+  return `候选和已有 Todo 在${fields}上存在明显重叠，建议人工确认是否重复。`;
 }

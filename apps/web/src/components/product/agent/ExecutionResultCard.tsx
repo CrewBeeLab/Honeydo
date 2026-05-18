@@ -12,9 +12,10 @@ interface ExecutionResultCardProps {
   isSavingDoc?: boolean;
   savedDocTitle?: string;
   saveDocError?: string;
+  onRetry?: () => void;
 }
 
-export function ExecutionResultCard({ plan, skippedDuplicates = [], onViewTodos, onSaveToDoc, isSavingDoc = false, savedDocTitle, saveDocError }: ExecutionResultCardProps) {
+export function ExecutionResultCard({ plan, skippedDuplicates = [], onViewTodos, onSaveToDoc, isSavingDoc = false, savedDocTitle, saveDocError, onRetry }: ExecutionResultCardProps) {
   const executedActions = plan.actions.filter((action) => action.status === "executed")
   const failedActions = plan.actions.filter((action) => action.status === "failed")
   const hasFailures = failedActions.length > 0 || plan.status === "failed"
@@ -60,6 +61,7 @@ export function ExecutionResultCard({ plan, skippedDuplicates = [], onViewTodos,
       <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-[var(--pb-border-subtle)] pt-4">
         <Button variant="secondary" size="sm" onClick={onViewTodos}><ListTodo size={14} /> 查看 Todo List</Button>
         <Button variant="ghost" size="sm" disabled={!onSaveToDoc || isSavingDoc || Boolean(savedDocTitle)} onClick={onSaveToDoc}><FileText size={14} /> {isSavingDoc ? "Saving" : savedDocTitle ? "Saved to Docs" : "Save Agent Summary"}</Button>
+        {hasFailures && <Button variant="ghost" size="sm" disabled={!onRetry} onClick={onRetry}>Retry from original request</Button>}
         {savedDocTitle && <span className="text-xs text-[var(--text-muted)]">Saved: {savedDocTitle}</span>}
         {saveDocError && <span className="text-xs text-[var(--danger)]" role="alert">{saveDocError}</span>}
       </div>

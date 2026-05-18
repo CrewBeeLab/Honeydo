@@ -1,6 +1,6 @@
 import type { AgentActionPlan as ApiAgentActionPlan, AgentAction as ApiAgentAction, ChatMessage as ApiChatMessage, ChatSession as ApiChatSession, DuplicateMatch as ApiDuplicateMatch, TodoCandidate as ApiTodoCandidate } from "@planbee/shared"
 import { apiClient } from "@/lib/api-client"
-import type { AgentActionPlan, AgentChatMessage, AgentPlannedAction, DuplicateMatch, ExtractionCandidate } from "./types"
+import type { AgentActionPlan, AgentChatMessage, AgentDocPreview, AgentPlannedAction, DuplicateMatch, ExtractionCandidate } from "./types"
 
 interface AgentMessageResponse {
   sessionId: string;
@@ -19,6 +19,7 @@ export interface SendAgentMessageResult {
   actionPlan?: AgentActionPlan;
   candidates: ExtractionCandidate[];
   duplicates: DuplicateMatch[];
+  docPreview?: AgentDocPreview;
 }
 
 export interface ReviseAgentActionPlanInput {
@@ -53,12 +54,14 @@ export async function sendAgentMessage(input: SendAgentMessageInput): Promise<Se
   const actionPlan = response.cards.find((card) => card.type === "action_plan")?.payload
   const candidatePayload = response.cards.find((card) => card.type === "candidate_todo")?.payload
   const duplicatePayload = response.cards.find((card) => card.type === "duplicate_check")?.payload
+  const docPreviewPayload = response.cards.find((card) => card.type === "doc_preview")?.payload
   const candidates = getCandidatesFromPayload(candidatePayload)
   return {
     reply: response.reply,
     actionPlan: isApiActionPlan(actionPlan) ? mapApiActionPlan(actionPlan) : undefined,
     candidates: candidates.map(mapApiCandidate),
     duplicates: getDuplicatesFromPayload(duplicatePayload).map((match) => mapApiDuplicate(match, candidates)),
+    docPreview: getDocPreviewFromPayload(docPreviewPayload),
   }
 }
 
@@ -172,6 +175,7 @@ function mapApiDuplicate(match: ApiDuplicateMatch, candidates: ApiTodoCandidate[
     existingTitle: match.existingTitle ?? match.existingTodoId,
     similarity: match.similarity,
     reason: match.reason,
+    matchedFields: match.matchedFields,
     suggestedAction: match.suggestedAction,
   }
 }
@@ -186,6 +190,13 @@ function getDuplicatesFromPayload(payload: unknown): ApiDuplicateMatch[] {
   if (!payload || typeof payload !== "object") return []
   const value = payload as { matches?: unknown }
   return Array.isArray(value.matches) ? value.matches.filter(isApiDuplicateMatch) : []
+}
+
+function getDocPreviewFromPayload(payload: unknown): AgentDocPreview | undefined {
+  if (!payload || typeof payload !== "object") return undefined
+  const value = payload as { title?: unknown; markdown?: unknown; content?: unknown }
+  const markdown = typeof value.markdown === "string" ? value.markdown : typeof value.content === "string" ? value.content : undefined
+  return typeof value.title === "string" && markdown ? { title: value.title, markdown } : undefined
 }
 
 function isApiTodoCandidate(value: unknown): value is ApiTodoCandidate {

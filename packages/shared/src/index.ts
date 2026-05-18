@@ -189,6 +189,14 @@ export interface TypeConfig {
   description?: string;
 }
 
+export interface AgentBehaviorConfig {
+  id: string;
+  workspaceId: string;
+  dedupeThreshold: number;
+  writeConfirmationRequired: true;
+  deleteSecondConfirm: boolean;
+}
+
 export const PLANBEE_PRODUCT_POSITIONING = {
   oneLine: "Agent-native Todo and decision-assistance workbench",
   userPromise: "把混乱想法，变成清晰行动。",

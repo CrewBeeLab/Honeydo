@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import type { CreateActionPlanInput } from "@planbee/shared";
 import type { PlanBeeProductStore } from "../product-store/product-store";
 import { apiError } from "../shared/errors";
+import { getWorkspaceId } from "../shared/request-context";
 import { authorizeAgentToolRequest } from "./tool-request-guard";
 import {
   buildTodoCandidatesFromText,
@@ -35,8 +36,8 @@ export function registerInternalAgentToolsRoutes(app: FastifyInstance, productSt
     return todo;
   });
 
-  app.post("/settings.get_taxonomy", async () => {
-    return getAgentReadableTaxonomy();
+  app.post("/settings.get_taxonomy", async (request) => {
+    return getAgentReadableTaxonomy(productStore, getWorkspaceId(request));
   });
 
   app.post("/todos.build_candidate", async (request) => {
@@ -44,7 +45,7 @@ export function registerInternalAgentToolsRoutes(app: FastifyInstance, productSt
   });
 
   app.post("/dedupe.check", async (request) => {
-    return checkTodoDuplicatesForAgent(productStore, request.body as { candidate?: { title?: string; description?: string; sourceRawText?: string } });
+    return checkTodoDuplicatesForAgent(productStore, { ...(request.body as { candidate?: { title?: string; description?: string; sourceRawText?: string; dueAt?: string; priority?: string; type?: string; links?: Array<{ title?: string; url?: string }> } }), workspaceId: getWorkspaceId(request) });
   });
 
   app.post("/action_plans.create", async (request, reply) => {
