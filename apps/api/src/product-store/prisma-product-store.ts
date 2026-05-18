@@ -65,7 +65,10 @@ class PersistedMap<TValue extends { id: string }> extends Map<string, TValue> {
     private readonly writer: () => PrismaWriter,
     private readonly schedule: (write: Promise<unknown>) => void,
   ) {
-    super(entries);
+    super();
+    for (const [key, value] of entries) {
+      super.set(key, value);
+    }
   }
 
   override set(key: string, value: TValue): this {
