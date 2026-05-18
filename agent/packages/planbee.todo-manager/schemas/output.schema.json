@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://planbee.local/cap/planbee.todo-manager/output.schema.json",
+  "title": "TodoManagerOutput",
+  "type": "object",
+  "required": ["understanding", "confirmation_required", "risk_level"],
+  "properties": {
+    "understanding": { "type": "string" },
+    "proposed_actions": { "type": "array", "items": { "type": "object" } },
+    "confirmation_required": { "type": "boolean" },
+    "risk_level": { "enum": ["low", "medium", "high"] },
+    "source_refs": { "type": "array", "items": { "type": "string" } },
+    "cards": { "type": "array", "items": { "type": "object" } }
+  },
+  "additionalProperties": true
+}

@@ -1,11 +1,10 @@
 export type PermissionDecision = "allow" | "ask" | "deny";
 
-export type PlanBeeAgentMode = "todo_manager" | "decision_council" | "doc_summarizer";
+export type PlanBeeAgentPackageId = "planbee.todo-manager" | "planbee.decision-council" | "planbee.docs-assistant" | "planbee.chat-assistant";
 
 export interface CapabilityTokenClaims {
   runId: string;
-  agentId: "planbee-agent";
-  mode: PlanBeeAgentMode;
+  agentPackageId: PlanBeeAgentPackageId;
   workspaceId: string;
   actorUserId: string;
   allowedTools: string[];

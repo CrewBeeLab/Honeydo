@@ -13,7 +13,8 @@ packages/db              Database schema boundary owned by PlanBee backend
 packages/api-client      Frontend API client boundary
 packages/ui-contracts    Persisted chat card payload contracts
 packages/policy-contracts Capability and policy contracts shared by PlanBee-side code
-agent/planbee-agent      Product-level SaaA Agent package for external Harness runtime
+agent/product-integrations/planbee ProductIntegration for external BeeLoop runtime
+agent/packages/planbee.* CAP v0.2 AgentPackages for external BeeLoop runtime
 charts/planbee           PlanBee Helm chart skeleton; references external BeeLoop only
 infra                    PlanBee Caddy/K3s helpers
 docs                     Product and architecture source of truth
@@ -42,12 +43,13 @@ docs                     Product and architecture source of truth
 
 ## Agent package rules
 
-1. `agent/planbee-agent` is a product-level SaaA package: profile + prompts + tools + policies + card schemas + evals.
-2. `todo_manager` mode can propose Todo actions only through pending ActionPlans.
-3. `decision_council` mode is read/advisory-only for Todo data.
-4. `doc_summarizer` mode drafts Markdown; saving or linking documents requires user confirmation.
-5. Tool manifests must map to `apps/api` internal Agent Tool API contracts.
-6. Tool manifests and permissions must not expose `action_plans.execute_confirmed`; final execution is backend-only.
+1. `agent/product-integrations/planbee` defines the PlanBee ProductIntegration and Product Tool Provider boundary.
+2. `agent/packages/planbee.todo-manager` can propose Todo actions only through pending ActionPlans.
+3. `agent/packages/planbee.decision-council` is read/advisory-only for Todo data.
+4. `agent/packages/planbee.docs-assistant` drafts Markdown; saving or linking documents requires user confirmation.
+5. `agent/packages/planbee.chat-assistant` is low-risk read/draft chat assistance and does not propose writes.
+6. Tool manifests must map to `apps/api` internal Agent Tool API contracts.
+7. Tool manifests and permissions must not expose `action_plans.execute_confirmed`; final execution is backend-only.
 
 ## Documentation rules
 

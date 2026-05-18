@@ -33,7 +33,9 @@ packages/db              Prisma/PostgreSQL schema boundary
 packages/api-client      Typed API client boundary
 packages/ui-contracts    Agent chat card contract boundary
 packages/policy-contracts Capability/policy contract boundary
-agent/planbee-agent      PlanBeeAgent SaaA package manifest/prompts/policies/cards/evals
+agent/product-integrations/planbee PlanBee ProductIntegration CAP source
+agent/packages/planbee.* CAP v0.2 AgentPackages
+agent/planbee-agent      Legacy Agent package migration reference and card schemas
 charts/planbee           PlanBee Helm chart skeleton
 infra                    Caddy/K3s deployment helpers
 docs                     Architecture notes
@@ -62,7 +64,7 @@ Important docs:
 PlanBee API now defaults to Prisma/PostgreSQL. For local development, set:
 
 ```bash
-DATABASE_URL=postgresql://planbee:planbee@localhost:5432/planbee
+DATABASE_URL=postgresql://planbee:planbee@localhost:15432/planbee
 npm run prisma:migrate:deploy
 npm run prisma:generate
 ```

@@ -18,7 +18,7 @@ PlanBee Web
 PlanBee Backend API
   -> external BeeLoop Agent Harness
   -> PI runtime adapter inside BeeLoop
-  -> PlanBeeAgent SaaA package
+  -> PlanBee ProductIntegration + AgentPackages
   -> PlanBee Internal Agent Tool API
   -> PlanBee Domain Services
 ```
@@ -43,7 +43,7 @@ Core rule: **PlanBee Backend owns business data. BeeLoop runs agents. Agent writ
 | Agent runtime | BeeLoop external harness using PI adapter |
 | Observability target | OpenTelemetry + structured logs |
 
-The current API uses an in-memory store as a framework scaffold, but the HTTP shell is already Fastify and all persistent state belongs behind `packages/db` / future repositories.
+The current API defaults to a Prisma/PostgreSQL-backed ProductStore adapter. Explicit in-memory/file stores remain dev/test fixtures, and long-term persistent state belongs behind `packages/db` / future repositories.
 
 Status labels used in this repository:
 
@@ -62,13 +62,15 @@ packages/db              Prisma/PostgreSQL schema boundary
 packages/api-client      Typed frontend API client boundary
 packages/ui-contracts    Persisted chat card contract boundary
 packages/policy-contracts Capability/policy contract boundary
-agent/planbee-agent      PlanBeeAgent SaaA package consumed by BeeLoop
+agent/product-integrations/planbee PlanBee ProductIntegration consumed by BeeLoop
+agent/packages/planbee.* CAP v0.2 AgentPackages consumed by BeeLoop
+agent/planbee-agent      Legacy migration reference and card schemas
 charts/planbee           PlanBee Helm chart skeleton
 infra                    Caddy/K3s deployment helpers for PlanBee
 docs                     Product, backend, API, security and deployment source of truth
 ```
 
-BeeLoop code must not be added to this repository. PlanBee may only define the expected BeeLoop API, callback contracts and `agent/planbee-agent` package.
+BeeLoop code must not be added to this repository. PlanBee may only define the expected BeeLoop API, callback contracts, ProductIntegration and AgentPackages.
 
 ## 3. API namespaces
 
@@ -84,7 +86,7 @@ Rules:
 
 - Browser must not call `/internal/*`.
 - BeeLoop must not call frontend CRUD APIs.
-- BeeLoop and PlanBeeAgent must not connect to PlanBee DB, Redis, MinIO admin, file system, source tree or runtime config.
+- BeeLoop and PlanBee AgentPackages must not connect to PlanBee DB, Redis, MinIO admin, file system, source tree or runtime config.
 
 ## 4. PlanBee Backend modules
 
@@ -105,7 +107,7 @@ apps/api/src/
 ├─ domain/                          Domain services and deterministic executors
 ├─ integrations/                    BeeLoop/object-storage/embedding/event clients
 ├─ shared/                          Errors, idempotency, permissions
-└─ product-store/                   Store contract and temporary in-memory scaffold
+└─ product-store/                   Store contract, Prisma adapter and dev/test fixtures
 ```
 
 ## 5. Frontend API contract
@@ -166,7 +168,7 @@ Agent and Council message submission is intentionally session-scoped. Top-level 
 
 ## 6. Internal Agent Tool API
 
-PlanBeeAgent tools are capability-oriented, not CRUD endpoints:
+PlanBee AgentPackage tools are capability-oriented, not CRUD endpoints:
 
 ```http
 POST /internal/agent-tools/v1/todos.search
@@ -185,7 +187,7 @@ Required production context:
 ```http
 Authorization: Bearer <beeloop-service-token>
 X-Capability-Token: <run-scoped-capability-token>
-X-Agent-Id: planbee-agent
+X-Agent-Id: planbee.todo-manager
 X-Agent-Run-Id: run_123
 X-Workspace-Id: ws_1
 X-Actor-User-Id: user_1
@@ -194,7 +196,7 @@ X-Idempotency-Key: run_123:tool_call_456
 
 The Agent Tool API intentionally does **not** expose `todos.create`, `todos.update`, `todos.delete`, `settings.update`, `database.query`, `shell.exec`, `fs.read`, `fs.write`, or `action_plans.execute_confirmed`.
 
-Settings exposed to PlanBeeAgent are read-only taxonomy/tool context. Settings mutation remains a frontend user action and must not be exposed through Agent tools.
+Settings exposed to AgentPackages are read-only taxonomy/tool context. Settings mutation remains a frontend user action and must not be exposed through Agent tools.
 
 ## 7. ActionPlan safety boundary
 
@@ -237,21 +239,22 @@ Core product entities are PlanBee Backend-owned:
 
 `packages/db/prisma/schema.prisma` is the persistence boundary. BeeLoop may reference IDs only through API/tool contracts and callbacks.
 
-## 9. PlanBeeAgent SaaA package
+## 9. PlanBee ProductIntegration and AgentPackages
 
-`agent/planbee-agent` is a product-level SaaA package:
+PlanBee uses CAP v0.2 source definitions:
 
 ```text
-Profile + Prompts + Tool Manifest + Permission Policy + Confirmation Policy + Sandbox Policy + UI Card Schema + Memory Scope + Evals
+ProductIntegration + Tool Provider + AgentPackage prompt + Policy + Tool Bindings + Context + Evals
 ```
 
-Modes:
+Packages:
 
-| Mode | Purpose | Write permission |
+| AgentPackage | Purpose | Write permission |
 | --- | --- | --- |
-| `todo_manager` | Todo extraction, search, dedupe and ActionPlan proposal | only pending ActionPlans |
-| `decision_council` | Advisory decision assistance | no Todo writes |
-| `doc_summarizer` | Markdown draft and link suggestions | draft/propose only |
+| `planbee.todo-manager` | Todo extraction, search, dedupe and ActionPlan proposal | only pending ActionPlans |
+| `planbee.decision-council` | Advisory decision assistance | no Todo writes |
+| `planbee.docs-assistant` | Markdown draft and link suggestions | draft/propose only |
+| `planbee.chat-assistant` | Low-risk route-aware chat and read/draft help | no write proposals |
 
 ## 10. Worker boundary
 
@@ -288,7 +291,7 @@ The PlanBee repo is aligned with v0.3 when:
 1. Web/API/Worker live in this repo; BeeLoop implementation does not.
 2. API shell is Fastify and canonical frontend calls use `/api/v1/*`.
 3. Internal Agent tools are separate and cannot execute confirmed writes.
-4. PlanBeeAgent package declares tools, prompts, permissions, sandbox policy, cards, memory and evals.
+4. ProductIntegration and `planbee.*` AgentPackages declare tools, prompts, permissions, sandbox policy, cards, memory and evals.
 5. Docs explicitly state BeeLoop is external, PlanBee owns product data and ActionPlan gates writes.
 6. K3s/Helm/Caddy deployment docs and skeleton exist without embedding BeeLoop code.
 7. Diagnostics, tests and build pass for the current PlanBee scaffold.
@@ -305,5 +308,5 @@ The v0.3 scaffold currently aligns as follows:
 | ActionPlan confirmation executor | framework/tested | more action types, idempotent repository writes, second-confirm flows |
 | Settings Agent behavior and Council skill APIs | framework/mock | persistent workspace settings and developer-mode guards |
 | BeeLoop / PI integration | contract/client scaffold | real run streaming, resume, callback signatures and run trace persistence |
-| DB schema | framework | migrations, repositories and seed data |
+| DB schema | framework + initial runtime persistence | direct RepositoryBundle migration, richer migrations and seed data |
 | Worker queues | scaffold | Redis/BullMQ processors |

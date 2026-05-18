@@ -1,0 +1,48 @@
+schema: cap.context.v0.2
+
+model_context:
+  include:
+    - current_user_message
+    - conversation_summary
+    - relevant_product_context
+    - retrieved_resources
+  max_tokens: 12000
+  compaction:
+    strategy: summarize_by_session
+    preserve:
+      - user_confirmations
+      - unresolved_questions
+      - active_action_plans
+
+runtime_context:
+  include:
+    - actor_user_id
+    - workspace_id
+    - product_session_id
+    - run_id
+    - trace_id
+  hidden_from_model:
+    - service_credentials
+    - product_api_auth
+    - permission_boundary
+
+memory:
+  scopes:
+    - session
+    - workspace
+  long_term_memory:
+    mode: proposal_only
+    requires_user_confirmation: true
+
+resources:
+  discovery:
+    strategy: on_demand
+  allowed: []
+
+x_planbee_ui_cards:
+  - ../../planbee-agent/cards/understanding.schema.json
+  - ../../planbee-agent/cards/candidate_todo.schema.json
+  - ../../planbee-agent/cards/duplicate_check.schema.json
+  - ../../planbee-agent/cards/action_plan.schema.json
+  - ../../planbee-agent/cards/execution_result.schema.json
+  - ../../planbee-agent/cards/doc_preview.schema.json

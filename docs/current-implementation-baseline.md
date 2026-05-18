@@ -8,15 +8,15 @@
 | 区域 | 当前状态 | 说明 |
 | --- | --- | --- |
 | Web 产品界面 | scaffold + 部分 implemented UI | React/Vite 应用已能渲染 Todos、Agent、Council、Docs、Settings 路由；Todos / Agent / Council / Docs / Settings 已开始通过 feature adapter 连接 Fastify API，部分页面内容仍保留 mock 或 scaffold。 |
-| API 服务 | implemented scaffold | Fastify 服务已注册产品 API、内部 Agent Tool API、Harness callback 和 dev API；数据存储为进程内 `Map`。 |
+| API 服务 | implemented scaffold | Fastify 服务已注册产品 API、内部 Agent Tool API、Harness callback 和 dev API；默认运行态使用 Prisma/PostgreSQL-backed ProductStore，显式 dev/test 可使用 in-memory / file-backed fixture。 |
 | ActionPlan 写入门禁 | partially implemented | Agent 消息会生成 `pending_confirmation` ActionPlan；确认后可执行 `create_todo`。其他 action type 目前返回 failed。 |
 | Dedupe | scaffold | 只做标题完全一致匹配，返回固定相似度 `0.95`。 |
 | Docs | partially implemented | API 支持 MarkdownDocument CRUD、聊天草稿和 Todo 链接；Web 支持文档列表、创建手动笔记、编辑保存、轻量预览、复制 Markdown，以及在 Docs 页面内关联 / 解除关联 Todo。 |
 | Council | scaffold + API-backed UI | API 返回启用的 skill，并生成固定建议文本；Web 可向 session 发送消息并将对话保存为 `sourceType=decision_council` 的 Doc；Council 不写 Todo。 |
 | Settings | partially implemented | 后端维护内存态 priority/type/agent behavior/Council skill settings；Web Settings 已连接 Settings API，可编辑 taxonomy、Agent behavior 和 Council skill enablement；Developer Mode 仍是本地 UI gate。 |
-| BeeLoop 集成 | scaffold | `BeeLoopClient` 和 PlanBeeAgent package 文件存在；没有在主 API 流程中真正驱动外部 BeeLoop。 |
+| BeeLoop 集成 | scaffold | `BeeLoopClient`、PlanBee ProductIntegration 和多 AgentPackage 文件存在；没有在主 API 流程中真正驱动外部 BeeLoop。 |
 | Worker | scaffold | 只暴露计划队列名并打印 ready 日志，没有消费队列。 |
-| DB / 部署 | planned boundary | Prisma schema、Helm chart、Caddy/K3s helper 存在，但当前运行态未接入持久化 DB 或真实 chart template。 |
+| DB / 部署 | partially implemented | Prisma 7 schema、initial migration、PostgreSQL/pgvector 本地运行态已接入；Helm chart、Caddy/K3s helper 存在但仍不是完整 chart template。 |
 
 ## 2. 目录结构基线
 
@@ -39,7 +39,7 @@ PlanBee/
         integrations/            BeeLoop client scaffold
         internal-agent-tools/    内部 Agent Tool 路由、鉴权和工具实现
         modules/                 todos/docs/dedupe/agent/action-plans/council/settings/dev/harness-callbacks
-        product-store/           `PlanBeeProductStore` 与内存 store
+        product-store/           `PlanBeeProductStore`、Prisma-backed adapter 与 dev/test fixtures
         shared/                  errors、ids、idempotency、time
     worker/                      Worker 边界 scaffold
   packages/
@@ -49,7 +49,9 @@ PlanBee/
     repositories/                Repository interface boundary for V0.3 PostgreSQL migration
     policy-contracts/            Agent capability / permission type boundary
     ui-contracts/                Agent chat card contract README
-  agent/planbee-agent/           PlanBeeAgent SaaA package manifest、prompts、tools、policies、cards、evals
+  agent/product-integrations/    PlanBee ProductIntegration CAP v0.2 source
+  agent/packages/                planbee.* AgentPackage CAP v0.2 sources
+  agent/planbee-agent/           Legacy PlanBeeAgent package migration reference、card schemas
   charts/planbee/                Helm chart skeleton / values
   infra/                         Caddy / K3s helper skeleton
   docs/                          架构、产品和工程文档
@@ -73,7 +75,7 @@ PlanBee/
 - Web：React 19、React Router、Vite 6、TypeScript、Tailwind Vite plugin、TanStack Query、Zustand、lucide-react。
 - API：Fastify 5、TypeScript、tsx。
 - Shared：workspace alias `@planbee/shared`。
-- DB boundary：Prisma schema 指向 PostgreSQL，并声明 pgvector 字段，但当前 API 未使用 Prisma Client。
+- DB boundary：Prisma schema 指向 PostgreSQL，并声明 pgvector 字段；当前 API 默认使用 Prisma Client + PostgreSQL adapter。
 - Deployment boundary：K3s/Helm/Caddy 文件存在，当前不是可完整部署模板集合。
 
 ## 4. Web 当前实现
@@ -315,9 +317,9 @@ ActionPlan 路由现状：
   - 设置 token 后要求 `Authorization: Bearer <token>`。
 - `getAgentToolContext(request)`
   - 从 headers 读取 `x-workspace-id`、`x-actor-user-id`、`x-agent-id`、`x-agent-run-id`、`x-session-id`、`x-idempotency-key`、`x-capability-token`。
-  - 默认 `workspaceId=default`、`actorUserId=dev-user`、`agentId=planbee-agent`。
+  - 默认 `workspaceId=default`、`actorUserId=dev-user`、`agentId=planbee.todo-manager`。
 - `assertPlanBeeAgent(context)`
-  - 只允许 `agentId === "planbee-agent"`。
+  - 只允许 `planbee.todo-manager`、`planbee.decision-council`、`planbee.docs-assistant`、`planbee.chat-assistant`。
 - `claimIdempotencyKey(key)`
   - 内存 Set 去重；缺失 key 时放行。
 
@@ -358,10 +360,12 @@ Harness callbacks：`apps/api/src/modules/harness-callbacks/routes.ts`
 
 Dev API：`apps/api/src/modules/dev/routes.ts`
 
-- `GET /dev/api/v1/agent-package/planbee-agent`
-  - 返回 manifest path、mode、promptVisibility。
+- `GET /dev/api/v1/product-integration/planbee`
+  - 返回 ProductIntegration path、AgentPackage paths、CAP schema version 和 BeeLoop manifest target。
+- `GET /dev/api/v1/agent-packages`
+  - 返回 `planbee.*` AgentPackage 列表和 package path。
 - `GET /dev/api/v1/tools`
-  - 返回 `PLANBEE_AGENT_TOOL_NAMES`。
+  - 返回 CAP tool aliases 与内部 provider tool names。
 - `GET /dev/api/v1/runs`
   - 返回 harness callback 收到的事件。
 - `GET /dev/api/v1/action-plans/:planId/trace`
@@ -395,7 +399,7 @@ Dev API：`apps/api/src/modules/dev/routes.ts`
 ### 6.3 `packages/policy-contracts`
 
 - `PermissionDecision`
-- `PlanBeeAgentMode`
+- `PlanBeeAgentPackageId`
 - `CapabilityTokenClaims`
 - `ToolPermissionRule`
 - `PLANBEE_AGENT_DENIED_TOOL_PATTERNS`
@@ -441,29 +445,27 @@ Dev API：`apps/api/src/modules/dev/routes.ts`
 - `doc_preview`
 - `skill_response`
 
-## 7. PlanBeeAgent package 当前实现
+## 7. PlanBee ProductIntegration / AgentPackage 当前实现
 
-路径：`agent/planbee-agent`
+新 CAP v0.2 路径：
 
-当前包含：
+- `agent/product-integrations/planbee/product-integration.yaml`
+- `agent/product-integrations/planbee/tools.yaml`
+- `agent/packages/planbee.todo-manager/*`
+- `agent/packages/planbee.decision-council/*`
+- `agent/packages/planbee.docs-assistant/*`
+- `agent/packages/planbee.chat-assistant/*`
 
-- `agent.manifest.yaml`
-- prompts：`todo-manager.md`、`decision-council.md`、`doc-summarizer.md`
-- tools yaml：与内部 Agent Tool 名称对应，如 `todos.search`、`dedupe.check`、`action_plans.create` 等。
-- policies：confirmation、permissions、sandbox、council-no-write。
-- card schema：understanding、candidate_todo、duplicate_check、action_plan、execution_result、doc_preview。
-- evals：todo extraction、dedupe、confirmation、council no write、doc summary。
+旧 `agent/planbee-agent` 目录仍保留为 migration reference，并继续承载现有 card schemas；新接入不应使用其中的 mode-based manifest。
 
-Manifest 当前声明：
+当前 CAP 声明：
 
-- `id: planbee-agent`
-- `version: 0.3.0`
-- runtime preferred：`pi`
-- adapter：`beeloop-runtime-pi`
-- compatible BeeLoop：`>=0.2.0`
-- modes：`todo_manager`、`decision_council`、`doc_summarizer`
+- ProductIntegration：`id: planbee`。
+- AgentPackages：`planbee.todo-manager`、`planbee.decision-council`、`planbee.docs-assistant`、`planbee.chat-assistant`。
+- runtime target：BeeLoop，built-in tools disabled。
+- CAP v0.2 source uses the standard authoring format (`schema: cap.v0.2`, structured `entrypoint`, `tools.uses`, `policy.ref`, `evals.ref`, model/runtime context split) and can be projected to BeeLoop v0.5 through `projection.beeloop_v05` metadata.
 
-当前限制：PlanBee API 主流程没有真正调用 BeeLoop 或加载执行这个 package；这些文件是 Agent package scaffold / contract。
+当前限制：PlanBee API 主流程没有真正调用 BeeLoop 或加载执行这些 packages；这些文件是 Agent package scaffold / contract。
 
 ## 8. BeeLoop 集成边界
 
@@ -479,7 +481,7 @@ Manifest 当前声明：
 方法：
 
 - `createRun(request)`
-  - 有 service token 时 POST `${baseUrl}/beeloop/v1/runs`。
+  - 有 service token 时 POST `${baseUrl}/beeloop/v1/sessions/{sessionId}/runs`；请求类型已使用 `productIntegrationId + agentPackageId + packageRef`。
   - 没有 token 时返回 `mock_run_${Date.now()}`。
 - `getRun(runId)`
 - `cancelRun(runId)`
@@ -547,8 +549,8 @@ Manifest 当前声明：
 以下是当前实现与目标产品边界之间的事实差距，不代表本文件已要求实现：
 
 1. Web 已开始通过 feature adapter 贯通真实 API；Agent 候选编辑、重复处理决策、Docs 高级搜索/导出和 Developer Mode 诊断入口仍是 scaffold / mock。
-2. API 使用内存 store，尚未接入 Prisma/PostgreSQL。
-3. Agent route 没有真正调用 BeeLoop；PlanBeeAgent package 还只是 contract/scaffold。
+2. ProductStore 已默认接入 Prisma/PostgreSQL，但 routes/domain 仍通过 adapter 而非 RepositoryBundle 直接工作。
+3. Agent route 没有真正调用 BeeLoop；PlanBee ProductIntegration / AgentPackages 还只是 contract/scaffold。
 4. Dedupe 只有标题完全一致规则，没有 embedding/vector similarity。
 5. Worker 只有队列名称，没有异步任务系统。
 6. Internal Agent Tool guard 只有 token、agentId 和内存 idempotency；没有真实 capability token 校验。

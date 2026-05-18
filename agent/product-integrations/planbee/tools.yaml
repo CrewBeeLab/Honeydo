@@ -1,0 +1,174 @@
+schema: cap.tools.v0.2
+
+tools:
+  - name: planbee.todos.search
+    title: Search Todos
+    description: Search PlanBee Todos by query and filters. Read-only.
+    source: product_integration
+    provider_operation: todos.search
+    method: POST
+    path: /internal/agent-tools/v1/todos.search
+    operation: read
+    risk: low
+    effect: read
+    input_schema:
+      type: object
+      properties:
+        query:
+          type: string
+        limit:
+          type: integer
+          default: 10
+    output_schema:
+      type: object
+      properties:
+        items:
+          type: array
+
+  - name: planbee.todos.get
+    title: Get Todo
+    description: Get one PlanBee Todo by id. Read-only.
+    source: product_integration
+    provider_operation: todos.get
+    method: POST
+    path: /internal/agent-tools/v1/todos.get
+    operation: read
+    risk: low
+    effect: read
+    input_schema:
+      type: object
+      required: [todoId]
+      properties:
+        todoId:
+          type: string
+    output_schema:
+      type: object
+
+  - name: planbee.settings.get_taxonomy
+    title: Get Taxonomy
+    description: Read priority/type taxonomy and agent behavior settings.
+    source: product_integration
+    provider_operation: settings.get_taxonomy
+    method: POST
+    path: /internal/agent-tools/v1/settings.get_taxonomy
+    operation: read
+    risk: low
+    effect: read
+    input_schema:
+      type: object
+    output_schema:
+      type: object
+
+  - name: planbee.todos.build_candidate
+    title: Build Todo Candidate
+    description: Build editable Todo candidates from unstructured user text.
+    source: product_integration
+    provider_operation: todos.build_candidate
+    method: POST
+    path: /internal/agent-tools/v1/todos.build_candidate
+    operation: propose
+    risk: low
+    effect: propose
+    input_schema:
+      type: object
+      required: [sourceRawText]
+      properties:
+        sourceRawText:
+          type: string
+    output_schema:
+      type: object
+
+  - name: planbee.dedupe.check
+    title: Check Duplicates
+    description: Check candidate Todos for duplicate risk before write proposals.
+    source: product_integration
+    provider_operation: dedupe.check
+    method: POST
+    path: /internal/agent-tools/v1/dedupe.check
+    operation: read
+    risk: low
+    effect: read
+    input_schema:
+      type: object
+      required: [candidate]
+      properties:
+        candidate:
+          type: object
+    output_schema:
+      type: object
+
+  - name: planbee.action_plans.create
+    title: Create Action Plan
+    description: Create a user-confirmable business effect proposal. Does not write Todo records directly.
+    source: product_integration
+    provider_operation: action_plans.create
+    method: POST
+    path: /internal/agent-tools/v1/action_plans.create
+    operation: write
+    risk: medium
+    effect: business_effect_proposal
+    requires_confirmation: true
+    idempotency_required: true
+    input_schema_ref: schemas/action-plan.input.schema.json
+    output_schema_ref: schemas/action-plan.output.schema.json
+
+  - name: planbee.docs.draft_from_chat
+    title: Draft Markdown From Chat
+    description: Draft Markdown from Agent chat without saving it.
+    source: product_integration
+    provider_operation: docs.draft_from_chat
+    method: POST
+    path: /internal/agent-tools/v1/docs.draft_from_chat
+    operation: draft
+    risk: low
+    effect: draft
+    input_schema:
+      type: object
+    output_schema:
+      type: object
+
+  - name: planbee.docs.draft_decision_note
+    title: Draft Decision Note
+    description: Draft a Markdown Decision Note from Council chat without writing Todo data.
+    source: product_integration
+    provider_operation: docs.draft_decision_note
+    method: POST
+    path: /internal/agent-tools/v1/docs.draft_decision_note
+    operation: draft
+    risk: low
+    effect: draft
+    input_schema:
+      type: object
+    output_schema:
+      type: object
+
+  - name: planbee.docs.propose_link_todos
+    title: Propose Todo Links
+    description: Propose Todo links for a Markdown draft. Does not write links.
+    source: product_integration
+    provider_operation: docs.propose_link_todos
+    method: POST
+    path: /internal/agent-tools/v1/docs.propose_link_todos
+    operation: propose
+    risk: low
+    effect: propose
+    input_schema:
+      type: object
+    output_schema:
+      type: object
+
+denied_tools:
+  - fs.*
+  - shell.*
+  - network.*
+  - database.*
+  - redis.*
+  - object_store.*
+  - settings.update
+  - harness.*
+  - beeloop.*
+  - agent_package.*
+  - prompt.update
+  - tool_manifest.update
+  - permission_policy.update
+  - action_plans.execute_confirmed

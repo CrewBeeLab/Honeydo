@@ -14,13 +14,13 @@ export function registerAgentRoutes(app: FastifyInstance, productStore: PlanBeeP
   });
 
   app.post("/sessions", async (request, reply) => {
-    const session = createChatSession(productStore, getWorkspaceId(request), "todo-agent", "PlanBeeAgent Chat");
+    const session = createChatSession(productStore, getWorkspaceId(request), "todo-agent", "PlanBee Agent Chat");
     reply.status(201).send(session);
   });
 
   app.get("/sessions/:sessionId", async (request) => {
     const { sessionId } = request.params as { sessionId: string };
-    const session = ensureChatSession(productStore, getWorkspaceId(request), sessionId, "todo-agent", "PlanBeeAgent Chat");
+    const session = ensureChatSession(productStore, getWorkspaceId(request), sessionId, "todo-agent", "PlanBee Agent Chat");
     const messages = Array.from(productStore.chatMessages.values()).filter((message) => message.sessionId === sessionId);
     return { ...session, messages };
   });
@@ -46,7 +46,7 @@ function createPendingTodoPlanFromAgentMessage(productStore: PlanBeeProductStore
   const body = request.body as { message?: string };
   const workspaceId = getWorkspaceId(request);
   const sourceRawText = body.message?.trim() || "未命名待办";
-  ensureChatSession(productStore, workspaceId, sessionId, "todo-agent", "PlanBeeAgent Chat");
+  ensureChatSession(productStore, workspaceId, sessionId, "todo-agent", "PlanBee Agent Chat");
   appendChatMessage(productStore, sessionId, "user", sourceRawText, "text");
   const readOnlyQuery = createReadOnlyTodoQueryResponse(productStore, workspaceId, sourceRawText);
   if (readOnlyQuery) {

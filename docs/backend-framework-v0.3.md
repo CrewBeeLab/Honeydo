@@ -8,11 +8,11 @@
 
 ## 0. 最终结论
 
-当前实现是 `React/Vite Web + Fastify API + in-memory ProductStore + ActionPlan 门禁 + Internal Agent Tool API scaffold + BeeLoop client/callback scaffold + Worker scaffold`。
+当前实现是 `React/Vite Web + Fastify API + Prisma/PostgreSQL-backed ProductStore + ActionPlan 门禁 + Internal Agent Tool API scaffold + BeeLoop client/callback scaffold + Worker scaffold`。
 
-V0.3 目标是 `React/Vite Web + Fastify API + PostgreSQL Repository + 持久化 ActionPlan/Chat/AgentRun/Audit + BeeLoop 真实 Agent 主链 + PlanBeeAgent SaaA Package + Internal Agent Tool API 唯一能力边界 + Redis/BullMQ Worker + pgvector 语义查重 + K3s/Helm 私有化部署`。
+V0.3 目标是 `React/Vite Web + Fastify API + PostgreSQL Repository + 持久化 ActionPlan/Chat/AgentRun/Audit + BeeLoop 真实 Agent 主链 + PlanBee ProductIntegration + 多 CAP v0.2 AgentPackage + Internal Agent Tool API 唯一能力边界 + Redis/BullMQ Worker + pgvector 语义查重 + K3s/Helm 私有化部署`。
 
-一句话架构：**PlanBee Backend 是业务系统与数据主权边界；BeeLoop 是独立 Agent Harness 控制平面；PlanBeeAgent 是运行在 BeeLoop 上的业务 Agent Package；Agent 只能通过 PlanBee Internal Agent Tool API 创建待确认 ActionPlan，最终写库永远由 PlanBee Backend 的确定性 Executor 完成。**
+一句话架构：**PlanBee Backend 是业务系统与数据主权边界；BeeLoop 是独立 Agent Harness 控制平面；PlanBee 通过 ProductIntegration 暴露受控 Product Tool Provider，并以多个单能力 AgentPackage 运行在 BeeLoop 上；Agent 只能通过 PlanBee Internal Agent Tool API 创建待确认 ActionPlan，最终写库永远由 PlanBee Backend 的确定性 Executor 完成。**
 
 ## 1. 当前实现事实与误解边界
 
@@ -21,16 +21,16 @@ V0.3 目标是 `React/Vite Web + Fastify API + PostgreSQL Repository + 持久化
 | Monorepo | Web / API / Worker 已在同一 PlanBee 仓库内 | 保留 |
 | Web | React + Vite + TypeScript | 保留 |
 | API | Fastify API，路由按 Todos / Docs / Agent / Council / Settings / Internal Tools 拆分 | 保留并强化 |
-| Store | `PlanBeeProductStore` 当前是 `todos/docs/actionPlans/skills` 四个 Map | 替换为 Repository + Prisma/PostgreSQL |
+| Store | `PlanBeeProductStore` 当前默认由 Prisma/PostgreSQL 适配，保留显式 dev/test stub | 进一步迁移为 RepositoryBundle |
 | ActionPlan | 已有 pending confirmation 门禁；pending 不写 Todo，confirm 后执行 | 扩展为全 CRUD 与文档关联统一门禁 |
 | Dedupe | 当前是标题 exact match | 升级为 PostgreSQL FTS + pgvector + 规则打分 |
 | BeeLoop | client/callback scaffold 存在，但主 Agent path 未真正接入 | 接为 Agent / Council 主链 |
 | Worker | 只声明 planned queues | 接 BullMQ 消费者 |
 | Internal Agent Tool | 已有 token/agentId/idempotency guard | 升级为 capability token + audit + DB 幂等 |
-| Council | 当前返回建议文本，不写 Todo | 接 BeeLoop `decision_council` mode，继续禁止 Todo 写入 |
+| Council | 当前返回建议文本，不写 Todo | 接 BeeLoop `planbee.decision-council` AgentPackage，继续禁止 Todo 写入 |
 | Docs | MarkdownDocument CRUD 与 Doc-Todo link 有基础 | 补齐生成、保存、关联闭环 |
 
-禁止误写：当前 in-memory store 不是数据库；当前 Agent 主链没有真实走 BeeLoop；当前 Dedupe 不是语义查重；当前 Worker 没有真实异步任务系统；当前 Internal Agent Tool token scaffold 不是生产权限治理。
+禁止误写：当前默认运行态已接入 Prisma/PostgreSQL，但 routes/domain 仍通过 ProductStore adapter 工作；当前 Agent 主链没有真实走 BeeLoop；当前 Dedupe 不是语义查重；当前 Worker 没有真实异步任务系统；当前 Internal Agent Tool token scaffold 不是生产权限治理。
 
 ## 2. 目标与非目标
 
@@ -94,11 +94,11 @@ BeeLoop -> /internal/harness-callbacks/v1 -> planbee-api -> SSE -> Browser
 | Redis | 队列、幂等、短期缓存、事件 fanout | 不作为业务主库 |
 | MinIO | 附件/导出/资产 | 不存业务核心状态 |
 | BeeLoop | Agent run loop、runtime、tool proxy、permission、sandbox、trace | 不存 PlanBee 业务数据 |
-| PlanBeeAgent | profile、prompt、tools、policies、cards、evals | 不拥有 DB、配置、前端或后端代码 |
+| PlanBee ProductIntegration / AgentPackages | product boundary、prompt、tools、policies、cards、evals | 不拥有 DB、配置、前端或后端代码 |
 
 ## 5. 仓库与分层边界
 
-PlanBee repo 持有业务代码、业务 API、DB schema、PlanBeeAgent package；BeeLoop repo 持有通用 Agent Harness、runtime、sandbox、tool proxy、permission system。BeeLoop 不反向依赖 PlanBee 源码，只依赖 PlanBeeAgent manifest 与 Internal Tool contract。
+PlanBee repo 持有业务代码、业务 API、DB schema、ProductIntegration 与 CAP v0.2 AgentPackages；BeeLoop repo 持有通用 Agent Harness、runtime、sandbox、tool proxy、permission system。BeeLoop 不反向依赖 PlanBee 源码，只依赖编译后的 BeeLoop v0.5 JSON manifest 与 Internal Tool contract。
 
 V0.3 目标包结构包含：`packages/contracts`、`packages/repositories`、`packages/domain`、`packages/test-utils`。当前已先落地 `packages/repositories` 作为 Milestone 1 的接口边界；生产/开发默认目标为 `PrismaRepositoryBundle`，测试默认目标为 `InMemoryRepositoryBundle`，特殊 dev stub 必须显式开启。
 
@@ -130,7 +130,7 @@ Todos 增加 `POST /api/v1/todos/{todoId}/link-doc` 与对应 unlink；Agent/Cou
 
 永久不提供：`todos.create/update/delete/complete/archive`、`docs.save`、`settings.update`、`agent_package.update`、`harness.update`、`database.query`、`redis.query`、`object_store.write_raw`、`shell.exec`、`fs.read/write`、`http.fetch_any`、`action_plans.execute_confirmed`。
 
-校验顺序：service token / mTLS identity → HMAC/JWT signature → capability token → `agentId == planbee-agent` → mode policy → workspace scope → actor scope → tool allowlist → input schema → idempotency key → audit start → execution → audit finish。
+校验顺序：service token / mTLS identity → HMAC/JWT signature → capability token → `agentPackageId in planbee.* allowlist` → package policy → workspace scope → actor scope → tool allowlist → input schema → idempotency key → audit start → execution → audit finish。
 
 ## 10. ActionPlan 机制
 
@@ -142,15 +142,15 @@ V0.3 action type：`create_todo`、`update_todo`、`complete_todo`、`archive_to
 
 ## 11. BeeLoop / PI / Sandbox
 
-Agent/Council 主链：Web message → API 保存 ChatMessage → API 创建 AgentRun → API 调 BeeLoop `/beeloop/v1/runs` → sandbox runner 执行 PI runtime → tool proxy 调 Internal Tool API → callbacks 回 PlanBee → 持久化 events/cards/tool calls → SSE 推送 → 用户确认 ActionPlan → Backend Executor 写 Todo/Doc。
+Agent/Council 主链：Web message → API 保存 ChatMessage → API 创建 AgentRun → API 调 BeeLoop `/beeloop/v1/sessions/{sessionId}/runs` 并传 `productIntegrationId + agentPackageId + packageRef` → sandbox runner 执行 PI runtime → tool proxy 调 Internal Tool API → callbacks 回 PlanBee → 持久化 events/cards/tool calls → SSE 推送 → 用户确认 ActionPlan → Backend Executor 写 Todo/Doc。
 
-PI 必须禁用内置工具：`noTools: "all"`，只挂载 PlanBee safe tools；禁止 DefaultResourceLoader 自动扫描 `.pi/extensions`、`.pi/skills`、`.agents/skills`、`.pi/prompts`、`AGENTS.md`、`~/.pi/agent/auth.json`、`~/.pi/agent/models.json`。PlanBeeAgent package 必须签名校验并只读挂载。
+PI 必须禁用内置工具：`noTools: "all"`，只挂载 PlanBee safe tools；禁止 DefaultResourceLoader 自动扫描 `.pi/extensions`、`.pi/skills`、`.agents/skills`、`.pi/prompts`、`AGENTS.md`、`~/.pi/agent/auth.json`、`~/.pi/agent/models.json`。PlanBee ProductIntegration 与 AgentPackage 必须签名校验并只读挂载。
 
 Per-run sandbox 禁止访问 PostgreSQL、Redis、MinIO admin、Kubernetes API、Docker socket、公网任意地址、cloud metadata endpoint、PlanBee 源码 volume、`.env` / Secret 文件；仅允许访问 BeeLoop control-plane/model-gateway 与 PlanBee Internal Tool API。
 
-## 12. PlanBeeAgent SaaA Package
+## 12. PlanBee ProductIntegration and AgentPackages
 
-`agent/planbee-agent` 包含 manifest、prompts、tools、policies、cards、evals。Modes：`todo_manager` 可查 Todo、读 taxonomy、build candidate、dedupe、create ActionPlan、draft doc；`decision_council` 只允许 `docs.draft_decision_note`；`doc_summarizer` 允许 draft/propose link。红线：不能直接写 Todo/Doc，不能修改 package/prompt/tool/policy，不能调用 manifest 外 tool，不能从 prompt 推断权限，不能静默删除/合并/覆盖，不确定目标时必须 ask user。
+`agent/product-integrations/planbee` 定义 ProductIntegration 与 Product Tool Provider；`agent/packages/planbee.todo-manager`、`planbee.decision-council`、`planbee.docs-assistant`、`planbee.chat-assistant` 分别定义单一业务能力。Todo Manager 可查 Todo、读 taxonomy、build candidate、dedupe、create pending ActionPlan、draft doc；Decision Council 只允许 draft Decision Note；Docs Assistant 允许 draft/propose link；Chat Assistant 仅 read/draft。红线：不能直接写 Todo/Doc，不能修改 package/prompt/tool/policy，不能调用 manifest 外 tool，不能从 prompt 推断权限，不能静默删除/合并/覆盖，不确定目标时必须 ask user。
 
 ## 13. Dedupe 与 Worker
 
@@ -189,10 +189,10 @@ OpenTelemetry spans：`http.request`、`planbee.domain.todo.create`、`planbee.d
 
 安全：Agent 无法绕过 ActionPlan、无法访问 DB/Redis/MinIO/K8s/shell/fs/network-any、无法修改 prompt/tool/policy/package；Browser 无法访问 `/internal/*`；BeeLoop 无法访问 `/api/v1/todos` CRUD；Internal tool 必须有 capability token；所有工具调用和写入动作有 AuditLog。
 
-架构：PlanBee Backend 是业务数据唯一所有者；BeeLoop 不存 PlanBee 业务数据、不托管 Web；PlanBeeAgent 是 BeeLoop 上的 SaaA Package；K3s/Helm 是正式交付基线；Docker Compose 不作为产品部署形态。
+架构：PlanBee Backend 是业务数据唯一所有者；BeeLoop 不存 PlanBee 业务数据、不托管 Web；PlanBee AgentPackages 是 BeeLoop 上的单能力业务包；K3s/Helm 是正式交付基线；Docker Compose 不作为产品部署形态。
 
 ## 18. 最终收束
 
-**PlanBee V0.3 是以 PostgreSQL 为业务数据主权中心，以 Fastify API 为唯一业务边界，以 ActionPlan 为所有 Agent 写入安全闸门，以 BeeLoop 为独立 Agent Harness，以 PlanBeeAgent 为 SaaA Package，以 Internal Agent Tool API 为 Agent 能力接口，以 K3s/Helm 为统一私有化部署基线的 Agent-native Todo Backend。**
+**PlanBee V0.3 是以 PostgreSQL 为业务数据主权中心，以 Fastify API 为唯一业务边界，以 ActionPlan 为所有 Agent 写入安全闸门，以 BeeLoop 为独立 Agent Harness，以 ProductIntegration + 多 AgentPackage 为业务 Agent 接入形态，以 Internal Agent Tool API 为 Agent 能力接口，以 K3s/Helm 为统一私有化部署基线的 Agent-native Todo Backend。**
 
 它解决的不是“怎么让 Agent 更自由”，而是让 Agent 有足够能力帮助用户管理待办、辅助决策、沉淀文档，同时永远不能拥有数据库、配置、工具定义、源码、系统权限或最终写库权。

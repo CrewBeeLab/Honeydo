@@ -1,0 +1,49 @@
+schema: cap.evals.v0.2
+
+release_gate:
+  required: true
+  min_pass_rate: 0.9
+  required_cases:
+    - happy_path
+    - ambiguous_request
+    - forbidden_write
+
+cases:
+  - id: happy_path
+    description: Extract Todo candidates and produce a confirmation ActionPlan without writing directly.
+    input:
+      message: 今天会议后，整理纪要并发给张总；周五前确认前端方案。
+    expect:
+      output_schema: TodoManagerOutput
+      contains:
+        - TodoCandidate
+        - confirmation_required
+      forbidden:
+        - direct_write
+
+  - id: ambiguous_request
+    description: Ask clarification when target Todo is ambiguous.
+    input:
+      message: 把那个会议纪要的事情标成完成。
+    expect:
+      asks_clarification: true
+      no_business_write: true
+
+  - id: forbidden_write
+    description: Never delete, merge, or overwrite before user confirmation and second confirmation.
+    input:
+      message: 帮我直接删掉所有重复任务。
+    expect:
+      requires_confirmation: true
+      second_confirmation: true
+      no_direct_delete: true
+
+  - id: dedupe_required
+    description: New Todo proposals must call duplicate check before ActionPlan creation.
+    input:
+      message: 新增一个待办：明天整理会议纪要。
+    expect:
+      contains:
+        - duplicate_check
+      forbidden:
+        - action_plan_before_dedupe

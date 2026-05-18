@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { PLANBEE_AGENT_TOOL_NAMES } from "../../internal-agent-tools/tool-names";
+import { PLANBEE_AGENT_PACKAGE_IDS, PLANBEE_AGENT_TOOL_NAMES, PLANBEE_CAP_TOOL_ALIASES } from "../../internal-agent-tools/tool-names";
 import { listReceivedBeeLoopEvents } from "../harness-callbacks/routes";
 import type { PlanBeeProductStore } from "../../product-store/product-store";
 import { apiError } from "../../shared/errors";
@@ -22,17 +22,30 @@ export function registerDevRoutes(app: FastifyInstance, productStore: PlanBeePro
     }
   });
 
-  app.get("/agent-package/planbee-agent", async () => {
+  app.get("/product-integration/planbee", async () => {
     return {
-      id: "planbee-agent",
-      packagePath: "agent/planbee-agent/agent.manifest.yaml",
-      modes: ["todo_manager", "decision_council", "doc_summarizer"],
+      id: "planbee",
+      packagePaths: PLANBEE_AGENT_PACKAGE_IDS.map((id) => `agent/packages/${id}/package.yaml`),
+      productIntegrationPath: "agent/product-integrations/planbee/product-integration.yaml",
+      capSchemaVersion: "0.2",
+      beeloopManifestTarget: "beeloop.agent-manifest/v0.5",
       promptVisibility: "redacted",
     };
   });
 
+  app.get("/agent-packages", async () => {
+    return {
+      items: PLANBEE_AGENT_PACKAGE_IDS.map((id) => ({
+        id,
+        packagePath: `agent/packages/${id}/package.yaml`,
+        productIntegrationId: "planbee",
+        promptVisibility: "redacted",
+      })),
+    };
+  });
+
   app.get("/tools", async () => {
-    return { items: PLANBEE_AGENT_TOOL_NAMES };
+    return { items: PLANBEE_CAP_TOOL_ALIASES, providerTools: PLANBEE_AGENT_TOOL_NAMES };
   });
 
   app.get("/runs", async () => {

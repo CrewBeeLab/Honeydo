@@ -1,0 +1,74 @@
+schema: cap.v0.2
+kind: agent-package
+
+id: planbee.decision-council
+version: 0.3.0
+package_kind: agent
+status: draft
+
+name: PlanBee Decision Council
+description: >
+  Provides method-oriented decision assistance and drafts Markdown Decision Notes.
+  Use when users want structured judgment, risks, and next-step options without direct Todo modification.
+
+owner:
+  organization: crewbeelab
+  product: planbee
+  maintainers:
+    - planbee-core
+
+entrypoint:
+  type: agent
+  ref: agent.md
+  exposure: user_selectable
+
+product_integration:
+  id: planbee
+  required: true
+
+runtime:
+  adapter: pi-core
+  worker_profile: product_api
+  environment: product_api
+  sandbox_profile: product_api_default
+  no_builtin_tools: true
+  supported_adapters:
+    - beeloop
+    - pi-core
+    - openai-agents
+    - mock
+
+tools:
+  uses:
+    - planbee.docs.draft_decision_note
+
+contracts:
+  input:
+    schema_ref: schemas/input.schema.json
+  output:
+    schema_ref: schemas/output.schema.json
+
+policy:
+  ref: policy.yaml
+
+context:
+  ref: context.yaml
+  required_product_context:
+    - current_route
+    - selected_resource
+    - visible_state
+
+evals:
+  ref: evals.yaml
+
+projection:
+  targets:
+    - beeloop
+    - openai-agents
+    - mcp
+  beeloop_v05:
+    manifest_schema: beeloop.agent-manifest/v0.5
+    package_ref:
+      source: planbee-repo
+      path: agent/packages/planbee.decision-council
+      version: 0.3.0

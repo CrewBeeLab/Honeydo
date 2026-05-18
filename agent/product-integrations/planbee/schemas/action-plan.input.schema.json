@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://planbee.local/cap/product-integrations/planbee/action-plan.input.schema.json",
+  "title": "PlanBeeActionPlanCreateInput",
+  "type": "object",
+  "required": ["workspaceId", "userMessage", "understanding", "summary", "riskLevel", "actions"],
+  "properties": {
+    "workspaceId": { "type": "string" },
+    "sessionId": { "type": "string" },
+    "userMessage": { "type": "string" },
+    "understanding": { "type": "string" },
+    "summary": { "type": "string" },
+    "riskLevel": { "enum": ["low", "medium", "high"] },
+    "actions": { "type": "array", "items": { "type": "object" } }
+  },
+  "additionalProperties": true
+}

@@ -76,7 +76,7 @@ function buildSkillResponse(skill: AdvisorSkill, message: string): string {
     "",
     "建议下一步：",
     "- 写下一个最小可验证结论。",
-    "- 将明确需要执行的事项交给 PlanBeeAgent，并在确认卡中复核后再写入 Todo。",
+    "- 将明确需要执行的事项交给 Todo Manager，并在确认卡中复核后再写入 Todo。",
     "",
     `免责声明：${skill.disclaimer}`,
   ].join("\n");

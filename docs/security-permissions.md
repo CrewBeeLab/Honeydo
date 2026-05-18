@@ -14,7 +14,7 @@ Agent and BeeLoop must not directly access:
 
 ## 2. Capability levels
 
-| Level | Name | Examples | PlanBeeAgent access |
+| Level | Name | Examples | AgentPackage access |
 | --- | --- | --- | --- |
 | L0 | pure reasoning | summarize, classify, draft text | allowed |
 | L1 | read query | `todos.search`, `todos.get` | allowed |
@@ -29,8 +29,8 @@ Every internal tool call must be checked against:
 
 1. BeeLoop service identity.
 2. Run-scoped capability token.
-3. Agent package manifest.
-4. Mode policy.
+3. AgentPackage manifest.
+4. Package policy.
 5. Workspace and actor scope.
 6. Tool allow/deny list.
 7. Input schema.
@@ -70,7 +70,7 @@ Developer APIs under `/dev/api/v1/*` require Settings Developer Mode and must re
 The framework scaffold currently enforces these safety boundaries in code:
 
 - Internal Agent tools validate service token when `PLANBEE_AGENT_TOOL_TOKEN` is configured.
-- Internal Agent tools reject non-`planbee-agent` callers and duplicate idempotency keys.
+- Internal Agent tools reject callers outside the `planbee.*` AgentPackage allowlist and duplicate idempotency keys.
 - Agent tools do not expose direct product-write tools or `action_plans.execute_confirmed`.
 - Settings Agent behavior updates keep `writeConfirmationRequired=true` and clamp unsafe dedupe thresholds.
 - Council skill settings only toggle skill enablement in the scaffold and do not grant Todo mutation capability.

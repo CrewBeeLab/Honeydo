@@ -12,7 +12,7 @@ PlanBee owns:
 - Product database schema
 - Internal Agent Tool API
 - Harness callbacks
-- PlanBeeAgent SaaA package
+- PlanBee ProductIntegration and CAP v0.2 AgentPackages
 
 BeeLoop owns:
 
@@ -28,7 +28,7 @@ BeeLoop owns:
 ## 2. Stable BeeLoop API expected by PlanBee
 
 ```http
-POST /beeloop/v1/runs
+POST /beeloop/v1/sessions/{sessionId}/runs
 GET  /beeloop/v1/runs/{runId}
 POST /beeloop/v1/runs/{runId}/cancel
 GET  /beeloop/v1/runs/{runId}/events
@@ -38,8 +38,8 @@ Run creation shape:
 
 ```json
 {
-  "agentId": "planbee-agent",
-  "mode": "todo_manager",
+  "productIntegrationId": "planbee",
+  "agentPackageId": "planbee.todo-manager",
   "sessionId": "session_123",
   "workspaceId": "ws_1",
   "actorUserId": "user_1",
@@ -47,7 +47,7 @@ Run creation shape:
   "context": { "currentRoute": "/todos", "visibleTodoIds": [] },
   "packageRef": {
     "source": "planbee-repo",
-    "path": "agent/planbee-agent",
+    "path": "agent/packages/planbee.todo-manager",
     "version": "0.3.0"
   },
   "callbackUrl": "http://planbee-api/internal/harness-callbacks/v1/runs/run_123/events"
@@ -58,12 +58,12 @@ Run creation shape:
 
 BeeLoop may use PI internally, but PlanBee only depends on BeeLoop APIs.
 
-Required BeeLoop runtime behavior for PlanBeeAgent:
+Required BeeLoop runtime behavior for PlanBee AgentPackages:
 
 ```text
 PI built-in tools disabled
 custom tools limited to PlanBee Internal Agent Tool API
-package loaded from signed/read-only PlanBeeAgent package
+package loaded from signed/read-only PlanBee ProductIntegration and AgentPackage sources
 tool calls passed through BeeLoop PermissionGuard
 run-scoped capability token attached to tool calls
 per-run sandbox enforced by BeeLoop
@@ -82,16 +82,17 @@ PATCH /internal/harness-callbacks/v1/runs/{runId}/status
 
 PlanBee persists or forwards only safe, redacted events to the Web SSE stream.
 
-## 5. PlanBeeAgent package boundary
+## 5. ProductIntegration and AgentPackage boundary
 
-`agent/planbee-agent` belongs in PlanBee because it is product-specific:
+PlanBee owns the CAP v0.2 source definitions because they are product-specific:
 
-- `agent.manifest.yaml`
-- prompts
-- tool manifests
-- permission / confirmation / sandbox policies
-- UI card schemas
-- memory scope
-- evals
+- `agent/product-integrations/planbee/product-integration.yaml`
+- `agent/product-integrations/planbee/tools.yaml`
+- `agent/packages/planbee.todo-manager/*`
+- `agent/packages/planbee.decision-council/*`
+- `agent/packages/planbee.docs-assistant/*`
+- `agent/packages/planbee.chat-assistant/*`
 
-BeeLoop may load this package, but PlanBeeAgent cannot modify its own package, tools, prompts, policies or runtime configuration.
+Each AgentPackage defines exactly one business capability. BeeLoop may compile these CAP v0.2 sources into BeeLoop v0.5 JSON manifests, but the agent cannot modify its own package, tools, prompts, policies or runtime configuration.
+
+Legacy `agent/planbee-agent` files remain as migration reference only; new integration should use `productIntegrationId + agentPackageId + packageRef`, not a single agent with mode routing.

@@ -8,7 +8,7 @@ This document defines PlanBee-owned APIs. BeeLoop APIs are external and document
 | --- | --- | --- | ---: | --- |
 | Frontend API | PlanBee Web | `/api/v1/*` | yes | Business resources and UI cards |
 | Agent BFF API | PlanBee Web | `/api/v1/agent/*` | yes | Agent sessions, messages, events, ActionPlan confirmation |
-| Internal Agent Tool API | BeeLoop | `/internal/agent-tools/v1/*` | no | Product capabilities for PlanBeeAgent |
+| Internal Agent Tool API | BeeLoop | `/internal/agent-tools/v1/*` | no | Product capabilities for PlanBee AgentPackages |
 | Harness Callback API | BeeLoop | `/internal/harness-callbacks/v1/*` | no | Run/tool/card event ingestion |
 | Developer API | Developer Mode UI | `/dev/api/v1/*` | restricted | Redacted package/tool/run diagnostics |
 
@@ -107,7 +107,7 @@ Required production headers:
 ```http
 Authorization: Bearer <beeloop-service-token>
 X-Capability-Token: <run-scoped-capability-token>
-X-Agent-Id: planbee-agent
+X-Agent-Id: planbee.todo-manager
 X-Agent-Run-Id: run_123
 X-Workspace-Id: ws_1
 X-Actor-User-Id: user_1
@@ -165,7 +165,8 @@ Callbacks must be signed or service-token protected in production.
 ## 5. Developer APIs
 
 ```http
-GET /dev/api/v1/agent-package/planbee-agent
+GET /dev/api/v1/product-integration/planbee
+GET /dev/api/v1/agent-packages
 GET /dev/api/v1/tools
 GET /dev/api/v1/runs
 GET /dev/api/v1/action-plans/{planId}/trace

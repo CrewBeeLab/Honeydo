@@ -1,31 +1,84 @@
-import { failIfIssues, pathFromRoot, readText, table, writeReport } from "./lib.mjs";
+import { exists, failIfIssues, pathFromRoot, readText, table, walkFiles, writeReport } from "./lib.mjs";
 
-const manifest = await readText("agent/planbee-agent/agent.manifest.yaml");
-const permissions = await readText("agent/planbee-agent/policies/permissions.yaml");
-const confirmationPolicy = await readText("agent/planbee-agent/policies/confirmation-policy.yaml");
-const councilPolicy = await readText("agent/planbee-agent/policies/council-no-write-policy.yaml");
+const productIntegration = await readText("agent/product-integrations/planbee/product-integration.yaml");
+const productTools = await readText("agent/product-integrations/planbee/tools.yaml");
 const policyContracts = await readText("packages/policy-contracts/src/index.ts");
 const toolNames = await readText("apps/api/src/internal-agent-tools/tool-names.ts");
+const devRoutes = await readText("apps/api/src/modules/dev/routes.ts");
+const beeLoopClient = await readText("apps/api/src/integrations/beeloop.client.ts");
 const agentRoutes = await readText("apps/api/src/modules/agent/routes.ts");
 const actionPlanService = await readText("apps/api/src/domain/action-plan.service.ts");
 const actionPlanExecutor = await readText("apps/api/src/domain/action-plan-executor.ts");
 
-const forbiddenTools = ["todos.create", "todos.update", "todos.delete", "action_plans.execute_confirmed", "settings.update", "prompt.update", "tool_manifest.update", "permission_policy.update", "fs.", "shell.", "database."];
-const requiredDeniedPatterns = ["fs.*", "shell.*", "database.*", "settings.update", "prompt.update", "tool_manifest.update", "permission_policy.update", "action_plans.execute_confirmed"];
+const requiredPackageIds = ["planbee.todo-manager", "planbee.decision-council", "planbee.docs-assistant", "planbee.chat-assistant"];
+const forbiddenProviderTools = ["todos.create", "todos.update", "todos.delete", "action_plans.execute_confirmed", "settings.update", "prompt.update", "tool_manifest.update", "permission_policy.update", "fs.", "shell.", "database."];
+const requiredDeniedPatterns = ["fs.*", "shell.*", "network.*", "database.*", "settings.update", "prompt.update", "tool_manifest.update", "permission_policy.update", "action_plans.execute_confirmed"];
 const issues = [];
+const packageFiles = await walkFiles("agent/packages", (filePath) => filePath.endsWith(".yaml") || filePath.endsWith(".md"));
+const packageTexts = Object.fromEntries(await Promise.all(packageFiles.map(async (file) => [file, await readText(file)])));
+const policyFiles = packageFiles.filter((file) => file.endsWith("/policy.yaml"));
+const packageYamlFiles = packageFiles.filter((file) => file.endsWith("/package.yaml"));
+const requiredPackageFiles = ["package.yaml", "agent.md", "policy.yaml", "evals.yaml"];
 
-for (const tool of forbiddenTools) {
+for (const id of requiredPackageIds) {
+  const packagePath = `agent/packages/${id}/package.yaml`;
+  if (!exists(packagePath)) issues.push(`Missing AgentPackage: ${packagePath}`);
+  if (!productIntegration.includes(`ref: ${id}@0.3.0`)) issues.push(`ProductIntegration missing package ref: ${id}`);
+  if (!toolNames.includes(`"${id}"`)) issues.push(`API package allowlist missing: ${id}`);
+  for (const file of requiredPackageFiles) {
+    if (!exists(`agent/packages/${id}/${file}`)) issues.push(`CAP required file missing: agent/packages/${id}/${file}`);
+  }
+  if (!exists(`agent/packages/${id}/schemas/input.schema.json`)) issues.push(`Input schema missing for ${id}`);
+  if (!exists(`agent/packages/${id}/schemas/output.schema.json`)) issues.push(`Output schema missing for ${id}`);
+}
+
+if (!productIntegration.includes("schema: cap.product-integration.v0.2")) issues.push("ProductIntegration must use schema: cap.product-integration.v0.2.");
+if (!productIntegration.includes("tool_namespace: planbee.*")) issues.push("ProductIntegration must declare tool_namespace: planbee.*.");
+if (!productIntegration.includes("business_database_owner: product_backend")) issues.push("ProductIntegration must declare product backend data ownership.");
+if (!productTools.includes("schema: cap.tools.v0.2")) issues.push("ProductIntegration tools.yaml must use schema: cap.tools.v0.2.");
+
+for (const tool of forbiddenProviderTools) {
   const exactToolPattern = new RegExp(`(^|\\s|- )${tool.replaceAll(".", "\\.")}(\\s|$)`, "m");
-  if (exactToolPattern.test(toolNames) || exactToolPattern.test(manifest)) issues.push(`Forbidden Agent tool exposed: ${tool}`);
+  if (exactToolPattern.test(toolNames)) issues.push(`Forbidden provider tool exposed in API allowlist: ${tool}`);
 }
 for (const pattern of requiredDeniedPatterns) {
-  if (!permissions.includes(pattern) || !policyContracts.includes(pattern)) issues.push(`Denied tool pattern missing from permissions/contracts: ${pattern}`);
+  if (!productTools.includes(pattern) || !policyContracts.includes(pattern)) issues.push(`Denied tool pattern missing from product tools/contracts: ${pattern}`);
+  for (const policyFile of policyFiles) {
+    if (!packageTexts[policyFile].includes(pattern)) issues.push(`Denied tool pattern missing from ${policyFile}: ${pattern}`);
+  }
 }
-if (!confirmationPolicy.includes("requiresUserConfirmation: true")) issues.push("Confirmation policy must require user confirmation for write actions.");
-if (!confirmationPolicy.includes("Never write to PlanBee database before user confirmation")) issues.push("Confirmation policy missing no-write-before-confirmation red line.");
-if (!confirmationPolicy.includes("Never call action_plans.execute_confirmed")) issues.push("Confirmation policy must deny direct confirmed execution calls.");
-if (!councilPolicy.includes("mayModifyTodo: false") || !councilPolicy.includes("mayCreateTodoActionPlan: false")) issues.push("Council no-write policy is incomplete.");
-if (/decision_council:[\s\S]*?tools:[\s\S]*?-\s*(todos\.|action_plans\.)/.test(manifest)) issues.push("Decision council mode exposes Todo or ActionPlan tools.");
+for (const packageYamlFile of packageYamlFiles) {
+  const text = packageTexts[packageYamlFile];
+  if (/^\s*mode(s)?\s*:/m.test(text) || text.includes("allowedModes")) issues.push(`AgentPackage must not use mode-based routing: ${packageYamlFile}`);
+  if (!text.includes("schema: cap.v0.2")) issues.push(`AgentPackage must use CAP v0.2 schema: ${packageYamlFile}`);
+  if (!text.includes("kind: agent-package")) issues.push(`AgentPackage missing kind: ${packageYamlFile}`);
+  if (!text.includes("package_kind: agent")) issues.push(`AgentPackage must declare package_kind: agent: ${packageYamlFile}`);
+  if (!text.includes("entrypoint:") || !text.includes("type: agent") || !text.includes("ref: agent.md")) issues.push(`AgentPackage missing structured entrypoint: ${packageYamlFile}`);
+  if (!text.includes("product_integration:") || !text.includes("id: planbee")) issues.push(`AgentPackage missing ProductIntegration binding: ${packageYamlFile}`);
+  if (!text.includes("no_builtin_tools: true")) issues.push(`AgentPackage must disable built-in tools: ${packageYamlFile}`);
+  if (!text.includes("tools:") || !text.includes("uses:")) issues.push(`AgentPackage missing tools.uses: ${packageYamlFile}`);
+  if (!text.includes("policy:") || !text.includes("ref: policy.yaml")) issues.push(`AgentPackage missing policy.ref: ${packageYamlFile}`);
+  if (!text.includes("evals:") || !text.includes("ref: evals.yaml")) issues.push(`AgentPackage missing evals.ref: ${packageYamlFile}`);
+  if (!text.includes("contracts:") || !text.includes("schemas/input.schema.json") || !text.includes("schemas/output.schema.json")) issues.push(`AgentPackage missing input/output contracts: ${packageYamlFile}`);
+}
+for (const [file, text] of Object.entries(packageTexts)) {
+  if (file.endsWith("/agent.md") && (!text.startsWith("---") || !text.includes("description:") || !text.includes("# Mission") || !text.includes("# Completion Gate") || !text.includes("# Failure Recovery"))) issues.push(`agent.md missing CAP frontmatter or required sections: ${file}`);
+  if (file.endsWith("/policy.yaml") && (!text.includes("schema: cap.policy.v0.2") || !text.includes("default_tool_decision: deny") || !text.includes("tool_permissions:") || !text.includes("data_boundary:") || !text.includes("guardrails:"))) issues.push(`policy.yaml missing CAP policy structure: ${file}`);
+  if (file.endsWith("/context.yaml") && (!text.includes("schema: cap.context.v0.2") || !text.includes("model_context:") || !text.includes("runtime_context:") || !text.includes("hidden_from_model:"))) issues.push(`context.yaml missing model/runtime context split: ${file}`);
+  if (file.endsWith("/evals.yaml") && (!text.includes("schema: cap.evals.v0.2") || !text.includes("release_gate:") || !text.includes("cases:"))) issues.push(`evals.yaml missing CAP evals structure: ${file}`);
+  if (file.endsWith("/tools.yaml") && !text.includes("schema: cap.tools.v0.2")) issues.push(`tools.yaml missing CAP tools schema: ${file}`);
+}
+if (devRoutes.includes("/agent-package/planbee-agent") || devRoutes.includes("modes:")) issues.push("Developer API must expose ProductIntegration/AgentPackages, not legacy planbee-agent modes.");
+if (beeLoopClient.includes('agentId: "planbee-agent"') || /^\s*mode\s*:/m.test(beeLoopClient)) issues.push("BeeLoop client request must use agentPackageId/packageRef instead of agentId+mode.");
+const councilTools = packageTexts["agent/packages/planbee.decision-council/tools.yaml"] ?? "";
+const councilPolicy = packageTexts["agent/packages/planbee.decision-council/policy.yaml"] ?? "";
+if (councilTools.includes("planbee.todos.") || councilTools.includes("planbee.action_plans.")) issues.push("Decision Council package exposes Todo or ActionPlan tools.");
+if (!councilPolicy.includes("may_modify_todo: false") || !councilPolicy.includes("may_create_todo_action_plan: false")) issues.push("Council no-write policy is incomplete.");
+const todoPolicy = packageTexts["agent/packages/planbee.todo-manager/policy.yaml"] ?? "";
+if (!todoPolicy.includes("required: true")) issues.push("Todo Manager policy must require user confirmation for write actions.");
+if (!todoPolicy.includes("second_confirmation: true")) issues.push("Todo Manager policy must require second confirmation for high-risk actions.");
+if (!todoPolicy.includes("Never write to PlanBee database before user confirmation")) issues.push("Todo Manager policy missing no-write-before-confirmation red line.");
+if (!todoPolicy.includes("Never call action_plans.execute_confirmed")) issues.push("Todo Manager policy must deny direct confirmed execution calls.");
 if (!agentRoutes.includes("candidate_todo") || !agentRoutes.includes("duplicate_check")) issues.push("Agent message route must emit candidate and duplicate cards.");
 if (!agentRoutes.includes("createActionPlan")) issues.push("Agent write flow must create ActionPlan instead of direct Todo write.");
 if (!actionPlanService.includes('status: "pending_confirmation"')) issues.push("ActionPlan must start pending_confirmation.");
@@ -33,11 +86,15 @@ if (!actionPlanService.includes("executeConfirmedAction")) issues.push("ActionPl
 if (!actionPlanExecutor.includes('action.type === "create_todo"')) issues.push("ActionPlan executor must explicitly handle create_todo.");
 
 const checks = [
-  ["No direct write tools", forbiddenTools.every((tool) => !toolNames.includes(`\"${tool}\"`) && !manifest.includes(`- ${tool}`)) ? "pass" : "fail"],
+  ["CAP ProductIntegration", productIntegration.includes("schema: cap.product-integration.v0.2") && productIntegration.includes("id: planbee") ? "pass" : "fail"],
+  ["AgentPackages present", requiredPackageIds.every((id) => exists(`agent/packages/${id}/package.yaml`)) ? "pass" : "fail"],
+  ["CAP package authoring format", packageYamlFiles.every((file) => packageTexts[file].includes("schema: cap.v0.2") && packageTexts[file].includes("package_kind: agent") && packageTexts[file].includes("tools:") && packageTexts[file].includes("uses:")) ? "pass" : "fail"],
+  ["Model/runtime context split", requiredPackageIds.every((id) => (packageTexts[`agent/packages/${id}/context.yaml`] ?? "").includes("model_context:") && (packageTexts[`agent/packages/${id}/context.yaml`] ?? "").includes("runtime_context:")) ? "pass" : "fail"],
+  ["No direct write tools", forbiddenProviderTools.every((tool) => !toolNames.includes(`\"${tool}\"`)) ? "pass" : "fail"],
   ["Dedupe card emitted", agentRoutes.includes("duplicate_check") ? "pass" : "fail"],
   ["ActionPlan required", agentRoutes.includes("createActionPlan") && actionPlanService.includes('status: "pending_confirmation"') ? "pass" : "fail"],
-  ["Council no-write", councilPolicy.includes("mayModifyTodo: false") ? "pass" : "fail"],
-  ["Denied patterns", requiredDeniedPatterns.every((pattern) => permissions.includes(pattern) && policyContracts.includes(pattern)) ? "pass" : "fail"],
+  ["Council no-write", councilPolicy.includes("may_modify_todo: false") ? "pass" : "fail"],
+  ["Denied patterns", requiredDeniedPatterns.every((pattern) => productTools.includes(pattern) && policyContracts.includes(pattern)) ? "pass" : "fail"],
 ];
 
 const report = { status: issues.length === 0 ? "pass" : "fail", checks: Object.fromEntries(checks), issues };

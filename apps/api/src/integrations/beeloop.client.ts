@@ -1,6 +1,8 @@
+export type PlanBeeBeeLoopAgentPackageId = "planbee.todo-manager" | "planbee.decision-council" | "planbee.docs-assistant" | "planbee.chat-assistant";
+
 export interface BeeLoopRunRequest {
-  agentId: "planbee-agent";
-  mode: "todo_manager" | "decision_council" | "doc_summarizer";
+  productIntegrationId: "planbee";
+  agentPackageId: PlanBeeBeeLoopAgentPackageId;
   sessionId: string;
   workspaceId: string;
   actorUserId: string;
@@ -10,7 +12,7 @@ export interface BeeLoopRunRequest {
   callbackUrl?: string;
   packageRef?: {
     source: "planbee-repo";
-    path: "agent/planbee-agent";
+    path: `agent/packages/${PlanBeeBeeLoopAgentPackageId}`;
     version: string;
   };
 }
@@ -37,7 +39,7 @@ export class BeeLoopClient {
       return { runId: `mock_run_${Date.now()}`, status: "started" };
     }
 
-    const response = await fetch(`${this.baseUrl}/beeloop/v1/runs`, {
+    const response = await fetch(`${this.baseUrl}/beeloop/v1/sessions/${encodeURIComponent(request.sessionId)}/runs`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",

@@ -31,7 +31,8 @@ npm run preview:report  # regenerate implementation report
 - Web: `apps/web` (React + Vite).
 - API: `apps/api` (Fastify).
 - Worker: `apps/worker` scaffold.
-- Agent package: `agent/planbee-agent`.
+- ProductIntegration: `agent/product-integrations/planbee`.
+- Agent packages: `agent/packages/planbee.*`.
 - DB boundary: `packages/db/prisma/schema.prisma`.
 - Local dependency preview: `docker-compose.yml` for Postgres/Redis.
 - Helm boundary: `charts/planbee` skeleton.
@@ -47,8 +48,8 @@ npm run preview:report  # regenerate implementation report
 
 `npm run ci:contracts` fails when:
 
-- PlanBeeAgent exposes direct write tools such as `todos.create` or `action_plans.execute_confirmed`.
-- Required denied tool patterns are missing from policy contracts and Agent permissions.
+- AgentPackages expose direct write tools such as `todos.create` or `action_plans.execute_confirmed`.
+- Required denied tool patterns are missing from policy contracts and AgentPackage policies.
 - Agent message flow stops emitting candidate/duplicate cards.
 - Agent write flow no longer creates ActionPlans in `pending_confirmation`.
 - Council policy allows Todo writes.

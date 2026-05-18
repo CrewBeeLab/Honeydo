@@ -6,9 +6,9 @@ services:
       POSTGRES_PASSWORD: planbee
       POSTGRES_DB: planbee
     ports:
-      - "5432:5432"
+      - "15432:5432"
     volumes:
-      - planbee_postgres:/var/lib/postgresql/data
+      - planbee_postgres:/var/lib/postgresql
 
   redis:
     image: redis:8
