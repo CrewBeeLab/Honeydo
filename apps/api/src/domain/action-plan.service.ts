@@ -29,6 +29,7 @@ export function createActionPlan(productStore: PlanBeeProductStore, input: Creat
     actions: input.actions.map((action) => ({
       ...action,
       id: action.id ?? createActionId(),
+      idempotencyKey: action.idempotencyKey ?? `${input.workspaceId}:${input.sessionId ?? "no_session"}:${action.type}:${action.targetId ?? action.payload?.candidateId ?? action.payload?.title ?? createActionId()}`,
       status: "pending" as const,
     })),
     createdAt: now,
@@ -48,6 +49,9 @@ function confirmAndExecuteActionPlanUnsafe(productStore: PlanBeeProductStore, pl
   const plan = productStore.actionPlans.get(planId);
   if (!plan) {
     throw new ActionPlanStateError("ActionPlan not found.");
+  }
+  if (plan.status === "executed" || plan.status === "failed" || plan.status === "cancelled") {
+    return plan;
   }
   if (plan.status !== "pending_confirmation") {
     throw new ActionPlanStateError(`ActionPlan is not confirmable from status ${plan.status}.`);

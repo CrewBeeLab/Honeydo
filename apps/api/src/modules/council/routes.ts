@@ -1,8 +1,8 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
-import type { AdvisorSkill, ChatMessage, ChatSession } from "@planbee/shared";
+import type { AdvisorSkill } from "@planbee/shared";
 import type { PlanBeeProductStore } from "../../product-store/product-store";
-import { createTimestampedId } from "../../shared/ids";
 import { getWorkspaceId } from "../../shared/request-context";
+import { appendChatMessage, createChatSession, ensureChatSession, listChatSessionMessages } from "../chat/chat-session-store";
 
 export function registerCouncilRoutes(app: FastifyInstance, productStore: PlanBeeProductStore): void {
   app.get("/skills", async () => {
@@ -15,14 +15,14 @@ export function registerCouncilRoutes(app: FastifyInstance, productStore: PlanBe
   });
 
   app.post("/sessions", async (request, reply) => {
-    const session = createChatSession(productStore, getWorkspaceId(request), "decision-skill", "Decision Council");
+    const session = createChatSession(productStore, { workspaceId: getWorkspaceId(request), mode: "decision-skill", title: "Decision Council", idPrefix: "council" });
     reply.status(201).send(session);
   });
 
   app.get("/sessions/:sessionId", async (request) => {
     const { sessionId } = request.params as { sessionId: string };
-    const session = ensureChatSession(productStore, getWorkspaceId(request), sessionId, "decision-skill", "Decision Council");
-    const messages = Array.from(productStore.chatMessages.values()).filter((message) => message.sessionId === sessionId);
+    const session = ensureChatSession(productStore, { workspaceId: getWorkspaceId(request), id: sessionId, mode: "decision-skill", title: "Decision Council", idPrefix: "council" });
+    const messages = listChatSessionMessages(productStore, sessionId);
     return { ...session, messages };
   });
 
@@ -36,8 +36,8 @@ function createCouncilSkillResponse(productStore: PlanBeeProductStore, workspace
   const body = request.body as { message?: string; skillId?: string };
   const skill = body.skillId ? productStore.skills.get(body.skillId) : undefined;
   const message = body.message?.trim() ?? "";
-  ensureChatSession(productStore, workspaceId, sessionId, "decision-skill", "Decision Council", skill?.id);
-  appendChatMessage(productStore, sessionId, "user", message, "text");
+  ensureChatSession(productStore, { workspaceId, id: sessionId, mode: "decision-skill", title: "Decision Council", skillId: skill?.id, idPrefix: "council", updateSkillId: true });
+  appendChatMessage(productStore, { sessionId, role: "user", content: message, messageType: "text" });
   if (!skill || !skill.enabled) {
     const response = {
       sessionId,
@@ -45,7 +45,7 @@ function createCouncilSkillResponse(productStore: PlanBeeProductStore, workspace
       role: "system",
       content: "未找到可用的 Council Skill。请先在 Settings 中新增或启用一个自定义 Skill。Council 不会直接修改 Todo。",
     };
-    appendChatMessage(productStore, sessionId, "system", response.content, "text");
+    appendChatMessage(productStore, { sessionId, role: "system", content: response.content, messageType: "text" });
     return response;
   }
 
@@ -55,7 +55,7 @@ function createCouncilSkillResponse(productStore: PlanBeeProductStore, workspace
     role: "skill",
     content: buildSkillResponse(skill, message),
   };
-  appendChatMessage(productStore, sessionId, "skill", response.content, "skill_response", { skillId: skill.id });
+  appendChatMessage(productStore, { sessionId, role: "skill", content: response.content, messageType: "skill_response", payload: { skillId: skill.id } });
   return response;
 }
 
@@ -80,28 +80,4 @@ function buildSkillResponse(skill: AdvisorSkill, message: string): string {
     "",
     `免责声明：${skill.disclaimer}`,
   ].join("\n");
-}
-
-function createChatSession(productStore: PlanBeeProductStore, workspaceId: string, mode: ChatSession["mode"], title: string, skillId?: string, id = createTimestampedId("council")): ChatSession {
-  const now = new Date().toISOString();
-  const session: ChatSession = { id, workspaceId, mode, title, skillId, createdAt: now, updatedAt: now };
-  productStore.chatSessions.set(session.id, session);
-  return session;
-}
-
-function ensureChatSession(productStore: PlanBeeProductStore, workspaceId: string, sessionId: string, mode: ChatSession["mode"], title: string, skillId?: string): ChatSession {
-  const existing = productStore.chatSessions.get(sessionId);
-  if (existing && existing.workspaceId === workspaceId) {
-    if (skillId && existing.skillId !== skillId) productStore.chatSessions.set(sessionId, { ...existing, skillId, updatedAt: new Date().toISOString() });
-    return productStore.chatSessions.get(sessionId) ?? existing;
-  }
-  return createChatSession(productStore, workspaceId, mode, title, skillId, sessionId);
-}
-
-function appendChatMessage(productStore: PlanBeeProductStore, sessionId: string, role: ChatMessage["role"], content: string, messageType: ChatMessage["messageType"], payload?: Record<string, unknown>): ChatMessage {
-  const message: ChatMessage = { id: createTimestampedId("message"), sessionId, role, content, messageType, payload, createdAt: new Date().toISOString() };
-  productStore.chatMessages.set(message.id, message);
-  const session = productStore.chatSessions.get(sessionId);
-  if (session) productStore.chatSessions.set(sessionId, { ...session, updatedAt: message.createdAt });
-  return message;
 }

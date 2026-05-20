@@ -50,7 +50,7 @@ function executeCreateTodoAction(productStore: PlanBeeProductStore, workspaceId:
     description: typeof payload.description === "string" ? payload.description : undefined,
     status: payload.status ?? "active",
     priority: payload.priority ?? "P3",
-    type: typeof payload.type === "string" ? payload.type : "整理",
+    type: resolveConfiguredType(productStore, payload.type),
     dueAt: typeof payload.dueAt === "string" ? payload.dueAt : undefined,
     links: Array.isArray(payload.links) ? payload.links : [],
     sourceRawText: typeof payload.sourceRawText === "string" ? payload.sourceRawText : undefined,
@@ -62,6 +62,7 @@ function executeCreateTodoAction(productStore: PlanBeeProductStore, workspaceId:
     updatedAt: executedAt,
   };
 
+  if (!todo.type) return { ...action, status: "failed", error: "create_todo payload.type must match a configured Todo type", executedAt };
   productStore.todos.set(todo.id, todo);
   return { ...action, status: "executed", result: { todoId: todo.id }, executedAt };
 }
@@ -126,13 +127,14 @@ function executeUpdateTodoAction(productStore: PlanBeeProductStore, workspaceId:
     description: typeof payload.description === "string" ? payload.description : todo.description,
     status: nextStatus,
     priority: isTodoPriority(payload.priority) ? payload.priority : todo.priority,
-    type: typeof payload.type === "string" && payload.type.trim() ? payload.type.trim() : todo.type,
+    type: payload.type === undefined ? todo.type : resolveConfiguredType(productStore, payload.type),
     dueAt,
     completedAt: nextStatus === "done" ? executedAt : todo.completedAt,
     archivedAt: nextStatus === "archived" ? executedAt : todo.archivedAt,
     updatedAt: executedAt,
   };
 
+  if (!updated.type) return { ...action, status: "failed", error: "update_todo payload.type must match a configured Todo type", executedAt };
   productStore.todos.set(updated.id, updated);
   return { ...action, status: "executed", result: { todoId: updated.id }, executedAt };
 }
@@ -160,6 +162,17 @@ function findTargetTodo(productStore: PlanBeeProductStore, workspaceId: string, 
   const todo = productStore.todos.get(targetId);
   if (!todo || todo.deletedAt || todo.workspaceId !== workspaceId) return undefined;
   return todo;
+}
+
+function resolveConfiguredType(productStore: PlanBeeProductStore, value: unknown): string {
+  const requested = typeof value === "string" && value.trim() ? value.trim() : "整理";
+  const configuredTypes = Array.from(productStore.types.values());
+  if (configuredTypes.length === 0) return requested;
+  const match = configuredTypes.find((type) => type.name === requested || type.id === requested);
+  if (match) return match.name;
+  const fallback = configuredTypes.find((type) => type.name === "整理") ?? configuredTypes.sort((left, right) => left.sortOrder - right.sortOrder)[0];
+  if (requested === "整理" && fallback) return fallback.name;
+  return "";
 }
 
 function isTodoPriority(value: unknown): value is TodoPriority {

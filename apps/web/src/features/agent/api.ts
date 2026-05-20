@@ -1,4 +1,4 @@
-import type { AgentActionPlan as ApiAgentActionPlan, AgentAction as ApiAgentAction, ChatMessage as ApiChatMessage, ChatSession as ApiChatSession, DuplicateMatch as ApiDuplicateMatch, TodoCandidate as ApiTodoCandidate } from "@planbee/shared"
+import type { AgentActionPlan as ApiAgentActionPlan, AgentAction as ApiAgentAction, ChatMessage as ApiChatMessage, ChatSession as ApiChatSession, DedupeDecisionRecord, DuplicateMatch as ApiDuplicateMatch, TodoCandidate as ApiTodoCandidate } from "@planbee/shared"
 import { apiClient } from "@/lib/api-client"
 import type { AgentActionPlan, AgentChatMessage, AgentDocPreview, AgentPlannedAction, DuplicateMatch, ExtractionCandidate } from "./types"
 
@@ -27,22 +27,42 @@ export interface ReviseAgentActionPlanInput {
   summary?: string;
   understandingText?: string;
   actions: AgentPlannedAction[];
+  dedupeDecisions?: DedupeDecisionRecord[];
 }
 
 export interface AgentSessionHistory {
   id: string;
   messages: AgentChatMessage[];
+  actionPlan?: AgentActionPlan;
+  candidates: ExtractionCandidate[];
+  duplicates: DuplicateMatch[];
+  docPreview?: AgentDocPreview;
+  executionResult?: { plan: AgentActionPlan; skippedDuplicates: DuplicateMatch[] };
 }
 
 interface AgentSessionResponse extends ApiChatSession {
   messages: ApiChatMessage[];
+  actionPlan?: ApiAgentActionPlan;
+  candidates?: ApiTodoCandidate[];
+  duplicates?: ApiDuplicateMatch[];
+  docPreview?: AgentDocPreview;
+  executionResult?: { plan?: ApiAgentActionPlan; skippedDuplicates?: ApiDuplicateMatch[] };
 }
 
 export async function getAgentSession(sessionId: string): Promise<AgentSessionHistory> {
   const response = await apiClient<AgentSessionResponse>(`/agent/sessions/${sessionId}`)
+  const candidates = (response.candidates ?? []).filter(isApiTodoCandidate)
   return {
     id: response.id,
     messages: response.messages.map(mapApiChatMessageToAgentMessage),
+    actionPlan: response.actionPlan ? mapApiActionPlan(response.actionPlan) : undefined,
+    candidates: candidates.map(mapApiCandidate),
+    duplicates: (response.duplicates ?? []).filter(isApiDuplicateMatch).map((match) => mapApiDuplicate(match, candidates)),
+    docPreview: response.docPreview,
+    executionResult: response.executionResult?.plan ? {
+      plan: mapApiActionPlan(response.executionResult.plan),
+      skippedDuplicates: (response.executionResult.skippedDuplicates ?? []).filter(isApiDuplicateMatch).map((match) => mapApiDuplicate(match, candidates)),
+    } : undefined,
   }
 }
 
@@ -82,6 +102,7 @@ export async function reviseAgentActionPlan(input: ReviseAgentActionPlanInput): 
       summary: input.summary,
       understanding: input.understandingText,
       actions: input.actions.map(mapPlannedActionToApiAction),
+      dedupeDecisions: input.dedupeDecisions,
     }),
   })
   return mapApiActionPlan(plan)
@@ -160,6 +181,7 @@ function mapApiCandidate(candidate: ApiTodoCandidate): ExtractionCandidate {
     priorityGuess: candidate.priority ? { id: `priority_${candidate.priority}`, code: candidate.priority, name: candidate.priority, rank: priorityRank(candidate.priority) } : undefined,
     typeGuess: candidate.type ? { id: `type_${candidate.type}`, name: candidate.type } : undefined,
     rawText: candidate.sourceRawText,
+    dueAt: candidate.dueAt,
     confidence: candidate.confidence,
     status: candidate.status === "duplicate" ? "duplicate" : candidate.status,
     createdAt: new Date().toISOString(),

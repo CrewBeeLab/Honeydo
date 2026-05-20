@@ -8,6 +8,7 @@ export interface CandidateDraftPatch {
   description?: string;
   priorityCode?: "P1" | "P2" | "P3" | "P4";
   typeName?: string;
+  dueAt?: string;
 }
 
 interface TodoCandidateCardProps {
@@ -16,9 +17,12 @@ interface TodoCandidateCardProps {
   isApplying?: boolean;
   onCandidateChange?: (candidateId: string, patch: CandidateDraftPatch) => void;
   onApplyCandidate?: (candidateId: string) => void;
+  onSkipCandidate?: (candidateId: string) => void;
+  onIncludeCandidate?: (candidateId: string) => void;
+  candidateDecisions?: Record<string, "create" | "skip">;
 }
 
-export function TodoCandidateCard({ candidates, duplicates, isApplying = false, onCandidateChange, onApplyCandidate }: TodoCandidateCardProps) {
+export function TodoCandidateCard({ candidates, duplicates, isApplying = false, onCandidateChange, onApplyCandidate, onSkipCandidate, onIncludeCandidate, candidateDecisions = {} }: TodoCandidateCardProps) {
   if (candidates.length === 0) return null
 
   return (
@@ -30,6 +34,7 @@ export function TodoCandidateCard({ candidates, duplicates, isApplying = false, 
       <div className="space-y-3">
         {candidates.map((candidate) => {
           const candidateDuplicates = duplicates.filter((duplicate) => duplicate.candidateId === candidate.id || duplicate.candidateTitle === candidate.title)
+          const decision = candidateDecisions[candidate.id] ?? "create"
           return (
             <div key={candidate.id} className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-hover)] p-3">
               <div className="mb-2 flex items-center gap-2">
@@ -38,7 +43,7 @@ export function TodoCandidateCard({ candidates, duplicates, isApplying = false, 
                 {candidate.typeGuess && <span className="text-xs text-[var(--text-muted)]">{candidate.typeGuess.name}</span>}
                 {typeof candidate.confidence === "number" && <span className="ml-auto text-xs text-[var(--text-muted)]">{Math.round(candidate.confidence * 100)}%</span>}
               </div>
-              <div className="grid gap-3 md:grid-cols-[1fr_90px_140px]">
+              <div className="grid gap-3 md:grid-cols-[1fr_90px_140px_150px]">
                 <label className="space-y-1">
                   <span className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-tertiary)]">Title</span>
                   <Input value={candidate.title} onChange={(event) => onCandidateChange?.(candidate.id, { title: event.target.value })} disabled={!onCandidateChange || isApplying} maxLength={200} />
@@ -55,6 +60,10 @@ export function TodoCandidateCard({ candidates, duplicates, isApplying = false, 
                 <label className="space-y-1">
                   <span className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-tertiary)]">Type</span>
                   <Input value={candidate.typeGuess?.name ?? ""} onChange={(event) => onCandidateChange?.(candidate.id, { typeName: event.target.value })} disabled={!onCandidateChange || isApplying} />
+                </label>
+                <label className="space-y-1">
+                  <span className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-tertiary)]">Due date</span>
+                  <Input type="date" value={candidate.dueAt?.slice(0, 10) ?? ""} onChange={(event) => onCandidateChange?.(candidate.id, { dueAt: event.target.value })} disabled={!onCandidateChange || isApplying} />
                 </label>
               </div>
               <label className="mt-3 block space-y-1">
@@ -76,8 +85,13 @@ export function TodoCandidateCard({ candidates, duplicates, isApplying = false, 
                 </div>
               )}
               {onApplyCandidate && (
-                <div className="mt-3 flex justify-end">
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                  <div className="text-xs text-[var(--text-muted)]">Plan decision: {decision === "skip" ? "跳过，不写入" : "创建，待最终确认"}</div>
+                  <div className="flex gap-2">
+                    <Button variant="ghost" size="sm" disabled={isApplying || decision === "skip"} onClick={() => onSkipCandidate?.(candidate.id)}>Skip</Button>
+                    <Button variant="ghost" size="sm" disabled={isApplying || decision === "create"} onClick={() => onIncludeCandidate?.(candidate.id)}>Include</Button>
                   <Button variant="secondary" size="sm" disabled={isApplying || !candidate.title.trim()} onClick={() => onApplyCandidate(candidate.id)}>Apply edits to plan</Button>
+                  </div>
                 </div>
               )}
             </div>

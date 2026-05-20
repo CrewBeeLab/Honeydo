@@ -9,6 +9,7 @@ import { AddTodoForm } from "@/components/product/todo/AddTodoForm"
 import { getStatusQueryForTodoFilter, TodoFiltersPanel, type TodoCreatedViaFilter, type TodoStatusFilter } from "@/components/product/todo/TodoFiltersPanel"
 import { TodoGroup } from "@/components/product/todo/TodoGroup"
 import { useCompleteTodoMutation, useCreateTodoMutation, useTodosQuery } from "@/features/todos/hooks"
+import { useSettingsQuery } from "@/features/settings/hooks"
 import type { TodoItem } from "@/features/todos/types"
 import type { TodoPriority } from "@planbee/shared"
 
@@ -36,6 +37,7 @@ export default function Todos() {
   })
   const createTodoMutation = useCreateTodoMutation()
   const completeTodoMutation = useCompleteTodoMutation()
+  const settingsQuery = useSettingsQuery()
   const todos: TodoItem[] = todosQuery.data ?? []
 
   const sortedTodos = useMemo(() => [...todos].sort(compareTodos), [todos])
@@ -47,11 +49,15 @@ export default function Todos() {
     P4: sortedTodos.filter((todo) => todo.priority?.code === "P4"),
   }), [sortedTodos])
 
-  const groupedByType = useMemo<Record<string, TodoItem[]>>(() => sortedTodos.reduce<Record<string, TodoItem[]>>((groups, todo) => {
+  const groupedByType = useMemo<Array<[string, TodoItem[]]>>(() => {
+    const groups = sortedTodos.reduce<Record<string, TodoItem[]>>((currentGroups, todo) => {
     const typeName = todo.type?.name ?? "未分类"
-    groups[typeName] = [...(groups[typeName] ?? []), todo]
-    return groups
-  }, {}), [sortedTodos])
+      currentGroups[typeName] = [...(currentGroups[typeName] ?? []), todo]
+      return currentGroups
+    }, {})
+    const typeOrder = new Map((settingsQuery.data?.types ?? []).map((type) => [type.name, type.sortOrder]))
+    return Object.entries(groups).sort(([left], [right]) => (typeOrder.get(left) ?? 9999) - (typeOrder.get(right) ?? 9999) || left.localeCompare(right))
+  }, [settingsQuery.data?.types, sortedTodos])
 
   function resetFilters() {
     setStatusFilter("open")
@@ -133,7 +139,7 @@ export default function Todos() {
         )}
         {viewMode === "priority"
           ? (Object.entries(groupedByPriority) as Array<[string, TodoItem[]]>).map(([title, items]) => <div key={title}><TodoGroup title={title} todos={items} tone="priority" onSelect={openItemDetail} onComplete={(todo) => completeTodoMutation.mutate(todo.id)} /></div>)
-          : (Object.entries(groupedByType) as Array<[string, TodoItem[]]>).map(([title, items]) => <div key={title}><TodoGroup title={title} todos={items} tone="type" onSelect={openItemDetail} onComplete={(todo) => completeTodoMutation.mutate(todo.id)} /></div>)}
+          : groupedByType.map(([title, items]) => <div key={title}><TodoGroup title={title} todos={items} tone="type" onSelect={openItemDetail} onComplete={(todo) => completeTodoMutation.mutate(todo.id)} /></div>)}
       </div>
     </WorkbenchLayout>
   )

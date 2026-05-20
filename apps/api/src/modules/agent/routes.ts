@@ -1,11 +1,13 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import type { AgentAction, AgentActionType, ChatMessage, ChatSession, TodoCandidate, TodoItem, TodoPriority, TodoStatus } from "@planbee/shared";
+import type { AgentAction, AgentActionType, TodoCandidate, TodoItem, TodoPriority, TodoStatus } from "@planbee/shared";
 import { createActionPlan } from "../../domain/action-plan.service";
 import { findTodoDuplicateMatches } from "../../domain/dedupe.service";
 import type { PlanBeeProductStore } from "../../product-store/product-store";
 import { createTimestampedId } from "../../shared/ids";
 import { getWorkspaceId } from "../../shared/request-context";
+import { appendChatMessage, createChatSession, ensureChatSession, listChatSessionMessages } from "../chat/chat-session-store";
 import { readAgentBehaviorSettingsFromStore } from "../settings/settings-state";
+import { buildAgentSessionReplayState } from "./session-replay";
 
 export function registerAgentRoutes(app: FastifyInstance, productStore: PlanBeeProductStore): void {
   app.get("/sessions", async (request) => {
@@ -14,15 +16,15 @@ export function registerAgentRoutes(app: FastifyInstance, productStore: PlanBeeP
   });
 
   app.post("/sessions", async (request, reply) => {
-    const session = createChatSession(productStore, getWorkspaceId(request), "todo-agent", "PlanBee Agent Chat");
+    const session = createChatSession(productStore, { workspaceId: getWorkspaceId(request), mode: "todo-agent", title: "PlanBee Agent Chat", idPrefix: "session" });
     reply.status(201).send(session);
   });
 
   app.get("/sessions/:sessionId", async (request) => {
     const { sessionId } = request.params as { sessionId: string };
-    const session = ensureChatSession(productStore, getWorkspaceId(request), sessionId, "todo-agent", "PlanBee Agent Chat");
-    const messages = Array.from(productStore.chatMessages.values()).filter((message) => message.sessionId === sessionId);
-    return { ...session, messages };
+    const session = ensureChatSession(productStore, { workspaceId: getWorkspaceId(request), id: sessionId, mode: "todo-agent", title: "PlanBee Agent Chat", idPrefix: "session" });
+    const messages = listChatSessionMessages(productStore, sessionId);
+    return { ...session, messages, ...buildAgentSessionReplayState(productStore, sessionId, messages) };
   });
 
   app.post("/sessions/:sessionId/messages", async (request, reply) => {
@@ -46,11 +48,11 @@ function createPendingTodoPlanFromAgentMessage(productStore: PlanBeeProductStore
   const body = request.body as { message?: string };
   const workspaceId = getWorkspaceId(request);
   const sourceRawText = body.message?.trim() || "未命名待办";
-  ensureChatSession(productStore, workspaceId, sessionId, "todo-agent", "PlanBee Agent Chat");
-  appendChatMessage(productStore, sessionId, "user", sourceRawText, "text");
+  ensureChatSession(productStore, { workspaceId, id: sessionId, mode: "todo-agent", title: "PlanBee Agent Chat", idPrefix: "session" });
+  appendChatMessage(productStore, { sessionId, role: "user", content: sourceRawText, messageType: "text" });
   const readOnlyQuery = createReadOnlyTodoQueryResponse(productStore, workspaceId, sourceRawText);
   if (readOnlyQuery) {
-    appendChatMessage(productStore, sessionId, "agent", readOnlyQuery.reply, "text", { todos: readOnlyQuery.todos });
+    appendChatMessage(productStore, { sessionId, role: "agent", content: readOnlyQuery.reply, messageType: "text", payload: { todos: readOnlyQuery.todos } });
     reply.send({
       sessionId,
       reply: readOnlyQuery.reply,
@@ -61,14 +63,14 @@ function createPendingTodoPlanFromAgentMessage(productStore: PlanBeeProductStore
 
   const docPreview = createDocPreviewResponse(productStore, sessionId, sourceRawText);
   if (docPreview) {
-    appendChatMessage(productStore, sessionId, "agent", docPreview.reply, "doc_preview", docPreview.cards[0]?.payload as Record<string, unknown> | undefined);
+    appendChatMessage(productStore, { sessionId, role: "agent", content: docPreview.reply, messageType: "doc_preview", payload: docPreview.cards[0]?.payload as Record<string, unknown> | undefined });
     reply.send(docPreview);
     return;
   }
 
   const todoWriteResponse = createTodoWriteActionPlanResponse(productStore, workspaceId, sessionId, sourceRawText);
   if (todoWriteResponse) {
-    appendChatMessage(productStore, sessionId, "agent", todoWriteResponse.reply, "confirmation", { cards: todoWriteResponse.cards, actionPlanId: todoWriteResponse.actionPlanId });
+    appendChatMessage(productStore, { sessionId, role: "agent", content: todoWriteResponse.reply, messageType: "confirmation", payload: { cards: todoWriteResponse.cards, actionPlanId: todoWriteResponse.actionPlanId } });
     reply.send(todoWriteResponse);
     return;
   }
@@ -103,7 +105,7 @@ function createPendingTodoPlanFromAgentMessage(productStore: PlanBeeProductStore
     ],
     actionPlanId: plan.id,
   };
-  appendChatMessage(productStore, sessionId, "agent", response.reply, "candidate", { candidates, duplicateMatches, actionPlanId: plan.id });
+  appendChatMessage(productStore, { sessionId, role: "agent", content: response.reply, messageType: "candidate", payload: { candidates, duplicateMatches, actionPlanId: plan.id } });
   reply.send(response);
 }
 
@@ -193,6 +195,9 @@ function buildTodoWritePayload(type: AgentActionType, normalized: string): Recor
 
   const todoType = extractTypeForUpdate(normalized);
   if (todoType) payload.type = todoType;
+
+  const dueAt = extractDueAt(normalized);
+  if (dueAt) payload.dueAt = dueAt;
 
   return payload;
 }
@@ -381,13 +386,15 @@ export function extractTodoCandidatesFromMessage(productStore: PlanBeeProductSto
   const titles = (lines.length > 1 ? lines : [sourceRawText]).map((line) => line.slice(0, 80));
 
   return titles.slice(0, 8).map((title, index) => {
-      const duplicateMatches = findTodoDuplicateMatches(productStore, { title, description: sourceRawText, sourceRawText }, { threshold: readAgentBehaviorSettingsFromStore(productStore, workspaceId).dedupeThreshold, workspaceId });
+      const dueAt = extractDueAt(sourceRawText);
+      const duplicateMatches = findTodoDuplicateMatches(productStore, { title, description: sourceRawText, sourceRawText, dueAt }, { threshold: readAgentBehaviorSettingsFromStore(productStore, workspaceId).dedupeThreshold, workspaceId });
     return {
       id: `${createTimestampedId("candidate")}_${index}`,
       title,
       description: sourceRawText,
       priority: "P3",
       type: "整理",
+      dueAt,
       sourceRawText,
       confidence: lines.length > 1 ? 0.78 : 0.72,
       duplicateMatches,
@@ -396,23 +403,38 @@ export function extractTodoCandidatesFromMessage(productStore: PlanBeeProductSto
   });
 }
 
-function createChatSession(productStore: PlanBeeProductStore, workspaceId: string, mode: ChatSession["mode"], title: string, id = createTimestampedId("session")): ChatSession {
-  const now = new Date().toISOString();
-  const session: ChatSession = { id, workspaceId, mode, title, createdAt: now, updatedAt: now };
-  productStore.chatSessions.set(session.id, session);
-  return session;
+function extractDueAt(text: string): string | undefined {
+  const normalized = text.toLowerCase();
+  const isoDate = normalized.match(/\b(20\d{2}-\d{1,2}-\d{1,2})\b/);
+  if (isoDate) return toIsoDate(isoDate[1]);
+  const today = new Date();
+  if (/后天/.test(normalized)) return addDays(today, 2);
+  if (/明天|tomorrow/.test(normalized)) return addDays(today, 1);
+  if (/今天|today/.test(normalized)) return addDays(today, 0);
+  const weekdayMatch = normalized.match(/(?:周|星期)([一二三四五六日天])/);
+  if (weekdayMatch) return nextWeekday(today, weekdayToIndex(weekdayMatch[1]));
+  return undefined;
 }
 
-function ensureChatSession(productStore: PlanBeeProductStore, workspaceId: string, sessionId: string, mode: ChatSession["mode"], title: string): ChatSession {
-  const existing = productStore.chatSessions.get(sessionId);
-  if (existing && existing.workspaceId === workspaceId) return existing;
-  return createChatSession(productStore, workspaceId, mode, title, sessionId);
+function toIsoDate(value: string): string | undefined {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? undefined : date.toISOString().slice(0, 10);
 }
 
-function appendChatMessage(productStore: PlanBeeProductStore, sessionId: string, role: ChatMessage["role"], content: string, messageType: ChatMessage["messageType"], payload?: Record<string, unknown>): ChatMessage {
-  const message: ChatMessage = { id: createTimestampedId("message"), sessionId, role, content, messageType, payload, createdAt: new Date().toISOString() };
-  productStore.chatMessages.set(message.id, message);
-  const session = productStore.chatSessions.get(sessionId);
-  if (session) productStore.chatSessions.set(sessionId, { ...session, updatedAt: message.createdAt });
-  return message;
+function addDays(date: Date, days: number): string {
+  const next = new Date(date);
+  next.setDate(next.getDate() + days);
+  return next.toISOString().slice(0, 10);
+}
+
+function nextWeekday(date: Date, targetWeekday: number): string {
+  const next = new Date(date);
+  const delta = (targetWeekday - next.getDay() + 7) % 7 || 7;
+  next.setDate(next.getDate() + delta);
+  return next.toISOString().slice(0, 10);
+}
+
+function weekdayToIndex(value: string): number {
+  if (value === "日" || value === "天") return 0;
+  return "一二三四五六".indexOf(value) + 1;
 }

@@ -13,6 +13,7 @@ import { ChatLayout } from "@/components/layout/ChatLayout"
 import { useAgentSessionQuery, useCancelAgentActionPlanMutation, useConfirmAgentActionPlanMutation, useReviseAgentActionPlanMutation, useSendAgentMessageMutation } from "@/features/agent/hooks"
 import { useCreateDocMutation } from "@/features/docs/hooks"
 import type { AgentActionPlan, AgentChatMessage, AgentPlannedAction, DuplicateMatch, ExtractionCandidate } from "@/features/agent/types"
+import { applyCandidatePatch, buildDedupeDecisionRecords, getDuplicateDecisionKey, getSkippedDuplicates, rebuildCreateTodoActions } from "@/features/agent/action-plan-draft"
 
 const SESSION_ID = "session_web"
 const AGENT_PROMPT_SUGGESTIONS = [
@@ -31,6 +32,7 @@ export default function AgentWorkspace({ compact = false }: { compact?: boolean 
   const [candidates, setCandidates] = useState<ExtractionCandidate[]>([])
   const [duplicates, setDuplicates] = useState<DuplicateMatch[]>([])
   const [duplicateDecisions, setDuplicateDecisions] = useState<Record<string, "skip" | "create_new">>({})
+  const [candidateDecisions, setCandidateDecisions] = useState<Record<string, "create" | "skip">>({})
   const [executionResult, setExecutionResult] = useState<{ plan: AgentActionPlan; skippedDuplicates: DuplicateMatch[] } | undefined>()
   const [savedSummaryDocTitle, setSavedSummaryDocTitle] = useState<string | undefined>()
   const [summaryDocError, setSummaryDocError] = useState<string | undefined>()
@@ -53,6 +55,11 @@ export default function AgentWorkspace({ compact = false }: { compact?: boolean 
   useEffect(() => {
     if (agentSessionQuery.data?.messages) {
       setMessages(agentSessionQuery.data.messages)
+      setActionPlan(agentSessionQuery.data.actionPlan)
+      setCandidates(agentSessionQuery.data.candidates)
+      setDuplicates(agentSessionQuery.data.duplicates)
+      setDocDraft(agentSessionQuery.data.docPreview)
+      setExecutionResult(agentSessionQuery.data.executionResult)
     }
   }, [agentSessionQuery.data?.id])
 
@@ -69,6 +76,7 @@ export default function AgentWorkspace({ compact = false }: { compact?: boolean 
     setDocDraftError(undefined)
     setSecondConfirmationArmed(false)
     setDuplicateDecisions({})
+    setCandidateDecisions({})
     setMessages((current) => [...current, userMessage])
     sendAgentMessageMutation.mutate(
       { sessionId: SESSION_ID, message },
@@ -78,6 +86,7 @@ export default function AgentWorkspace({ compact = false }: { compact?: boolean 
           setActionPlan(result.actionPlan)
           setCandidates(result.candidates)
           setDuplicates(result.duplicates)
+          setCandidateDecisions(Object.fromEntries(result.candidates.map((candidate) => [candidate.id, "create" as const])))
           setDocDraft(result.docPreview)
         },
         onError: (error) => {
@@ -131,6 +140,7 @@ export default function AgentWorkspace({ compact = false }: { compact?: boolean 
         setCandidates([])
         setDuplicates([])
         setDuplicateDecisions({})
+        setCandidateDecisions({})
         setExecutionResult(undefined)
         setSavedSummaryDocTitle(undefined)
         setSummaryDocError(undefined)
@@ -185,6 +195,7 @@ export default function AgentWorkspace({ compact = false }: { compact?: boolean 
     setCandidates([])
     setDuplicates([])
     setDuplicateDecisions({})
+    setCandidateDecisions({})
     setExecutionResult(undefined)
     setSavedSummaryDocTitle(undefined)
     setSummaryDocError(undefined)
@@ -199,35 +210,48 @@ export default function AgentWorkspace({ compact = false }: { compact?: boolean 
   function handleApplyCandidateToPlan(candidateId: string) {
     const candidate = candidates.find((item) => item.id === candidateId)
     if (!candidate) return
-    revisePlanWithCandidates(candidate.status === "duplicate" ? { ...duplicateDecisions, [candidate.id]: duplicateDecisions[candidate.id] ?? "skip" } : duplicateDecisions)
+    revisePlanWithCandidates(candidate.status === "duplicate" ? { ...duplicateDecisions, [candidate.id]: duplicateDecisions[candidate.id] ?? "skip" } : duplicateDecisions, candidateDecisions)
+  }
+
+  function handleSkipCandidate(candidateId: string) {
+    const nextDecisions = { ...candidateDecisions, [candidateId]: "skip" as const }
+    setCandidateDecisions(nextDecisions)
+    revisePlanWithCandidates(duplicateDecisions, nextDecisions, "已将该候选标记为跳过；最终执行前仍需确认。")
+  }
+
+  function handleIncludeCandidate(candidateId: string) {
+    const nextDecisions = { ...candidateDecisions, [candidateId]: "create" as const }
+    setCandidateDecisions(nextDecisions)
+    revisePlanWithCandidates(duplicateDecisions, nextDecisions, "已将该候选重新纳入创建计划；最终执行前仍需确认。")
   }
 
   function handleConfirmDuplicate(duplicate: DuplicateMatch) {
     const key = getDuplicateDecisionKey(duplicate)
     const nextDecisions = { ...duplicateDecisions, [key]: "skip" as const }
     setDuplicateDecisions(nextDecisions)
-    revisePlanWithCandidates(nextDecisions, "已确认疑似重复项不会新增；最终执行前仍需确认。")
+    revisePlanWithCandidates(nextDecisions, candidateDecisions, "已确认疑似重复项不会新增；最终执行前仍需确认。")
   }
 
   function handleCreateDuplicateAsNew(duplicate: DuplicateMatch) {
     const key = getDuplicateDecisionKey(duplicate)
     const nextDecisions = { ...duplicateDecisions, [key]: "create_new" as const }
     setDuplicateDecisions(nextDecisions)
-    revisePlanWithCandidates(nextDecisions, "已将疑似重复项改为仍然创建；最终执行前仍需确认。")
+    revisePlanWithCandidates(nextDecisions, candidateDecisions, "已将疑似重复项改为仍然创建；最终执行前仍需确认。")
   }
 
   function handleEditDuplicateCandidate(duplicate: DuplicateMatch) {
     setMessages((current) => [...current, createMessage("agent", `请在 Candidate Todos 卡片中编辑「${duplicate.candidateTitle}」，然后点击 Apply edits to plan。`)]);
   }
 
-  function revisePlanWithCandidates(decisions: Record<string, "skip" | "create_new">, successMessage?: string) {
+  function revisePlanWithCandidates(decisions: Record<string, "skip" | "create_new">, candidatePlanDecisions: Record<string, "create" | "skip">, successMessage?: string) {
     if (!actionPlan || actionPlan.status !== "pending_confirmation" || reviseActionPlanMutation.isPending) return
-    const actions = rebuildCreateTodoActions(actionPlan.actions, candidates, duplicates, decisions)
+    const actions = rebuildCreateTodoActions(actionPlan.actions, candidates, duplicates, decisions, candidatePlanDecisions, SESSION_ID)
     reviseActionPlanMutation.mutate(
       {
         planId: actionPlan.id,
         summary: `计划已更新：将创建 ${actions.filter((action) => action.type === "create_todo").length} 条 Todo，跳过 ${getSkippedDuplicates(duplicates, decisions).length} 条疑似重复。`,
         actions,
+        dedupeDecisions: buildDedupeDecisionRecords(actionPlan.id, duplicates, decisions),
       },
       {
         onSuccess: (revisedPlan) => {
@@ -264,7 +288,7 @@ export default function AgentWorkspace({ compact = false }: { compact?: boolean 
       {messages.map((message) => <AgentMessage key={message.id} role={message.role}>{message.content}</AgentMessage>)}
       {sendAgentMessageMutation.isPending && <AgentThinkingBubble label="PlanBeeAgent is reading your request" />}
       {actionPlan && <div className="flex flex-col items-start gap-1"><AgentUnderstandingCard text={actionPlan.understandingText} summary={actionPlan.summary} /></div>}
-      {candidates.length > 0 && <div className="flex flex-col items-start gap-1"><TodoCandidateCard candidates={candidates} duplicates={duplicates} isApplying={reviseActionPlanMutation.isPending} onCandidateChange={handleCandidateChange} onApplyCandidate={handleApplyCandidateToPlan} /></div>}
+      {candidates.length > 0 && <div className="flex flex-col items-start gap-1"><TodoCandidateCard candidates={candidates} duplicates={duplicates} isApplying={reviseActionPlanMutation.isPending} candidateDecisions={candidateDecisions} onCandidateChange={handleCandidateChange} onApplyCandidate={handleApplyCandidateToPlan} onSkipCandidate={handleSkipCandidate} onIncludeCandidate={handleIncludeCandidate} /></div>}
       {duplicates.map((duplicate) => (
         <div key={`${duplicate.candidateTitle}-${duplicate.existingTodoId ?? duplicate.existingTitle}`} className="flex flex-col items-start gap-1">
           <DuplicateInlineCard candidateTitle={duplicate.candidateTitle} existingTitle={duplicate.existingTitle} similarity={Math.round(duplicate.similarity * 100)} reason={duplicate.reason} decision={duplicateDecisions[getDuplicateDecisionKey(duplicate)]} isUpdating={reviseActionPlanMutation.isPending} onConfirmDuplicate={() => handleConfirmDuplicate(duplicate)} onCreateNew={() => handleCreateDuplicateAsNew(duplicate)} onEditCandidate={() => handleEditDuplicateCandidate(duplicate)} />
@@ -384,86 +408,6 @@ function formatActionList(actions: AgentPlannedAction[], emptyText: string, incl
     const error = includeError && action.error ? ` — ${action.error}` : ""
     return `- ${action.previewText}${error}`
   }).join("\n")
-}
-
-function applyCandidatePatch(candidate: ExtractionCandidate, patch: CandidateDraftPatch): ExtractionCandidate {
-  return {
-    ...candidate,
-    title: patch.title ?? candidate.title,
-    description: patch.description ?? candidate.description,
-    priorityGuess: patch.priorityCode ? { id: `priority_${patch.priorityCode}`, code: patch.priorityCode, name: patch.priorityCode, rank: priorityRank(patch.priorityCode) } : candidate.priorityGuess,
-    typeGuess: patch.typeName !== undefined ? { id: `type_${patch.typeName.trim() || "整理"}`, name: patch.typeName.trim() || "整理" } : candidate.typeGuess,
-  }
-}
-
-function rebuildCreateTodoActions(existingActions: AgentPlannedAction[], candidates: ExtractionCandidate[], duplicates: DuplicateMatch[], decisions: Record<string, "skip" | "create_new">): AgentPlannedAction[] {
-  const preservedActions = existingActions.filter((action) => action.type !== "create_todo")
-  const createActions = candidates
-    .filter((candidate) => shouldCreateCandidate(candidate, duplicates, decisions))
-    .map((candidate) => buildCreateTodoAction(candidate, existingActions))
-  return [...preservedActions, ...createActions]
-}
-
-function shouldCreateCandidate(candidate: ExtractionCandidate, duplicates: DuplicateMatch[], decisions: Record<string, "skip" | "create_new">): boolean {
-  const candidateDuplicates = getDuplicatesForCandidate(candidate, duplicates)
-  if (candidateDuplicates.length === 0) return true
-  return candidateDuplicates.some((duplicate) => decisions[getDuplicateDecisionKey(duplicate)] === "create_new")
-}
-
-function buildCreateTodoAction(candidate: ExtractionCandidate, existingActions: AgentPlannedAction[]): AgentPlannedAction {
-  const existingAction = findExistingCreateAction(candidate, existingActions)
-  const priorityCode = toPriorityCode(candidate.priorityGuess?.code)
-  const typeName = candidate.typeGuess?.name?.trim() || "整理"
-  return {
-    id: existingAction?.id ?? createLocalActionId(candidate.id),
-    type: "create_todo",
-    previewText: `新增：${candidate.title.trim()}`,
-    payload: {
-      candidateId: candidate.id,
-      title: candidate.title.trim(),
-      description: candidate.description?.trim() || undefined,
-      priority: priorityCode,
-      type: typeName,
-      sourceRawText: candidate.rawText,
-      sourceSessionId: SESSION_ID,
-    },
-    requiresReview: false,
-    status: "pending",
-  }
-}
-
-function findExistingCreateAction(candidate: ExtractionCandidate, actions: AgentPlannedAction[]): AgentPlannedAction | undefined {
-  return actions.find((action) => action.type === "create_todo" && (action.payload?.candidateId === candidate.id || action.payload?.title === candidate.title || action.previewText === `新增：${candidate.title}`))
-}
-
-function getSkippedDuplicates(duplicates: DuplicateMatch[], decisions: Record<string, "skip" | "create_new">): DuplicateMatch[] {
-  return duplicates.filter((duplicate) => decisions[getDuplicateDecisionKey(duplicate)] !== "create_new")
-}
-
-function getDuplicatesForCandidate(candidate: ExtractionCandidate, duplicates: DuplicateMatch[]): DuplicateMatch[] {
-  return duplicates.filter((duplicate) => duplicate.candidateId === candidate.id || duplicate.candidateTitle === candidate.title)
-}
-
-function getDuplicateDecisionKey(duplicate: DuplicateMatch): string {
-  return duplicate.candidateId ?? `${duplicate.candidateTitle}:${duplicate.existingTodoId ?? duplicate.existingTitle}`
-}
-
-function toPriorityCode(value: string | undefined): "P1" | "P2" | "P3" | "P4" {
-  if (value === "P1" || value === "P2" || value === "P3" || value === "P4") return value
-  return "P3"
-}
-
-function priorityRank(priority: "P1" | "P2" | "P3" | "P4"): number {
-  switch (priority) {
-    case "P1": return 1
-    case "P2": return 2
-    case "P3": return 3
-    case "P4": return 4
-  }
-}
-
-function createLocalActionId(candidateId: string): string {
-  return `action_local_${candidateId}_${Date.now()}`
 }
 
 function createMessage(role: AgentChatMessage["role"], content: string): AgentChatMessage {

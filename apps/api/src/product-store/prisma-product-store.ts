@@ -445,14 +445,14 @@ function toJsonArray(value: unknown[]): Prisma.InputJsonArray {
 
 function toJsonObject(value: Record<string, unknown> | undefined): Prisma.InputJsonObject | typeof Prisma.JsonNull {
   if (!value) return Prisma.JsonNull;
-  return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, toJsonValue(entry)]));
+  return Object.fromEntries(Object.entries(value).flatMap(([key, entry]) => entry === undefined ? [] : [[key, toJsonValue(entry)]]));
 }
 
 function toJsonValue(value: unknown): Prisma.InputJsonValue | null {
   if (value === null) return null;
   if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") return value;
   if (Array.isArray(value)) return value.map((item) => toJsonValue(item));
-  if (typeof value === "object") return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, toJsonValue(entry)]));
+  if (typeof value === "object") return Object.fromEntries(Object.entries(value).flatMap(([key, entry]) => entry === undefined ? [] : [[key, toJsonValue(entry)]]));
   return String(value);
 }
 

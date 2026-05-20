@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react"
+import { useSearchParams } from "react-router-dom"
 import { DocumentLayout } from "@/components/layout/DocumentLayout"
 import { DocEditor, DocEditorToolbar } from "@/components/product/docs/DocEditor"
 import { DocList } from "@/components/product/docs/DocList"
@@ -8,6 +9,7 @@ import { useCreateDocMutation, useDeleteDocMutation, useDocsQuery, useLinkDocToT
 import { useTodosQuery } from "@/features/todos/hooks"
 
 export default function Docs() {
+  const [searchParams, setSearchParams] = useSearchParams()
   const [activeDocId, setActiveDocId] = useState<string | undefined>()
   const [previewMode, setPreviewMode] = useState(true)
   const [draftTitle, setDraftTitle] = useState("")
@@ -30,6 +32,11 @@ export default function Docs() {
   const isDirty = Boolean(activeDoc && (draftTitle !== activeDoc.title || draftMarkdown !== activeDoc.markdown))
 
   useEffect(() => {
+    const docId = searchParams.get("docId")
+    if (docId && docs.some((doc) => doc.id === docId)) setActiveDocId(docId)
+  }, [docs, searchParams])
+
+  useEffect(() => {
     if (!activeDoc) return
     setDraftTitle(activeDoc.title)
     setDraftMarkdown(activeDoc.markdown)
@@ -45,6 +52,7 @@ export default function Docs() {
       {
         onSuccess: (doc) => {
           setActiveDocId(doc.id)
+          setSearchParams({ docId: doc.id })
           setPreviewMode(false)
         },
       },
@@ -57,6 +65,7 @@ export default function Docs() {
       {
         onSuccess: (doc) => {
           setActiveDocId(doc.id)
+          setSearchParams({ docId: doc.id })
           setPreviewMode(false)
           setDocSearch("")
         },
@@ -137,7 +146,7 @@ export default function Docs() {
 
   return (
     <DocumentLayout
-      sidebar={<DocList docs={filteredDocs} activeDocId={activeDoc.id} onSelect={setActiveDocId} onCreate={handleCreateDoc} onCreateIdea={handleCreateIdeaNote} isCreating={createDocMutation.isPending} search={docSearch} onSearchChange={setDocSearch} />}
+      sidebar={<DocList docs={filteredDocs} activeDocId={activeDoc.id} onSelect={(docId) => { setActiveDocId(docId); setSearchParams({ docId }) }} onCreate={handleCreateDoc} onCreateIdea={handleCreateIdeaNote} isCreating={createDocMutation.isPending} search={docSearch} onSearchChange={setDocSearch} />}
       toolbar={<DocEditorToolbar doc={activeDoc} title={draftTitle} onTitleChange={setDraftTitle} previewMode={previewMode} onPreviewModeChange={setPreviewMode} isDirty={isDirty} isSaving={updateDocMutation.isPending} isDeleting={deleteDocMutation.isPending} copyState={copyState} onSave={handleSaveDoc} onLinkTodo={() => setLinkPanelOpen((open) => !open)} onCopy={handleCopyMarkdown} onExport={handleExportMarkdown} onDelete={handleDeleteDoc} />}
     >
       <DocEditor doc={activeDoc} markdown={draftMarkdown} onMarkdownChange={setDraftMarkdown} previewMode={previewMode} />

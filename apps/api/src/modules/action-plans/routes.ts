@@ -1,8 +1,10 @@
 import type { FastifyInstance } from "fastify";
+import type { DedupeDecisionRecord } from "@planbee/shared";
 import { confirmAndExecuteActionPlan } from "../../domain/action-plan.service";
 import type { PlanBeeProductStore } from "../../product-store/product-store";
 import { apiError } from "../../shared/errors";
 import { getWorkspaceId } from "../../shared/request-context";
+import { appendChatMessage } from "../chat/chat-session-store";
 
 export function registerActionPlanRoutes(app: FastifyInstance, productStore: PlanBeeProductStore): void {
   app.get("/:planId", async (request, reply) => {
@@ -24,7 +26,10 @@ export function registerActionPlanRoutes(app: FastifyInstance, productStore: Pla
         reply.status(404).send(apiError("ACTION_PLAN_NOT_FOUND", "ActionPlan not found"));
         return;
       }
-      return await confirmAndExecuteActionPlan(productStore, planId);
+      const wasPending = plan.status === "pending_confirmation";
+      const confirmedPlan = await confirmAndExecuteActionPlan(productStore, planId);
+      if (wasPending && confirmedPlan.sessionId) appendChatMessage(productStore, { sessionId: confirmedPlan.sessionId, role: "agent", content: confirmedPlan.status === "executed" ? "ActionPlan executed." : "ActionPlan execution finished with failures.", messageType: "execution_result", payload: { actionPlanId: confirmedPlan.id, plan: confirmedPlan } });
+      return confirmedPlan;
     } catch (error) {
       const message = error instanceof Error ? error.message : "ActionPlan confirmation failed";
       reply.status(409).send(apiError("ACTION_PLAN_NOT_CONFIRMABLE", message));
@@ -57,7 +62,7 @@ export function registerActionPlanRoutes(app: FastifyInstance, productStore: Pla
       reply.status(409).send(apiError("ACTION_PLAN_NOT_REVISABLE", "Only pending ActionPlans can be revised"));
       return;
     }
-    const body = request.body as Partial<typeof plan>;
+    const body = request.body as Partial<typeof plan> & { dedupeDecisions?: DedupeDecisionRecord[] };
     const revised = {
       ...plan,
       understanding: body.understanding ?? plan.understanding,
@@ -65,6 +70,9 @@ export function registerActionPlanRoutes(app: FastifyInstance, productStore: Pla
       actions: body.actions ?? plan.actions,
     };
     productStore.actionPlans.set(plan.id, revised);
+    if (body.dedupeDecisions?.length && revised.sessionId) {
+      appendChatMessage(productStore, { sessionId: revised.sessionId, role: "system", content: "已记录重复处理反馈。", messageType: "duplicate", payload: { actionPlanId: revised.id, dedupeDecisions: body.dedupeDecisions } });
+    }
     return revised;
   });
 }

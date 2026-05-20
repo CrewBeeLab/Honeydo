@@ -12,6 +12,9 @@ assert.equal(candidates[0].status, "pending");
 assert.equal(candidates[1].status, "duplicate");
 assert.equal(candidates[1].duplicateMatches?.[0]?.existingTodoId, "todo_seed_1");
 
+const datedCandidates = extractTodoCandidatesFromMessage(store, "明天整理客户会议纪要");
+assert.match(datedCandidates[0].dueAt ?? "", /^\d{4}-\d{2}-\d{2}$/);
+
 assert.equal(isReadOnlyTodoQuery("有哪些 P1 待办？"), true);
 assert.equal(isReadOnlyTodoQuery("帮我加一个 P1 待办"), false);
 
@@ -26,6 +29,38 @@ const { buildApp } = await import("../../main");
 const routeStore = createInMemoryProductStore();
 const app = buildApp(routeStore);
 await app.ready();
+
+const candidateResponse = await app.inject({
+  method: "POST",
+  url: "/api/v1/agent/sessions/session_route_test/messages",
+  payload: { message: "明天整理客户会议纪要\n完成 PlanBee v0.2 框架搭建" },
+});
+assert.equal(candidateResponse.statusCode, 200);
+const candidateBody = candidateResponse.json() as { actionPlanId?: string; cards?: Array<{ type: string; payload: unknown }> };
+assert.ok(candidateBody.actionPlanId);
+const candidatePayload = candidateBody.cards?.find((card) => card.type === "candidate_todo")?.payload as { candidates?: Array<{ dueAt?: string; status?: string }> } | undefined;
+assert.match(candidatePayload?.candidates?.[0]?.dueAt ?? "", /^\d{4}-\d{2}-\d{2}$/);
+assert.equal(candidatePayload?.candidates?.[1]?.status, "duplicate");
+const duplicatePayload = candidateBody.cards?.find((card) => card.type === "duplicate_check")?.payload as { matches?: Array<{ candidateTitle?: string; existingTodoId?: string; similarity?: number; reason?: string }> } | undefined;
+const duplicate = duplicatePayload?.matches?.[0];
+assert.ok(duplicate);
+
+const reviseDuplicateResponse = await app.inject({
+  method: "POST",
+  url: `/api/v1/agent/action-plans/${candidateBody.actionPlanId}/revise`,
+  payload: {
+    summary: "记录重复处理反馈。",
+    actions: [],
+    dedupeDecisions: [{ id: "decision_test_1", candidateTitle: duplicate.candidateTitle, existingTodoId: duplicate.existingTodoId, similarity: duplicate.similarity, reason: duplicate.reason, decision: "skip", actionPlanId: candidateBody.actionPlanId, decidedAt: new Date().toISOString() }],
+  },
+});
+assert.equal(reviseDuplicateResponse.statusCode, 200);
+assert.ok(Array.from(routeStore.chatMessages.values()).some((message) => message.messageType === "duplicate" && message.payload?.actionPlanId === candidateBody.actionPlanId), "dedupe decision feedback should be persisted as chat payload");
+
+const pendingReplayResponse = await app.inject({ method: "GET", url: "/api/v1/agent/sessions/session_route_test" });
+const pendingReplay = pendingReplayResponse.json() as { actionPlan?: { id?: string }; candidates?: unknown[]; duplicates?: unknown[] };
+assert.equal(pendingReplay.actionPlan?.id, candidateBody.actionPlanId, "pending session replay should include latest ActionPlan");
+assert.ok((pendingReplay.candidates?.length ?? 0) >= 2, "pending session replay should include candidate cards");
 
 const updateResponse = await app.inject({
   method: "POST",
@@ -48,6 +83,11 @@ const updateConfirmResponse = await app.inject({
 
 assert.equal(updateConfirmResponse.statusCode, 200);
 assert.equal(routeStore.todos.get("todo_seed_1")?.priority, "P2", "confirmed Agent update writes Todo");
+const repeatConfirmResponse = await app.inject({
+  method: "POST",
+  url: `/api/v1/agent/action-plans/${updateBody.actionPlanId}/confirm`,
+});
+assert.equal(repeatConfirmResponse.statusCode, 200, "repeated confirm should be idempotent");
 
 const completeResponse = await app.inject({
   method: "POST",
@@ -76,7 +116,7 @@ assert.equal(routeStore.todos.get("todo_seed_1")?.status, "archived", "confirmed
 
 const sessionHistoryResponse = await app.inject({ method: "GET", url: "/api/v1/agent/sessions/session_route_test" });
 assert.equal(sessionHistoryResponse.statusCode, 200);
-assert.equal(sessionHistoryResponse.json<{ messages: unknown[] }>().messages.length, 6, "Agent session history should replay user and agent messages");
+assert.ok(sessionHistoryResponse.json<{ messages: unknown[] }>().messages.length >= 6, "Agent session history should replay user and agent messages/cards");
 
 await app.close();
 

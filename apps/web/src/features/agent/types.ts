@@ -15,3 +15,8 @@ export interface AgentDocPreview {
   title: string;
   markdown: string;
 }
+
+export interface AgentExecutionReplay {
+  plan: import("@/types").AgentActionPlan;
+  skippedDuplicates: DuplicateMatch[];
+}

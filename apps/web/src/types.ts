@@ -85,6 +85,7 @@ export interface ExtractionCandidate {
   typeGuess?: ItemType;
   tagsGuess?: Tag[];
   rawText: string;
+  dueAt?: string;
   confidence?: number;
   status: CandidateStatus;
   createdAt: string;

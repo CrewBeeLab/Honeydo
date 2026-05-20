@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react"
+import { useNavigate } from "react-router-dom"
 import { Archive, CheckCircle2, Clock, ExternalLink, FileText, Folder, Link2, Save, Sparkles, Trash2 } from "lucide-react"
 import { useAppStore } from "@/store"
 import { Button } from "@/components/ui/button"
@@ -10,6 +11,7 @@ const TODO_STATUS_OPTIONS = ["active", "in_progress", "waiting", "done", "archiv
 const TODO_PRIORITY_OPTIONS = ["P1", "P2", "P3", "P4"] as const
 
 export function TodoDetailPanel() {
+  const navigate = useNavigate()
   const { selectedItem, updateSelectedItem, closeRightPanel } = useAppStore()
   const updateTodoMutation = useUpdateTodoMutation()
   const completeTodoMutation = useCompleteTodoMutation()
@@ -188,7 +190,7 @@ export function TodoDetailPanel() {
           {linkedDocs.map((doc) => (
             <div key={doc.id} className="flex items-center gap-3 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-1)] px-3 py-2">
               <FileText size={14} className="text-[var(--text-muted)]" />
-              <div className="min-w-0 flex-1 truncate text-sm text-[var(--text-primary)]">{doc.title}</div>
+              <button type="button" className="min-w-0 flex-1 truncate text-left text-sm text-[var(--accent-strong)] hover:underline" onClick={() => { closeRightPanel(); navigate(`/docs?docId=${encodeURIComponent(doc.id)}`) }}>{doc.title}</button>
               <Button type="button" variant="ghost" size="sm" disabled={isSaving} onClick={() => handleUnlinkDoc(doc.id)}>Unlink</Button>
             </div>
           ))}

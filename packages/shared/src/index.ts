@@ -93,6 +93,20 @@ export interface AgentAction {
   executedAt?: string;
 }
 
+export interface DedupeDecisionRecord {
+  id: string;
+  candidateId?: string;
+  candidateTitle: string;
+  existingTodoId?: string;
+  existingTitle?: string;
+  similarity?: number;
+  reason?: string;
+  matchedFields?: string[];
+  decision: "skip" | "create_new" | "edit";
+  actionPlanId?: string;
+  decidedAt: string;
+}
+
 export type AgentActionPlanStatus = "pending_confirmation" | "confirmed" | "executing" | "executed" | "cancelled" | "expired" | "failed";
 
 export interface AgentActionPlan {
