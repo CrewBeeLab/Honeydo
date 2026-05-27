@@ -7,14 +7,13 @@ export type DocTodoLinkResult =
   | { status: "doc_not_found" }
   | { status: "todo_not_found" };
 
-export function linkDocToTodo(productStore: PlanBeeProductStore, workspaceId: string, docId: string, todoId: string): DocTodoLinkResult {
+export function linkDocToTodo(productStore: PlanBeeProductStore, workspaceId: string, docId: string, todoId: string, updatedAt = nowIso()): DocTodoLinkResult {
   const doc = productStore.docs.get(docId);
   if (!doc || doc.deletedAt || doc.workspaceId !== workspaceId) return { status: "doc_not_found" };
 
   const todo = productStore.todos.get(todoId);
   if (!todo || todo.deletedAt || todo.workspaceId !== workspaceId) return { status: "todo_not_found" };
 
-  const updatedAt = nowIso();
   const updatedDoc: MarkdownDocument = {
     ...doc,
     linkedTodoIds: Array.from(new Set([...doc.linkedTodoIds, todo.id])),
@@ -32,14 +31,13 @@ export function linkDocToTodo(productStore: PlanBeeProductStore, workspaceId: st
   return { status: "linked", doc: updatedDoc, todo: updatedTodo };
 }
 
-export function unlinkDocFromTodo(productStore: PlanBeeProductStore, workspaceId: string, docId: string, todoId: string): DocTodoLinkResult {
+export function unlinkDocFromTodo(productStore: PlanBeeProductStore, workspaceId: string, docId: string, todoId: string, updatedAt = nowIso()): DocTodoLinkResult {
   const doc = productStore.docs.get(docId);
   if (!doc || doc.deletedAt || doc.workspaceId !== workspaceId) return { status: "doc_not_found" };
 
   const todo = productStore.todos.get(todoId);
   if (!todo || todo.deletedAt || todo.workspaceId !== workspaceId) return { status: "todo_not_found" };
 
-  const updatedAt = nowIso();
   const updatedDoc: MarkdownDocument = {
     ...doc,
     linkedTodoIds: doc.linkedTodoIds.filter((id) => id !== todo.id),

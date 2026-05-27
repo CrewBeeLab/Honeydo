@@ -1,6 +1,7 @@
 import type { AgentAction, MarkdownDocument, MarkdownDocumentSourceType, TodoItem, TodoPriority, TodoStatus } from "@planbee/shared";
 import type { PlanBeeProductStore } from "../product-store/product-store";
 import { createDocId, createTodoId } from "../shared/ids";
+import { linkDocToTodo, unlinkDocFromTodo } from "./doc-link.service";
 
 const TODO_PRIORITIES: readonly TodoPriority[] = ["P1", "P2", "P3", "P4"];
 const TODO_STATUSES: readonly TodoStatus[] = ["active", "in_progress", "waiting", "done", "archived"];
@@ -96,15 +97,12 @@ function executeDocLinkAction(productStore: PlanBeeProductStore, workspaceId: st
   const docId = typeof action.payload.docId === "string" ? action.payload.docId : undefined;
   const todoId = typeof action.payload.todoId === "string" ? action.payload.todoId : action.targetId;
   if (!docId || !todoId) return { ...action, status: "failed", error: `${action.type} requires docId and todoId`, executedAt };
-  const doc = productStore.docs.get(docId);
-  const todo = productStore.todos.get(todoId);
-  if (!doc || doc.deletedAt || doc.workspaceId !== workspaceId) return { ...action, status: "failed", error: `${action.type} doc not found`, executedAt };
-  if (!todo || todo.deletedAt || todo.workspaceId !== workspaceId) return { ...action, status: "failed", error: `${action.type} Todo not found`, executedAt };
-  const linkedTodoIds = shouldLink ? Array.from(new Set([...doc.linkedTodoIds, todo.id])) : doc.linkedTodoIds.filter((id) => id !== todo.id);
-  const linkedDocIds = shouldLink ? Array.from(new Set([...todo.linkedDocIds, doc.id])) : todo.linkedDocIds.filter((id) => id !== doc.id);
-  productStore.docs.set(doc.id, { ...doc, linkedTodoIds, updatedAt: executedAt });
-  productStore.todos.set(todo.id, { ...todo, linkedDocIds, updatedAt: executedAt });
-  return { ...action, status: "executed", result: { docId: doc.id, todoId: todo.id, linked: shouldLink }, executedAt };
+  const result = shouldLink
+    ? linkDocToTodo(productStore, workspaceId, docId, todoId, executedAt)
+    : unlinkDocFromTodo(productStore, workspaceId, docId, todoId, executedAt);
+  if (result.status === "doc_not_found") return { ...action, status: "failed", error: `${action.type} doc not found`, executedAt };
+  if (result.status === "todo_not_found") return { ...action, status: "failed", error: `${action.type} Todo not found`, executedAt };
+  return { ...action, status: "executed", result: { docId: result.doc.id, todoId: result.todo.id, linked: shouldLink }, executedAt };
 }
 
 function executeUpdateTodoAction(productStore: PlanBeeProductStore, workspaceId: string, action: AgentAction, executedAt: string): AgentAction {
