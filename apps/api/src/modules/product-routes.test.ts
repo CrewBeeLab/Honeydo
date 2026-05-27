@@ -68,6 +68,20 @@ const unlinkDocResponse = await app.inject({ method: "DELETE", url: `/api/v1/doc
 assert.equal(unlinkDocResponse.statusCode, 200);
 assert.equal(unlinkDocResponse.json<{ linkedTodoIds: string[] }>().linkedTodoIds.length, 0);
 
+const linkTodoDocResponse = await app.inject({
+  method: "POST",
+  url: `/api/v1/todos/${createdTodo.id}/link-doc`,
+  payload: { docId: createdDoc.id },
+});
+assert.equal(linkTodoDocResponse.statusCode, 200);
+assert.equal(linkTodoDocResponse.json<{ linkedDocIds: string[] }>().linkedDocIds.includes(createdDoc.id), true);
+assert.equal(store.docs.get(createdDoc.id)?.linkedTodoIds.includes(createdTodo.id), true);
+
+const unlinkTodoDocResponse = await app.inject({ method: "DELETE", url: `/api/v1/todos/${createdTodo.id}/link-doc/${createdDoc.id}` });
+assert.equal(unlinkTodoDocResponse.statusCode, 200);
+assert.equal(unlinkTodoDocResponse.json<{ linkedDocIds: string[] }>().linkedDocIds.includes(createdDoc.id), false);
+assert.equal(store.docs.get(createdDoc.id)?.linkedTodoIds.includes(createdTodo.id), false);
+
 const fromChatResponse = await app.inject({
   method: "POST",
   url: "/api/v1/docs/from-chat",
@@ -89,8 +103,9 @@ const behaviorResponse = await app.inject({
   payload: { dedupeThreshold: 0.5, writeConfirmationRequired: false },
 });
 assert.equal(behaviorResponse.statusCode, 200);
-assert.equal(behaviorResponse.json<{ dedupeThreshold: number; writeConfirmationRequired: boolean }>().dedupeThreshold, 0.6);
-assert.equal(behaviorResponse.json<{ dedupeThreshold: number; writeConfirmationRequired: boolean }>().writeConfirmationRequired, true);
+assert.equal(behaviorResponse.json<{ dedupeThreshold: number; writeConfirmationRequired: boolean; deleteSecondConfirm: boolean }>().dedupeThreshold, 0.6);
+assert.equal(behaviorResponse.json<{ dedupeThreshold: number; writeConfirmationRequired: boolean; deleteSecondConfirm: boolean }>().writeConfirmationRequired, true);
+assert.equal(behaviorResponse.json<{ dedupeThreshold: number; writeConfirmationRequired: boolean; deleteSecondConfirm: boolean }>().deleteSecondConfirm, true);
 
 const persistedSettingsResponse = await app.inject({ method: "GET", url: "/api/v1/settings/agent-behavior" });
 assert.equal(persistedSettingsResponse.json<{ dedupeThreshold: number }>().dedupeThreshold, 0.6, "settings routes should read agent behavior from ProductStore");
@@ -105,7 +120,7 @@ assert.equal(agentDocPreviewResponse.json<{ cards: Array<{ type: string }> }>().
 
 const councilSkillsResponse = await app.inject({ method: "GET", url: "/api/v1/council/skills" });
 assert.equal(councilSkillsResponse.statusCode, 200);
-assert.equal(councilSkillsResponse.json<{ items: unknown[] }>().items.length, 1);
+assert.equal(councilSkillsResponse.json<{ items: unknown[] }>().items.length, 5);
 
 const createSkillResponse = await app.inject({
   method: "POST",
@@ -135,12 +150,12 @@ assert.equal(updateSkillResponse.json<{ name: string; enabled: boolean }>().name
 assert.equal(updateSkillResponse.json<{ name: string; enabled: boolean }>().enabled, false);
 
 const enabledCouncilSkillsResponse = await app.inject({ method: "GET", url: "/api/v1/council/skills" });
-assert.equal(enabledCouncilSkillsResponse.json<{ items: unknown[] }>().items.length, 1);
+assert.equal(enabledCouncilSkillsResponse.json<{ items: unknown[] }>().items.length, 5);
 
 const councilMessageResponse = await app.inject({
   method: "POST",
   url: "/api/v1/council/sessions/council_route_test/messages",
-  payload: { skillId: "example_product_lens", message: "PlanBee 是否应该保留 Dashboard？" },
+  payload: { skillId: "jobs_product_lens", message: "PlanBee 是否应该保留 Dashboard？" },
 });
 assert.equal(councilMessageResponse.statusCode, 200);
 assert.match(councilMessageResponse.json<{ content: string }>().content, /不会直接修改 Todo/);
@@ -151,11 +166,11 @@ const councilHistoryResponse = await app.inject({ method: "GET", url: "/api/v1/c
 assert.equal(councilHistoryResponse.statusCode, 200);
 assert.equal(councilHistoryResponse.json<{ messages: unknown[] }>().messages.length, 2, "Council session history should replay user and skill messages");
 
-const deleteExampleSkillResponse = await app.inject({ method: "DELETE", url: "/api/v1/settings/council-skills/example_product_lens" });
+const deleteExampleSkillResponse = await app.inject({ method: "DELETE", url: "/api/v1/settings/council-skills/jobs_product_lens" });
 assert.equal(deleteExampleSkillResponse.statusCode, 200);
 
 const enabledCouncilSkillsAfterDeleteResponse = await app.inject({ method: "GET", url: "/api/v1/council/skills" });
-assert.equal(enabledCouncilSkillsAfterDeleteResponse.json<{ items: unknown[] }>().items.length, 0);
+assert.equal(enabledCouncilSkillsAfterDeleteResponse.json<{ items: unknown[] }>().items.length, 4);
 
 await app.close();
 

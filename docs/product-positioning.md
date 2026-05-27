@@ -2,11 +2,19 @@
 
 Version: v0.3 positioning baseline
 
+Concept taxonomy and naming doctrine: [`docs/conceptual-framework.md`](./conceptual-framework.md).
+
 ## One-line positioning
 
 PlanBee is an Agent-native Todo and decision-assistance workbench.
 
 It turns scattered input into confirmable, deduplicated, traceable action items and preserves important conversations as Markdown documents.
+
+## Conceptual essence
+
+PlanBee is a controlled action-clarification system: it turns unclear intention into reviewed candidates, duplicate-aware proposals, user-confirmed ActionPlans, deterministic backend writes, and preserved context.
+
+Names and UI forms are treated as instruments. Candidates, duplicate reviews, confirmation states, traces and package details exist to support the action loop; they must not harden into ordinary product destinations unless the PRD deliberately changes the product boundary.
 
 ## User-facing expression
 

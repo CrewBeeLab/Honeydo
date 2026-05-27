@@ -11,7 +11,7 @@ assert.equal(readAgentBehaviorSettings().writeConfirmationRequired, true);
 const unsafeBehavior = updateAgentBehaviorSettings({ dedupeThreshold: 0.1, writeConfirmationRequired: false, deleteSecondConfirm: false });
 assert.equal(unsafeBehavior.dedupeThreshold, 0.6, "dedupe threshold keeps the scaffold safety floor");
 assert.equal(unsafeBehavior.writeConfirmationRequired, true, "Agent writes remain confirmation-gated");
-assert.equal(unsafeBehavior.deleteSecondConfirm, false);
+assert.equal(unsafeBehavior.deleteSecondConfirm, true, "destructive Agent flows keep second confirmation locked on");
 
 replacePriorities(undefined);
 assert.deepEqual(readSettingsState().priorities.map((priority) => priority.code), ["P1", "P2", "P3", "P4"]);
@@ -43,7 +43,7 @@ assert.equal(storeSettings.agentBehavior.workspaceId, "workspace_settings_test")
 const storeBehavior = updateAgentBehaviorSettingsInStore(store, { dedupeThreshold: 0.2, writeConfirmationRequired: false, deleteSecondConfirm: false }, "workspace_settings_test");
 assert.equal(storeBehavior.dedupeThreshold, 0.6, "store-backed settings keep the dedupe safety floor");
 assert.equal(storeBehavior.writeConfirmationRequired, true, "store-backed Agent writes remain confirmation-gated");
-assert.equal(readAgentBehaviorSettingsFromStore(store, "workspace_settings_test").deleteSecondConfirm, false);
+assert.equal(readAgentBehaviorSettingsFromStore(store, "workspace_settings_test").deleteSecondConfirm, true, "store-backed destructive Agent flows keep second confirmation locked on");
 
 replacePrioritiesInStore(store, undefined);
 assert.deepEqual(readSettingsStateFromStore(store).priorities.map((priority) => priority.code), ["P1", "P2", "P3", "P4"]);

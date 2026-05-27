@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import type { MarkdownDocument, MarkdownDocumentSourceType } from "@planbee/shared";
 import type { PlanBeeProductStore } from "../../product-store/product-store";
+import { linkDocToTodo, syncTodoDocLinks, unlinkDocFromTodo } from "../../domain/doc-link.service";
 import { apiError } from "../../shared/errors";
 import { createDocId } from "../../shared/ids";
 import { getWorkspaceId } from "../../shared/request-context";
@@ -123,13 +124,16 @@ export function registerDocsRoutes(app: FastifyInstance, productStore: PlanBeePr
       reply.status(404).send(apiError("TODO_NOT_FOUND", "Todo not found"));
       return;
     }
-    const linkedTodoIds = Array.from(new Set([...doc.linkedTodoIds, todoId]));
-    const updated = { ...doc, linkedTodoIds, updatedAt: nowIso() };
-    productStore.docs.set(doc.id, updated);
-
-    productStore.todos.set(todo.id, { ...todo, linkedDocIds: Array.from(new Set([...todo.linkedDocIds, doc.id])), updatedAt: nowIso() });
-
-    return updated;
+    const result = linkDocToTodo(productStore, workspaceId, doc.id, todo.id);
+    if (result.status === "doc_not_found") {
+      reply.status(404).send(apiError("DOC_NOT_FOUND", "Doc not found"));
+      return;
+    }
+    if (result.status === "todo_not_found") {
+      reply.status(404).send(apiError("TODO_NOT_FOUND", "Todo not found"));
+      return;
+    }
+    return result.doc;
   });
 
   app.delete("/:docId/link-todo/:todoId", async (request, reply) => {
@@ -140,33 +144,15 @@ export function registerDocsRoutes(app: FastifyInstance, productStore: PlanBeePr
       reply.status(404).send(apiError("DOC_NOT_FOUND", "Doc not found"));
       return;
     }
-    const updated = {
-      ...doc,
-      linkedTodoIds: doc.linkedTodoIds.filter((id) => id !== todoId),
-      updatedAt: nowIso(),
-    };
-    productStore.docs.set(doc.id, updated);
-
-    const todo = productStore.todos.get(todoId);
-    if (todo) {
-      productStore.todos.set(todo.id, { ...todo, linkedDocIds: todo.linkedDocIds.filter((id) => id !== doc.id), updatedAt: nowIso() });
+    const result = unlinkDocFromTodo(productStore, workspaceId, doc.id, todoId);
+    if (result.status === "doc_not_found") {
+      reply.status(404).send(apiError("DOC_NOT_FOUND", "Doc not found"));
+      return;
     }
-
-    return updated;
+    if (result.status === "todo_not_found") {
+      reply.status(404).send(apiError("TODO_NOT_FOUND", "Todo not found"));
+      return;
+    }
+    return result.doc;
   });
-}
-
-function syncTodoDocLinks(productStore: PlanBeeProductStore, workspaceId: string, docId: string, linkedTodoIds: string[]): void {
-  const linked = new Set(linkedTodoIds);
-  for (const todo of productStore.todos.values()) {
-    if (todo.workspaceId !== workspaceId) continue;
-    const hasDoc = todo.linkedDocIds.includes(docId);
-    const shouldHaveDoc = linked.has(todo.id) && !todo.deletedAt;
-    if (hasDoc === shouldHaveDoc) continue;
-    productStore.todos.set(todo.id, {
-      ...todo,
-      linkedDocIds: shouldHaveDoc ? Array.from(new Set([...todo.linkedDocIds, docId])) : todo.linkedDocIds.filter((id) => id !== docId),
-      updatedAt: nowIso(),
-    });
-  }
 }

@@ -46,6 +46,7 @@ The Web app is self-contained under `apps/web`; root-level files only orchestrat
 Important docs:
 
 - `docs/product-positioning.md`: product boundary source of truth.
+- `docs/conceptual-framework.md`: concept taxonomy, subject responsibilities, and naming doctrine.
 - `docs/prd.md`: PRD/FRD engineering contract.
 - `docs/prd-traceability.md`: requirement-to-framework mapping.
 - `docs/framework-alignment.md`: engineering rules derived from positioning.

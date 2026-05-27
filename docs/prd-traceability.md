@@ -5,7 +5,7 @@ This matrix maps PRD P0/P1 requirements to current framework owners. The executa
 | PRD area | Requirement summary | Framework owner | Status |
 | --- | --- | --- | --- |
 | IA | `/` defaults to `/todos` | `apps/web/src/App.tsx` | framework |
-| IA | Ordinary nav: Todos / Agent / Council / Docs / Settings | `apps/web/src/config/product-shell.ts`, `Sidebar.tsx` | framework |
+| IA | Ordinary nav: Todos / Agent / Council / Docs; Settings as weak entry | `apps/web/src/config/product-shell.ts`, `Sidebar.tsx` | framework |
 | IA | No Dashboard/Candidates/Reviews/Harness/Packages/Ideas ordinary routes | `product-shell.ts`, `App.tsx` | framework |
 | Todos | CRUD/search/filter/archive | `apps/api/src/modules/todos` | framework/mock |
 | Todos | Priority/type workbench UI | `apps/web/src/pages/Todos.tsx`, Todo components | framework/mock |

@@ -1,7 +1,7 @@
 import { PrismaPg } from "@prisma/adapter-pg";
 import { Prisma, PrismaClient } from "@planbee/db";
 import type { AgentAction, AgentActionPlan, AgentActionPlanStatus, AdvisorSkill, ChatMessage, ChatRole, ChatSession, MarkdownDocument, MarkdownDocumentSourceType, MessageType, TodoCreatedVia, TodoItem, TodoPriority, TodoStatus, AgentBehaviorConfig, PriorityConfig, TypeConfig } from "@planbee/shared";
-import { createDefaultAgentBehavior, createDefaultPriorities, createDefaultTypes } from "../modules/settings/settings-state";
+import { createDefaultAgentBehavior, createDefaultCouncilSkills, createDefaultPriorities, createDefaultTypes } from "../modules/settings/settings-state";
 import type { PlanBeeProductStore } from "./product-store";
 
 const DEFAULT_DATABASE_URL = "postgresql://planbee:planbee@localhost:15432/planbee";
@@ -412,21 +412,6 @@ function createDefaultSeedTodos(): TodoItem[] {
       links: [],
       createdAt: now,
       updatedAt: now,
-    },
-  ];
-}
-
-function createDefaultCouncilSkills(): AdvisorSkill[] {
-  return [
-    {
-      id: "example_product_lens",
-      name: "示例：产品取舍顾问",
-      shortName: "Example Lens",
-      description: "一个可修改或删除的 Council Skill 示例，用于展示用户可自定义的决策辅助风格。",
-      bestFor: ["产品取舍", "体验判断", "风险识别"],
-      style: "先判断目标，再列出取舍、风险和下一步。",
-      disclaimer: "这是用户可自定义的 AI 决策辅助 Skill 示例，不代表真实人物本人。",
-      enabled: true,
     },
   ];
 }

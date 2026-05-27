@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifyReply } from "fastify";
 import type { TodoItem, TodoPriority, TodoStatus } from "@planbee/shared";
+import { linkDocToTodo, unlinkDocFromTodo } from "../../domain/doc-link.service";
 import type { PlanBeeProductStore } from "../../product-store/product-store";
 import { apiError } from "../../shared/errors";
 import { createTodoId } from "../../shared/ids";
@@ -112,6 +113,40 @@ export function registerTodosRoutes(app: FastifyInstance, productStore: PlanBeeP
   app.delete("/:todoId", async (request, reply) => {
     const { todoId } = request.params as { todoId: string };
     return updateTodoStatus(productStore, getWorkspaceId(request), todoId, "archived", reply);
+  });
+
+  app.post("/:todoId/link-doc", async (request, reply) => {
+    const { todoId } = request.params as { todoId: string };
+    const docId = (request.body as { docId?: string }).docId;
+    if (!docId) {
+      reply.status(400).send(apiError("VALIDATION_ERROR", "docId is required"));
+      return;
+    }
+
+    const result = linkDocToTodo(productStore, getWorkspaceId(request), docId, todoId);
+    if (result.status === "todo_not_found") {
+      reply.status(404).send(apiError("TODO_NOT_FOUND", "Todo not found"));
+      return;
+    }
+    if (result.status === "doc_not_found") {
+      reply.status(404).send(apiError("DOC_NOT_FOUND", "Doc not found"));
+      return;
+    }
+    return result.todo;
+  });
+
+  app.delete("/:todoId/link-doc/:docId", async (request, reply) => {
+    const { todoId, docId } = request.params as { todoId: string; docId: string };
+    const result = unlinkDocFromTodo(productStore, getWorkspaceId(request), docId, todoId);
+    if (result.status === "todo_not_found") {
+      reply.status(404).send(apiError("TODO_NOT_FOUND", "Todo not found"));
+      return;
+    }
+    if (result.status === "doc_not_found") {
+      reply.status(404).send(apiError("DOC_NOT_FOUND", "Doc not found"));
+      return;
+    }
+    return result.todo;
   });
 }
 

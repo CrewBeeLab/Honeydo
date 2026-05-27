@@ -1,3 +1,5 @@
+import type { PlanBeeAgentPackageId } from "@planbee/policy-contracts";
+
 export const PLANBEE_AGENT_TOOL_NAMES = [
   "todos.search",
   "todos.get",
@@ -17,9 +19,9 @@ export const PLANBEE_AGENT_PACKAGE_IDS = [
   "planbee.decision-council",
   "planbee.docs-assistant",
   "planbee.chat-assistant",
-] as const;
+] as const satisfies readonly PlanBeeAgentPackageId[];
 
-export type PlanBeeAgentPackageId = (typeof PLANBEE_AGENT_PACKAGE_IDS)[number];
+export type { PlanBeeAgentPackageId };
 
 export const PLANBEE_CAP_TOOL_ALIASES = [
   "planbee.todos.search",

@@ -4,6 +4,8 @@ This document translates the product positioning into repository and runtime con
 
 ## Repository ownership
 
+Conceptual source of truth: [`docs/conceptual-framework.md`](./conceptual-framework.md). Repository boundaries should follow its taxonomy: user surface, domain object, ephemeral product state, safety gate, capability boundary, runtime boundary, and developer surface.
+
 ```text
 apps/web                 Ordinary user product UI: Todos / Agent / Council / Docs / Settings
 apps/api                 Fastify product backend, BFF, ActionPlan executor, internal Agent Tool API
@@ -54,15 +56,16 @@ docs                     Product and architecture source of truth
 ## Documentation rules
 
 1. `docs/product-positioning.md` is the product boundary source of truth.
-2. `docs/prd.md` is the PRD/FRD engineering contract.
-3. `docs/prd-traceability.md` maps requirements to current framework owners.
-4. `docs/backend-architecture.md` explains the backend/Harness split.
-5. `docs/framework-alignment.md` explains engineering constraints derived from product positioning.
-6. `docs/engineering-quality.md` defines architecture quality, naming and equivalent-refactoring rules.
-7. `docs/agent-integration.md` explains the external BeeLoop / PI adapter contract.
-8. `docs/security-permissions.md` explains capability, confirmation, sandbox and internal route rules.
-9. `docs/deployment.md` explains the K3s/Helm/Caddy deployment baseline.
-10. New modules should update docs in the same change when they modify product or architecture boundaries.
+2. `docs/conceptual-framework.md` defines concept taxonomy, subject responsibilities and naming doctrine.
+3. `docs/prd.md` is the PRD/FRD engineering contract.
+4. `docs/prd-traceability.md` maps requirements to current framework owners.
+5. `docs/backend-architecture.md` explains the backend/Harness split.
+6. `docs/framework-alignment.md` explains engineering constraints derived from product positioning.
+7. `docs/engineering-quality.md` defines architecture quality, naming and equivalent-refactoring rules.
+8. `docs/agent-integration.md` explains the external BeeLoop / PI adapter contract.
+9. `docs/security-permissions.md` explains capability, confirmation, sandbox and internal route rules.
+10. `docs/deployment.md` explains the K3s/Helm/Caddy deployment baseline.
+11. New modules should update docs in the same change when they modify product or architecture boundaries.
 
 ## Product acceptance checklist for framework changes
 

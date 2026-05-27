@@ -155,12 +155,12 @@ export default function Settings() {
     updateAgentBehaviorMutation.mutate(
       {
         dedupeThreshold: Number(dedupeThreshold),
-        deleteSecondConfirm,
+        deleteSecondConfirm: true,
       },
       {
         onSuccess: (settings) => {
           setDedupeThreshold(String(settings.dedupeThreshold))
-          setDeleteSecondConfirm(settings.deleteSecondConfirm)
+          setDeleteSecondConfirm(true)
           showStatus("Agent behavior saved. Write confirmation remains locked on.")
         },
         onError: (error) => showError(error, "Agent behavior failed to save."),
@@ -314,9 +314,9 @@ export default function Settings() {
                   <Checkbox checked={agentBehavior.writeConfirmationRequired} disabled /> Locked on
                 </label>
               </SettingField>
-              <SettingField label="Delete second confirm" description="Required for destructive Todo flows.">
-                <label className="flex h-9 items-center gap-2 rounded-[var(--radius-control)] border border-[var(--border-default)] bg-[var(--input-bg)] px-3 text-sm text-[var(--text-secondary)]">
-                  <Checkbox checked={deleteSecondConfirm} onChange={(event) => setDeleteSecondConfirm(event.target.checked)} /> Enabled
+              <SettingField label="Delete second confirm" description="Hard invariant for destructive Todo flows.">
+                <label className="flex h-9 items-center gap-2 rounded-[var(--radius-control)] border border-[var(--border-default)] bg-[var(--surface-2)] px-3 text-sm text-[var(--text-muted)]">
+                  <Checkbox checked={deleteSecondConfirm} disabled /> Locked on
                 </label>
               </SettingField>
             </div>

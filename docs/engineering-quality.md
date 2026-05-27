@@ -5,6 +5,8 @@ Scope: PlanBee repository engineering structure, naming, module boundaries and e
 
 This document is an engineering contract. It records the architecture principles and small-step practices that should guide PlanBee framework changes. It does not redefine product behavior; product scope remains governed by `docs/product-positioning.md` and `docs/prd.md`.
 
+Concept naming and responsibility classification are governed by `docs/conceptual-framework.md`. Treat names as boundary tools: useful when they prevent ownership confusion, harmful when they reify temporary UI states into product modules.
+
 ## 1. Non-negotiable refactoring rule
 
 Framework cleanup must be **behavior-preserving by default**.
@@ -92,6 +94,8 @@ Do not use OCP as justification for speculative abstractions. Extension seams mu
 
 Names should describe domain responsibility, not implementation vagueness.
 
+Classification comes first: decide whether the term is a user surface, persisted domain object, ephemeral review state, safety gate, capability boundary, runtime boundary, or developer surface before adding a file, route, card or DTO name.
+
 Preferred patterns:
 
 - `action-plan-executor`: executes confirmed ActionPlan actions.
@@ -103,6 +107,8 @@ Preferred patterns:
 - `ids` and `time`: tiny shared modules for stable ID/time mechanics.
 
 Avoid new files named `utils`, `helpers`, `common`, `processor`, `manager` or `data` unless the name is demonstrably the most accurate domain term.
+
+Avoid promoting intermediate Agent states into product nouns. `TodoCandidate`, `DuplicateMatch`, confirmation cards and execution-result cards are review artifacts inside the Agent flow; they are not standalone ordinary pages or ownership roots.
 
 ## 4. API contract preservation
 

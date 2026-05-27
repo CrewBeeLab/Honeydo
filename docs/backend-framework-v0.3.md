@@ -122,7 +122,7 @@ V0.3 目标包结构包含：`packages/contracts`、`packages/repositories`、`p
 
 ## 8. Frontend API 目标
 
-Todos 增加 `POST /api/v1/todos/{todoId}/link-doc` 与对应 unlink；Agent/Council `POST /messages` 在 V0.3 必须持久化 user ChatMessage、创建 AgentRun、调用 BeeLoop，并通过 SSE 推送后续事件；Docs 使用 `from-chat/draft` → doc preview card → 用户编辑 → `from-chat/save`；Settings 继续保持 Agent 可读 taxonomy、不可改 settings、`writeConfirmationRequired` 永远不可关闭、`dedupeThreshold` 默认 0.78 且最低 0.60。
+Todos 增加 `POST /api/v1/todos/{todoId}/link-doc` 与对应 unlink；Agent/Council `POST /messages` 在 V0.3 必须持久化 user ChatMessage、创建 AgentRun、调用 BeeLoop，并通过 SSE 推送后续事件；Docs 使用 `from-chat/draft` → doc preview card → 用户编辑 → `from-chat/save`；Settings 继续保持 Agent 可读 taxonomy、不可改 settings、`writeConfirmationRequired` 永远不可关闭、`dedupeThreshold` 默认 0.82 且最低 0.60。
 
 ## 9. Internal Agent Tool API
 
@@ -154,7 +154,7 @@ Per-run sandbox 禁止访问 PostgreSQL、Redis、MinIO admin、Kubernetes API�
 
 ## 13. Dedupe 与 Worker
 
-Dedupe 从 exact title match 升级为 Normalize → PostgreSQL FTS 初筛 + pgvector similarity → rule scoring → reason builder → DuplicateInlineCard。分数：0.35 title similarity + 0.25 embedding similarity + 0.15 due overlap + 0.10 type/priority + 0.10 source context + 0.05 doc/link overlap。查重失败时 Agent 不得默认继续写入。
+Dedupe 从 exact title match 升级为 Normalize → PostgreSQL FTS 初筛 + pgvector similarity → rule scoring → reason builder → DuplicateInlineCard。当前 scaffold 的 rule scoring 与代码保持一致：`max(titleScore, title/context/object fallback, weighted)`，其中 weighted 使用 0.35 title + 0.20 context + 0.15 object + 0.10 delivery + 0.10 dueAt + 0.10 type/priority + 0.05 source + 0.05 link；生产级 pgvector/FTS 可在该边界内替换候选召回，不得绕过 reason builder 和确认流程。查重失败时 Agent 不得默认继续写入。
 
 Worker 队列：`embedding.generate`、`dedupe.batch_check`、`doc.summarize`、`chat.to_markdown`、`agent_event.retry`、`audit.archive`、`object_export`。Worker 使用同一 RepositoryBundle，不接受公网请求，所有任务带 workspaceId，必须幂等，失败写 job error/audit，不执行未确认 ActionPlan 写入。
 
