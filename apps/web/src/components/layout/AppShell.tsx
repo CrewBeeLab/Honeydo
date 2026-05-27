@@ -2,7 +2,7 @@ import React, { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { Sidebar } from './Sidebar';
 import { Topbar } from './Topbar';
-import { useAppStore } from '@/store';
+import { getEffectiveTheme, useAppStore } from '@/store';
 import { X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { TodoDetailPanel } from '@/components/product/todo/TodoDetailPanel';
@@ -13,7 +13,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const location = useLocation();
 
   useEffect(() => {
-    document.documentElement.dataset.theme = theme;
+    document.documentElement.dataset.theme = getEffectiveTheme(theme);
+    if (theme !== 'system') return;
+    const media = window.matchMedia?.('(prefers-color-scheme: light)');
+    if (!media) return;
+    const syncSystemTheme = () => {
+      document.documentElement.dataset.theme = getEffectiveTheme('system');
+    };
+    media.addEventListener?.('change', syncSystemTheme);
+    return () => media.removeEventListener?.('change', syncSystemTheme);
   }, [theme]);
 
   useEffect(() => {

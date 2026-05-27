@@ -32,6 +32,11 @@ export default function Docs() {
   const isDirty = Boolean(activeDoc && (draftTitle !== activeDoc.title || draftMarkdown !== activeDoc.markdown))
 
   useEffect(() => {
+    const search = searchParams.get("search") ?? ""
+    setDocSearch((current) => current === search ? current : search)
+  }, [searchParams])
+
+  useEffect(() => {
     const docId = searchParams.get("docId")
     if (docId && docs.some((doc) => doc.id === docId)) setActiveDocId(docId)
   }, [docs, searchParams])
@@ -146,7 +151,7 @@ export default function Docs() {
 
   return (
     <DocumentLayout
-      sidebar={<DocList docs={filteredDocs} activeDocId={activeDoc.id} onSelect={(docId) => { setActiveDocId(docId); setSearchParams({ docId }) }} onCreate={handleCreateDoc} onCreateIdea={handleCreateIdeaNote} isCreating={createDocMutation.isPending} search={docSearch} onSearchChange={setDocSearch} />}
+      sidebar={<DocList docs={filteredDocs} activeDocId={activeDoc.id} onSelect={(docId) => { setActiveDocId(docId); setSearchParams(buildDocSearchParams(docSearch, docId)) }} onCreate={handleCreateDoc} onCreateIdea={handleCreateIdeaNote} isCreating={createDocMutation.isPending} search={docSearch} onSearchChange={(value) => { setDocSearch(value); setSearchParams(buildDocSearchParams(value, activeDoc?.id), { replace: true }) }} />}
       toolbar={<DocEditorToolbar doc={activeDoc} title={draftTitle} onTitleChange={setDraftTitle} previewMode={previewMode} onPreviewModeChange={setPreviewMode} isDirty={isDirty} isSaving={updateDocMutation.isPending} isDeleting={deleteDocMutation.isPending} copyState={copyState} onSave={handleSaveDoc} onLinkTodo={() => setLinkPanelOpen((open) => !open)} onCopy={handleCopyMarkdown} onExport={handleExportMarkdown} onDelete={handleDeleteDoc} />}
     >
       <DocEditor doc={activeDoc} markdown={draftMarkdown} onMarkdownChange={setDraftMarkdown} previewMode={previewMode} />
@@ -180,4 +185,11 @@ function filterDocs<T extends { title: string; markdown: string; source: string;
 
 function toSafeFileName(value: string): string {
   return value.trim().replace(/[<>:"/\\|?*\u0000-\u001F]/g, "-").replace(/\s+/g, " ").slice(0, 80) || "planbee-doc"
+}
+
+function buildDocSearchParams(search: string, docId?: string): Record<string, string> {
+  return Object.fromEntries([
+    ...(search.trim() ? [["search", search.trim()]] : []),
+    ...(docId ? [["docId", docId]] : []),
+  ])
 }

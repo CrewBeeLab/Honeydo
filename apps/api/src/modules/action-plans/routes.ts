@@ -1,6 +1,8 @@
 import type { FastifyInstance } from "fastify";
 import type { DedupeDecisionRecord } from "@planbee/shared";
+import { appendAuditEvent } from "../../domain/audit.service";
 import { confirmAndExecuteActionPlan } from "../../domain/action-plan.service";
+import { recordDedupeDecisions } from "../../domain/dedupe-feedback.service";
 import type { PlanBeeProductStore } from "../../product-store/product-store";
 import { apiError } from "../../shared/errors";
 import { getWorkspaceId } from "../../shared/request-context";
@@ -28,6 +30,7 @@ export function registerActionPlanRoutes(app: FastifyInstance, productStore: Pla
       }
       const wasPending = plan.status === "pending_confirmation";
       const confirmedPlan = await confirmAndExecuteActionPlan(productStore, planId);
+      appendAuditEvent(productStore, { workspaceId: confirmedPlan.workspaceId, actorType: "agent", eventType: "action_plan_confirmed", targetType: "action_plan", targetId: confirmedPlan.id, payload: { status: confirmedPlan.status, actions: confirmedPlan.actions.map((action) => ({ type: action.type, status: action.status, targetId: action.targetId, result: action.result, error: action.error })) } });
       if (wasPending && confirmedPlan.sessionId) appendChatMessage(productStore, { sessionId: confirmedPlan.sessionId, role: "agent", content: confirmedPlan.status === "executed" ? "ActionPlan executed." : "ActionPlan execution finished with failures.", messageType: "execution_result", payload: { actionPlanId: confirmedPlan.id, plan: confirmedPlan } });
       return confirmedPlan;
     } catch (error) {
@@ -47,6 +50,7 @@ export function registerActionPlanRoutes(app: FastifyInstance, productStore: Pla
     }
     const cancelled = { ...plan, status: "cancelled" as const };
     productStore.actionPlans.set(plan.id, cancelled);
+    appendAuditEvent(productStore, { workspaceId, actorType: "agent", eventType: "action_plan_cancelled", targetType: "action_plan", targetId: plan.id });
     return cancelled;
   });
 
@@ -71,7 +75,9 @@ export function registerActionPlanRoutes(app: FastifyInstance, productStore: Pla
     };
     productStore.actionPlans.set(plan.id, revised);
     if (body.dedupeDecisions?.length && revised.sessionId) {
+      recordDedupeDecisions(productStore, workspaceId, body.dedupeDecisions);
       appendChatMessage(productStore, { sessionId: revised.sessionId, role: "system", content: "已记录重复处理反馈。", messageType: "duplicate", payload: { actionPlanId: revised.id, dedupeDecisions: body.dedupeDecisions } });
+      appendAuditEvent(productStore, { workspaceId, actorType: "agent", eventType: "dedupe_feedback_recorded", targetType: "action_plan", targetId: revised.id, payload: { decisions: body.dedupeDecisions } });
     }
     return revised;
   });

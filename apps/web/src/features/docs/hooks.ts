@@ -1,10 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { createDoc, deleteDoc, draftDocFromChat, linkDocToTodo, listDocs, unlinkDocFromTodo, updateDoc, type CreateDocRequest, type DraftDocFromChatRequest, type UpdateDocRequest } from "./api"
 
-export function useDocsQuery() {
+export function useDocsQuery(search?: string) {
   return useQuery({
-    queryKey: ["docs"],
-    queryFn: listDocs,
+    queryKey: ["docs", search?.trim() ?? ""],
+    queryFn: () => listDocs(search),
   })
 }
 

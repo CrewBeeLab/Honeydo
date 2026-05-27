@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { PageHeader } from "@/components/layout/PageHeader"
 import { WorkbenchLayout } from "@/components/layout/WorkbenchLayout"
+import { useAppStore, type ThemeMode } from "@/store"
 import {
   useCouncilSkillSettingsQuery,
   useCreateCouncilSkillMutation,
@@ -56,6 +57,7 @@ export default function Settings() {
   const updateAgentBehaviorMutation = useUpdateAgentBehaviorMutation()
   const updateCouncilSkillMutation = useUpdateCouncilSkillMutation()
   const deleteCouncilSkillMutation = useDeleteCouncilSkillMutation()
+  const { theme, setTheme } = useAppStore()
 
   const [priorityDrafts, setPriorityDrafts] = useState<PriorityConfig[]>([])
   const [typeDrafts, setTypeDrafts] = useState<Record<string, TypeDraft>>({})
@@ -323,6 +325,16 @@ export default function Settings() {
             <div className="flex items-center justify-between rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-1)] p-4 text-sm text-[var(--text-secondary)]">
               <span>Current effective policy: write confirmation is {agentBehavior.writeConfirmationRequired ? "enabled" : "disabled"}, threshold is {agentBehavior.dedupeThreshold}.</span>
               <Button variant="secondary" disabled={updateAgentBehaviorMutation.isPending || isSavingSettings} onClick={handleSaveAgentBehavior}>Save behavior</Button>
+            </div>
+          </Card>
+        </SettingsSection>
+
+        <SettingsSection title="Theme" description="Theme is local to this browser and supports system preference.">
+          <Card className="p-6">
+            <div className="flex flex-wrap gap-2">
+              {(["dark", "light", "system"] as ThemeMode[]).map((mode) => (
+                <Button key={mode} variant={theme === mode ? "secondary" : "ghost"} size="sm" onClick={() => setTheme(mode)}>{mode}</Button>
+              ))}
             </div>
           </Card>
         </SettingsSection>

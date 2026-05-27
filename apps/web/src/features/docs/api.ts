@@ -36,8 +36,11 @@ export interface DraftDocFromChatResult {
   sourceType: MarkdownDocumentSourceType;
 }
 
-export async function listDocs(): Promise<MarkdownDocument[]> {
-  const response = await apiClient<{ items: ApiMarkdownDocument[]; total: number }>("/docs/")
+export async function listDocs(search?: string): Promise<MarkdownDocument[]> {
+  const params = new URLSearchParams()
+  if (search?.trim()) params.set("search", search.trim())
+  const query = params.toString()
+  const response = await apiClient<{ items: ApiMarkdownDocument[]; total: number }>(`/docs/${query ? `?${query}` : ""}`)
   return response.items.map(mapApiDoc)
 }
 

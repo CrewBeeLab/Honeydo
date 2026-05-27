@@ -1,6 +1,7 @@
 import type { AgentAction, MarkdownDocument, MarkdownDocumentSourceType, TodoItem, TodoPriority, TodoStatus } from "@planbee/shared";
 import type { PlanBeeProductStore } from "../product-store/product-store";
 import { createDocId, createTodoId } from "../shared/ids";
+import { appendAuditEvent } from "./audit.service";
 import { linkDocToTodo, unlinkDocFromTodo } from "./doc-link.service";
 
 const TODO_PRIORITIES: readonly TodoPriority[] = ["P1", "P2", "P3", "P4"];
@@ -65,6 +66,7 @@ function executeCreateTodoAction(productStore: PlanBeeProductStore, workspaceId:
 
   if (!todo.type) return { ...action, status: "failed", error: "create_todo payload.type must match a configured Todo type", executedAt };
   productStore.todos.set(todo.id, todo);
+  appendAuditEvent(productStore, { workspaceId, actorType: "agent", eventType: "todo_created", targetType: "todo", targetId: todo.id, payload: { actionType: action.type, actionId: action.id, after: todo }, createdAt: executedAt });
   return { ...action, status: "executed", result: { todoId: todo.id }, executedAt };
 }
 
@@ -90,6 +92,7 @@ function executeCreateDocAction(productStore: PlanBeeProductStore, workspaceId: 
     const todo = productStore.todos.get(todoId);
     if (todo && todo.workspaceId === workspaceId && !todo.deletedAt) productStore.todos.set(todo.id, { ...todo, linkedDocIds: Array.from(new Set([...todo.linkedDocIds, doc.id])), updatedAt: executedAt });
   }
+  appendAuditEvent(productStore, { workspaceId, actorType: "agent", eventType: "doc_created", targetType: "doc", targetId: doc.id, payload: { actionType: action.type, actionId: action.id, after: doc }, createdAt: executedAt });
   return { ...action, status: "executed", result: { docId: doc.id }, executedAt };
 }
 
@@ -102,6 +105,7 @@ function executeDocLinkAction(productStore: PlanBeeProductStore, workspaceId: st
     : unlinkDocFromTodo(productStore, workspaceId, docId, todoId, executedAt);
   if (result.status === "doc_not_found") return { ...action, status: "failed", error: `${action.type} doc not found`, executedAt };
   if (result.status === "todo_not_found") return { ...action, status: "failed", error: `${action.type} Todo not found`, executedAt };
+  appendAuditEvent(productStore, { workspaceId, actorType: "agent", eventType: shouldLink ? "doc_todo_linked" : "doc_todo_unlinked", targetType: "doc", targetId: result.doc.id, payload: { actionType: action.type, actionId: action.id, todoId: result.todo.id }, createdAt: executedAt });
   return { ...action, status: "executed", result: { docId: result.doc.id, todoId: result.todo.id, linked: shouldLink }, executedAt };
 }
 
@@ -134,6 +138,7 @@ function executeUpdateTodoAction(productStore: PlanBeeProductStore, workspaceId:
 
   if (!updated.type) return { ...action, status: "failed", error: "update_todo payload.type must match a configured Todo type", executedAt };
   productStore.todos.set(updated.id, updated);
+  appendAuditEvent(productStore, { workspaceId, actorType: "agent", eventType: "todo_updated", targetType: "todo", targetId: updated.id, payload: { actionType: action.type, actionId: action.id, before: todo, after: updated }, createdAt: executedAt });
   return { ...action, status: "executed", result: { todoId: updated.id }, executedAt };
 }
 
@@ -151,6 +156,7 @@ function executeTodoStatusAction(productStore: PlanBeeProductStore, workspaceId:
     updatedAt: executedAt,
   };
   productStore.todos.set(updated.id, updated);
+  appendAuditEvent(productStore, { workspaceId, actorType: "agent", eventType: status === "done" ? "todo_completed" : "todo_archived", targetType: "todo", targetId: updated.id, payload: { actionType: action.type, actionId: action.id, before: todo, after: updated }, createdAt: executedAt });
   return { ...action, status: "executed", result: { todoId: updated.id, status }, executedAt };
 }
 

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { getCouncilSession, listCouncilSkills, sendCouncilMessage, type SendCouncilMessageInput } from "./api"
+import { createCouncilSession, getCouncilSession, listCouncilSessions, listCouncilSkills, sendCouncilMessage, type SendCouncilMessageInput } from "./api"
 
 export function useCouncilSessionQuery() {
   return useQuery({
@@ -12,6 +12,21 @@ export function useCouncilHistoryQuery(sessionId: string) {
   return useQuery({
     queryKey: ["council", "session", sessionId],
     queryFn: () => getCouncilSession(sessionId),
+  })
+}
+
+export function useCouncilSessionsQuery() {
+  return useQuery({
+    queryKey: ["council", "sessions"],
+    queryFn: listCouncilSessions,
+  })
+}
+
+export function useCreateCouncilSessionMutation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: createCouncilSession,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["council", "sessions"] }),
   })
 }
 

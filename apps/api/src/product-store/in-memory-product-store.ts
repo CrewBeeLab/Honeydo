@@ -36,5 +36,7 @@ export function createInMemoryProductStore(): PlanBeeProductStore {
     priorities: new Map<string, PriorityConfig>(createDefaultPriorities().map((priority) => [priority.code, priority])),
     types: new Map<string, TypeConfig>(createDefaultTypes().map((type) => [type.id, type])),
     agentBehavior: new Map<string, AgentBehaviorConfig>([["default", createDefaultAgentBehavior("default")]]),
+    auditLogs: new Map(),
+    dedupeFeedback: new Map(),
   };
 }

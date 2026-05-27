@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createActionPlan } from "../domain/action-plan.service";
 import { createInMemoryProductStore } from "../product-store/in-memory-product-store";
 
 process.env.NODE_ENV = "test";
@@ -23,6 +24,7 @@ const createTodoResponse = await app.inject({
 assert.equal(createTodoResponse.statusCode, 201);
 const createdTodo = createTodoResponse.json<{ id: string; priority: string }>();
 assert.equal(createdTodo.priority, "P2");
+assert.equal(Array.from(store.auditLogs.values()).some((event) => event.eventType === "todo_created" && event.targetId === createdTodo.id), true, "Todo writes should append audit logs");
 
 const patchTodoResponse = await app.inject({
   method: "PATCH",
@@ -32,6 +34,11 @@ const patchTodoResponse = await app.inject({
 assert.equal(patchTodoResponse.statusCode, 200);
 assert.equal(patchTodoResponse.json<{ priority: string; status: string }>().status, "waiting");
 assert.equal(patchTodoResponse.json<{ links: Array<{ title: string; url: string }> }>().links[0]?.title, "Spec");
+
+const pagedTodosResponse = await app.inject({ method: "GET", url: "/api/v1/todos/?limit=1&sort=createdAt&order=asc" });
+assert.equal(pagedTodosResponse.statusCode, 200);
+assert.equal(pagedTodosResponse.json<{ items: unknown[]; nextCursor?: string }>().items.length, 1);
+assert.equal(typeof pagedTodosResponse.json<{ nextCursor?: string }>().nextCursor, "string", "Todo pagination should return a cursor when more rows exist");
 
 const otherWorkspaceTodosResponse = await app.inject({ method: "GET", url: "/api/v1/todos/", headers: { "x-workspace-id": "other" } });
 assert.equal(otherWorkspaceTodosResponse.statusCode, 200);
@@ -54,6 +61,10 @@ const createDocResponse = await app.inject({
 assert.equal(createDocResponse.statusCode, 201);
 const createdDoc = createDocResponse.json<{ id: string; linkedTodoIds: string[] }>();
 assert.deepEqual(createdDoc.linkedTodoIds, []);
+
+const searchedDocsResponse = await app.inject({ method: "GET", url: "/api/v1/docs/?search=Route%20smoke&limit=1" });
+assert.equal(searchedDocsResponse.statusCode, 200);
+assert.equal(searchedDocsResponse.json<{ items: unknown[]; total: number }>().items.length, 1, "Docs API should support search and pagination");
 
 const linkDocResponse = await app.inject({
   method: "POST",
@@ -109,6 +120,27 @@ assert.equal(behaviorResponse.json<{ dedupeThreshold: number; writeConfirmationR
 
 const persistedSettingsResponse = await app.inject({ method: "GET", url: "/api/v1/settings/agent-behavior" });
 assert.equal(persistedSettingsResponse.json<{ dedupeThreshold: number }>().dedupeThreshold, 0.6, "settings routes should read agent behavior from ProductStore");
+
+const revisePlan = createActionPlan(store, {
+  workspaceId: "default",
+  sessionId: "route_dedupe_feedback_test",
+  userMessage: "记录重复处理反馈",
+  understanding: "用户确认一个候选重复。",
+  summary: "记录重复反馈",
+  riskLevel: "low",
+  actions: [],
+});
+const reviseResponse = await app.inject({
+  method: "POST",
+  url: `/api/v1/agent/action-plans/${revisePlan.id}/revise`,
+  payload: {
+    dedupeDecisions: [
+      { id: "dedupe_decision_route_1", candidateId: "candidate_1", candidateTitle: "Route smoke Todo", existingTodoId: createdTodo.id, existingTitle: "Route smoke Todo", similarity: 0.94, reason: "标题一致", matchedFields: ["title"], decision: "skip", actionPlanId: revisePlan.id, decidedAt: new Date().toISOString() },
+    ],
+  },
+});
+assert.equal(reviseResponse.statusCode, 200);
+assert.equal(store.dedupeFeedback.get("dedupe_decision_route_1")?.userDecision, "skip", "Dedupe decisions should be persisted as feedback records");
 
 const agentDocPreviewResponse = await app.inject({
   method: "POST",

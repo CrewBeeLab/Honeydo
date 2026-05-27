@@ -16,11 +16,12 @@ interface AgentComposerProps {
   error?: string;
   suggestions?: string[];
   onSubmit?: () => void;
+  onRetry?: () => void;
   onStop?: () => void;
   onSuggestionSelect?: (suggestion: string) => void;
 }
 
-export function AgentComposer({ value, onChange, placeholder = "Tell PlanBeeAgent what to add, organize, or find...", ariaLabel = "Message PlanBeeAgent", showAttach = true, disabled = false, disabledReason, isBusy = false, busyLabel = "PlanBeeAgent is working...", error, suggestions = [], onSubmit, onStop, onSuggestionSelect }: AgentComposerProps) {
+export function AgentComposer({ value, onChange, placeholder = "Tell PlanBeeAgent what to add, organize, or find...", ariaLabel = "Message PlanBeeAgent", showAttach = true, disabled = false, disabledReason, isBusy = false, busyLabel = "PlanBeeAgent is working...", error, suggestions = [], onSubmit, onRetry, onStop, onSuggestionSelect }: AgentComposerProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const isComposingRef = useRef(false)
   const hintId = useId()
@@ -92,6 +93,11 @@ export function AgentComposer({ value, onChange, placeholder = "Tell PlanBeeAgen
             {showAttach && (
               <button type="button" className="pb-composer-icon-button" disabled={disabled || isBusy} title="Attachments are reserved for a later PRD slice" aria-label="Attach context">
                 <Paperclip size={18} aria-hidden="true" />
+              </button>
+            )}
+            {error && onRetry && !isBusy && (
+              <button type="button" onClick={onRetry} disabled={!canSubmit} className="rounded-md border border-[var(--border-default)] px-2 py-1 text-xs text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] disabled:opacity-50">
+                Retry
               </button>
             )}
             {isBusy && onStop ? (

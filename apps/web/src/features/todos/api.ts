@@ -15,6 +15,9 @@ export interface TodoListFilters {
   createdVia?: string;
   dueFrom?: string;
   dueTo?: string;
+  limit?: number;
+  sort?: "createdAt" | "updatedAt" | "dueAt" | "priority" | "title";
+  order?: "asc" | "desc";
 }
 
 export interface CreateTodoRequest {
@@ -59,6 +62,9 @@ export async function listTodos(filters: TodoListFilters = {}): Promise<WorkItem
   if (filters.createdVia) params.set("createdVia", filters.createdVia)
   if (filters.dueFrom) params.set("dueFrom", filters.dueFrom)
   if (filters.dueTo) params.set("dueTo", filters.dueTo)
+  if (filters.limit) params.set("limit", String(filters.limit))
+  if (filters.sort) params.set("sort", filters.sort)
+  if (filters.order) params.set("order", filters.order)
   const query = params.toString()
   const response = await apiClient<ListTodosResponse>(`/todos/${query ? `?${query}` : ""}`)
   return response.items.map(mapApiTodoToWorkItem)

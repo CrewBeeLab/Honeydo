@@ -10,12 +10,12 @@ import { ExecutionResultCard } from "@/components/product/agent/ExecutionResultC
 import { TodoCandidateCard, type CandidateDraftPatch } from "@/components/product/agent/TodoCandidateCard"
 import { DocPreviewCard } from "@/components/product/docs/DocPreviewCard"
 import { ChatLayout } from "@/components/layout/ChatLayout"
-import { useAgentSessionQuery, useCancelAgentActionPlanMutation, useConfirmAgentActionPlanMutation, useReviseAgentActionPlanMutation, useSendAgentMessageMutation } from "@/features/agent/hooks"
+import { useAgentSessionQuery, useAgentSessionsQuery, useCancelAgentActionPlanMutation, useConfirmAgentActionPlanMutation, useCreateAgentSessionMutation, useReviseAgentActionPlanMutation, useSendAgentMessageMutation } from "@/features/agent/hooks"
 import { useCreateDocMutation } from "@/features/docs/hooks"
 import type { AgentActionPlan, AgentChatMessage, AgentPlannedAction, DuplicateMatch, ExtractionCandidate } from "@/features/agent/types"
 import { applyCandidatePatch, buildDedupeDecisionRecords, getDuplicateDecisionKey, getSkippedDuplicates, rebuildCreateTodoActions } from "@/features/agent/action-plan-draft"
 
-const SESSION_ID = "session_web"
+const DEFAULT_SESSION_ID = "session_web"
 const AGENT_PROMPT_SUGGESTIONS = [
   "有哪些 P1 待办？",
   "帮我把这段会议记录整理成待办",
@@ -25,6 +25,7 @@ const AGENT_PROMPT_SUGGESTIONS = [
 export default function AgentWorkspace({ compact = false }: { compact?: boolean }) {
   const navigate = useNavigate()
   const scrollAnchorRef = useRef<HTMLDivElement>(null)
+  const [sessionId, setSessionId] = useState(DEFAULT_SESSION_ID)
   const [chatInput, setChatInput] = useState("")
   const [composerError, setComposerError] = useState<string | undefined>()
   const [messages, setMessages] = useState<AgentChatMessage[]>([])
@@ -39,8 +40,10 @@ export default function AgentWorkspace({ compact = false }: { compact?: boolean 
   const [docDraft, setDocDraft] = useState<{ title: string; markdown: string } | undefined>()
   const [docDraftError, setDocDraftError] = useState<string | undefined>()
   const [secondConfirmationArmed, setSecondConfirmationArmed] = useState(false)
-  const agentSessionQuery = useAgentSessionQuery(SESSION_ID)
+  const agentSessionsQuery = useAgentSessionsQuery()
+  const agentSessionQuery = useAgentSessionQuery(sessionId)
   const sendAgentMessageMutation = useSendAgentMessageMutation()
+  const createAgentSessionMutation = useCreateAgentSessionMutation()
   const confirmActionPlanMutation = useConfirmAgentActionPlanMutation()
   const cancelActionPlanMutation = useCancelAgentActionPlanMutation()
   const reviseActionPlanMutation = useReviseAgentActionPlanMutation()
@@ -53,6 +56,18 @@ export default function AgentWorkspace({ compact = false }: { compact?: boolean 
   }, [messages.length, actionPlan?.status, candidates.length, duplicates.length, executionResult?.plan.id, isAgentBusy])
 
   useEffect(() => {
+    setMessages([])
+    setActionPlan(undefined)
+    setCandidates([])
+    setDuplicates([])
+    setDuplicateDecisions({})
+    setCandidateDecisions({})
+    setExecutionResult(undefined)
+    setDocDraft(undefined)
+    setSecondConfirmationArmed(false)
+  }, [sessionId])
+
+  useEffect(() => {
     if (agentSessionQuery.data?.messages) {
       setMessages(agentSessionQuery.data.messages)
       setActionPlan(agentSessionQuery.data.actionPlan)
@@ -62,6 +77,13 @@ export default function AgentWorkspace({ compact = false }: { compact?: boolean 
       setExecutionResult(agentSessionQuery.data.executionResult)
     }
   }, [agentSessionQuery.data?.id])
+
+  function handleNewSession() {
+    if (createAgentSessionMutation.isPending) return
+    createAgentSessionMutation.mutate(undefined, {
+      onSuccess: (session) => setSessionId(session.id),
+    })
+  }
 
   function handleSubmit() {
     const message = chatInput.trim()
@@ -79,7 +101,7 @@ export default function AgentWorkspace({ compact = false }: { compact?: boolean 
     setCandidateDecisions({})
     setMessages((current) => [...current, userMessage])
     sendAgentMessageMutation.mutate(
-      { sessionId: SESSION_ID, message },
+      { sessionId, message },
       {
         onSuccess: (result) => {
           setMessages((current) => [...current, createMessage("agent", result.reply)])
@@ -159,7 +181,7 @@ export default function AgentWorkspace({ compact = false }: { compact?: boolean 
         title,
         content: buildAgentSummaryMarkdown(executionResult.plan, executionResult.skippedDuplicates),
         sourceType: "agent_chat",
-        sourceSessionId: SESSION_ID,
+        sourceSessionId: sessionId,
       },
       {
         onSuccess: (doc) => {
@@ -177,7 +199,7 @@ export default function AgentWorkspace({ compact = false }: { compact?: boolean 
     if (!docDraft || createDocMutation.isPending || !docDraft.title.trim()) return
     setDocDraftError(undefined)
     createDocMutation.mutate(
-      { title: docDraft.title.trim(), content: docDraft.markdown, sourceType: "agent_chat", sourceSessionId: SESSION_ID },
+      { title: docDraft.title.trim(), content: docDraft.markdown, sourceType: "agent_chat", sourceSessionId: sessionId },
       {
         onSuccess: (doc) => {
           setDocDraft(undefined)
@@ -245,7 +267,7 @@ export default function AgentWorkspace({ compact = false }: { compact?: boolean 
 
   function revisePlanWithCandidates(decisions: Record<string, "skip" | "create_new">, candidatePlanDecisions: Record<string, "create" | "skip">, successMessage?: string) {
     if (!actionPlan || actionPlan.status !== "pending_confirmation" || reviseActionPlanMutation.isPending) return
-    const actions = rebuildCreateTodoActions(actionPlan.actions, candidates, duplicates, decisions, candidatePlanDecisions, SESSION_ID)
+    const actions = rebuildCreateTodoActions(actionPlan.actions, candidates, duplicates, decisions, candidatePlanDecisions, sessionId)
     reviseActionPlanMutation.mutate(
       {
         planId: actionPlan.id,
@@ -278,10 +300,17 @@ export default function AgentWorkspace({ compact = false }: { compact?: boolean 
           <div className="hidden items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-1)] px-3 py-1.5 text-xs text-[var(--text-secondary)] md:flex">
             <ShieldCheck size={13} className="text-[var(--pb-honey-text)]" /> Writes require confirmation
           </div>
+          <div className="flex items-center gap-2">
+            <select value={sessionId} onChange={(event) => setSessionId(event.target.value)} className="h-8 rounded-md border border-[var(--border-default)] bg-[var(--surface-1)] px-2 text-xs text-[var(--text-secondary)] outline-none">
+              <option value={DEFAULT_SESSION_ID}>Default session</option>
+              {(agentSessionsQuery.data ?? []).filter((session) => session.id !== DEFAULT_SESSION_ID).map((session) => <option key={session.id} value={session.id}>{session.title}</option>)}
+            </select>
+            <button type="button" onClick={handleNewSession} disabled={createAgentSessionMutation.isPending} className="h-8 rounded-md border border-[var(--border-default)] px-2 text-xs text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] disabled:opacity-50">New</button>
+          </div>
         </div>
       )}
       statusBar={<AgentStatusBar status={agentStatus} />}
-      composer={<AgentComposer value={chatInput} onChange={handleComposerChange} onSubmit={handleSubmit} disabled={isAgentBusy} disabledReason="PlanBeeAgent is finishing the current step." isBusy={isAgentBusy} error={composerError} suggestions={AGENT_PROMPT_SUGGESTIONS} onSuggestionSelect={handleSuggestionSelect} />}
+      composer={<AgentComposer value={chatInput} onChange={handleComposerChange} onSubmit={handleSubmit} onRetry={handleSubmit} disabled={isAgentBusy} disabledReason="PlanBeeAgent is finishing the current step." isBusy={isAgentBusy} error={composerError} suggestions={AGENT_PROMPT_SUGGESTIONS} onSuggestionSelect={handleSuggestionSelect} />}
     >
       {agentSessionQuery.isLoading && messages.length === 0 && <AgentThinkingBubble label="Loading PlanBeeAgent history" />}
       {messages.length === 0 && !agentSessionQuery.isLoading && <AgentWelcome onSelectPrompt={handleSuggestionSelect} />}

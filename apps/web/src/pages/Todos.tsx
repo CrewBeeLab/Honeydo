@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
+import { useSearchParams } from "react-router-dom"
 import { Filter, Layers, List, Search } from "lucide-react"
 import { useAppStore } from "@/store"
 import { Button } from "@/components/ui/button"
@@ -17,8 +18,9 @@ type TodoViewMode = "priority" | "type"
 
 export default function Todos() {
   const { openItemDetail } = useAppStore()
+  const [searchParams, setSearchParams] = useSearchParams()
   const [viewMode, setViewMode] = useState<TodoViewMode>("priority")
-  const [search, setSearch] = useState("")
+  const [search, setSearch] = useState(searchParams.get("search") ?? "")
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [statusFilter, setStatusFilter] = useState<TodoStatusFilter>("open")
   const [priorityFilter, setPriorityFilter] = useState<TodoPriority | "all">("all")
@@ -39,6 +41,11 @@ export default function Todos() {
   const completeTodoMutation = useCompleteTodoMutation()
   const settingsQuery = useSettingsQuery()
   const todos: TodoItem[] = todosQuery.data ?? []
+
+  useEffect(() => {
+    const urlSearch = searchParams.get("search") ?? ""
+    setSearch((current) => current === urlSearch ? current : urlSearch)
+  }, [searchParams])
 
   const sortedTodos = useMemo(() => [...todos].sort(compareTodos), [todos])
 
@@ -66,6 +73,14 @@ export default function Todos() {
     setCreatedViaFilter("all")
     setDueFromFilter("")
     setDueToFilter("")
+  }
+
+  function handleSearchChange(value: string) {
+    setSearch(value)
+    const nextParams = new URLSearchParams(searchParams)
+    if (value.trim()) nextParams.set("search", value)
+    else nextParams.delete("search")
+    setSearchParams(nextParams, { replace: true })
   }
 
   const activeFilterCount = [
@@ -98,7 +113,7 @@ export default function Todos() {
             <input
               type="text"
               value={search}
-              onChange={(event) => setSearch(event.target.value)}
+              onChange={(event) => handleSearchChange(event.target.value)}
               placeholder="Filter todos..."
               className="pb-filter-input w-full pl-9 pr-3 outline-none"
             />

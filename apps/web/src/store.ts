@@ -1,7 +1,8 @@
 import { create } from 'zustand';
 import { WorkItem } from './types';
 
-export type ThemeMode = 'dark' | 'light';
+export type ThemeMode = 'dark' | 'light' | 'system';
+export type EffectiveThemeMode = 'dark' | 'light';
 
 interface AppState {
   theme: ThemeMode;
@@ -21,8 +22,13 @@ interface AppState {
 const getInitialTheme = (): ThemeMode => {
   if (typeof window === 'undefined') return 'dark';
   const stored = window.localStorage.getItem('planbee-theme');
-  if (stored === 'light' || stored === 'dark') return stored;
-  return window.matchMedia?.('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+  if (stored === 'light' || stored === 'dark' || stored === 'system') return stored;
+  return 'system';
+};
+
+export const getEffectiveTheme = (theme: ThemeMode): EffectiveThemeMode => {
+  if (theme === 'system') return typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+  return theme;
 };
 
 export const useAppStore = create<AppState>((set) => ({
@@ -34,7 +40,7 @@ export const useAppStore = create<AppState>((set) => ({
     set({ theme });
   },
   toggleTheme: () => set((state) => {
-    const theme = state.theme === 'dark' ? 'light' : 'dark';
+    const theme = state.theme === 'dark' ? 'light' : state.theme === 'light' ? 'system' : 'dark';
     if (typeof window !== 'undefined') {
       window.localStorage.setItem('planbee-theme', theme);
     }

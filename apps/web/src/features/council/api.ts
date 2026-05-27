@@ -25,6 +25,13 @@ export interface SendCouncilMessageInput {
   message: string;
 }
 
+export interface CouncilSessionSummary {
+  id: string;
+  title: string;
+  updatedAt: string;
+  activeSkillId?: string;
+}
+
 export async function listCouncilSkills(): Promise<CouncilSkill[]> {
   const response = await apiClient<{ items: AdvisorSkill[] }>("/council/skills")
   return response.items.map((skill) => ({
@@ -45,6 +52,16 @@ export async function getCouncilSession(sessionId: string): Promise<CouncilSessi
     activeSkillId: response.skillId,
     messages: response.messages.map(mapApiChatMessageToCouncilMessage),
   }
+}
+
+export async function listCouncilSessions(): Promise<CouncilSessionSummary[]> {
+  const response = await apiClient<{ items: ApiChatSession[] }>("/council/sessions")
+  return response.items.map((session) => ({ id: session.id, title: session.title, updatedAt: session.updatedAt, activeSkillId: session.skillId }))
+}
+
+export async function createCouncilSession(): Promise<CouncilSessionSummary> {
+  const session = await apiClient<ApiChatSession>("/council/sessions", { method: "POST" })
+  return { id: session.id, title: session.title, updatedAt: session.updatedAt, activeSkillId: session.skillId }
 }
 
 export async function sendCouncilMessage(input: SendCouncilMessageInput): Promise<CouncilMessage> {

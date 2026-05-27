@@ -8,23 +8,26 @@ import { AgentComposer } from "@/components/product/agent/AgentComposer"
 import { DocPreviewCard } from "@/components/product/docs/DocPreviewCard"
 import { CouncilMessage } from "@/components/product/council/CouncilMessage"
 import { CouncilSkillTabs } from "@/components/product/council/CouncilSkillTabs"
-import { useCouncilHistoryQuery, useCouncilSessionQuery, useSendCouncilMessageMutation } from "@/features/council/hooks"
+import { useCouncilHistoryQuery, useCouncilSessionQuery, useCouncilSessionsQuery, useCreateCouncilSessionMutation, useSendCouncilMessageMutation } from "@/features/council/hooks"
 import { useCreateDocMutation, useDraftDocFromChatMutation } from "@/features/docs/hooks"
 import type { CouncilMessage as CouncilMessageData, CouncilSkill } from "@/features/council/types"
 
-const SESSION_ID = "council_web"
+const DEFAULT_COUNCIL_SESSION_ID = "council_web"
 
 export default function Council() {
   const { data: apiSkills } = useCouncilSessionQuery()
   const skills = apiSkills ?? []
+  const [sessionId, setSessionId] = useState(DEFAULT_COUNCIL_SESSION_ID)
   const [activeSkillId, setActiveSkillId] = useState<string | undefined>()
   const [chatInput, setChatInput] = useState("")
   const [composerError, setComposerError] = useState<string | undefined>()
   const [docDraft, setDocDraft] = useState<{ title: string; markdown: string } | undefined>()
   const [docDraftError, setDocDraftError] = useState<string | undefined>()
   const [messages, setMessages] = useState<CouncilMessageData[]>([])
-  const councilHistoryQuery = useCouncilHistoryQuery(SESSION_ID)
+  const councilSessionsQuery = useCouncilSessionsQuery()
+  const councilHistoryQuery = useCouncilHistoryQuery(sessionId)
   const sendCouncilMessageMutation = useSendCouncilMessageMutation()
+  const createCouncilSessionMutation = useCreateCouncilSessionMutation()
   const draftDocMutation = useDraftDocFromChatMutation()
   const createDocMutation = useCreateDocMutation()
   const activeSkill = skills.find((skill) => skill.id === activeSkillId) ?? skills[0]
@@ -45,11 +48,25 @@ export default function Council() {
   }, [activeSkillId])
 
   useEffect(() => {
+    setMessages([])
+    setComposerError(undefined)
+    setDocDraft(undefined)
+    setDocDraftError(undefined)
+  }, [sessionId])
+
+  useEffect(() => {
     if (councilHistoryQuery.data?.messages) {
       setMessages(councilHistoryQuery.data.messages)
       if (councilHistoryQuery.data.activeSkillId && !activeSkillId) setActiveSkillId(councilHistoryQuery.data.activeSkillId)
     }
   }, [activeSkillId, councilHistoryQuery.data?.id])
+
+  function handleNewSession() {
+    if (createCouncilSessionMutation.isPending) return
+    createCouncilSessionMutation.mutate(undefined, {
+      onSuccess: (session) => setSessionId(session.id),
+    })
+  }
 
   function handleSubmit() {
     const message = chatInput.trim()
@@ -60,7 +77,7 @@ export default function Council() {
     const userMessage = createCouncilMessage("user", message, activeSkill.id)
     setMessages((current) => [...current, userMessage])
     sendCouncilMessageMutation.mutate(
-      { sessionId: SESSION_ID, skillId: activeSkill.id, message },
+      { sessionId, skillId: activeSkill.id, message },
       {
         onSuccess: (response) => setMessages((current) => [...current, response]),
         onError: (error) => {
@@ -100,7 +117,7 @@ export default function Council() {
         title: docDraft.title.trim(),
         content: docDraft.markdown,
         sourceType: "decision_council",
-        sourceSessionId: SESSION_ID,
+          sourceSessionId: sessionId,
       },
       {
         onSuccess: (doc) => {
@@ -121,12 +138,21 @@ export default function Council() {
           <PageHeader
             title="Decision Council"
             description="These models provide structured perspectives for decision making. They act as analytical lenses rather than personas."
-            actions={<Button variant="secondary" size="sm" disabled={messages.length === 0 || draftDocMutation.isPending || createDocMutation.isPending} onClick={handleSummarizeToDoc}><Download size={14} /> {draftDocMutation.isPending ? "Drafting" : "Summarize to Doc"}</Button>}
+            actions={(
+              <div className="flex flex-wrap items-center gap-2">
+                <select value={sessionId} onChange={(event) => setSessionId(event.target.value)} className="h-8 rounded-md border border-[var(--border-default)] bg-[var(--surface-1)] px-2 text-xs text-[var(--text-secondary)] outline-none">
+                  <option value={DEFAULT_COUNCIL_SESSION_ID}>Default session</option>
+                  {(councilSessionsQuery.data ?? []).filter((session) => session.id !== DEFAULT_COUNCIL_SESSION_ID).map((session) => <option key={session.id} value={session.id}>{session.title}</option>)}
+                </select>
+                <Button variant="ghost" size="sm" disabled={createCouncilSessionMutation.isPending} onClick={handleNewSession}>New</Button>
+                <Button variant="secondary" size="sm" disabled={messages.length === 0 || draftDocMutation.isPending || createDocMutation.isPending} onClick={handleSummarizeToDoc}><Download size={14} /> {draftDocMutation.isPending ? "Drafting" : "Summarize to Doc"}</Button>
+              </div>
+            )}
           />
           <CouncilSkillTabs skills={skills} activeSkillId={activeSkillId} onChange={setActiveSkillId} />
         </div>
       )}
-      composer={<AgentComposer value={chatInput} onChange={handleComposerChange} placeholder={activeSkill ? `向 ${activeSkill.shortName} 提问，描述你的决策背景或问题...` : "选择一个 Council Skill 后继续提问..."} ariaLabel="Message Council Skill" showAttach={false} disabled={!activeSkill || sendCouncilMessageMutation.isPending} disabledReason={activeSkill ? "Council Skill is preparing the current response." : "Select a Council Skill to continue."} isBusy={sendCouncilMessageMutation.isPending} busyLabel="Council Skill is analyzing..." error={composerError} onSubmit={handleSubmit} />}
+      composer={<AgentComposer value={chatInput} onChange={handleComposerChange} placeholder={activeSkill ? `向 ${activeSkill.shortName} 提问，描述你的决策背景或问题...` : "选择一个 Council Skill 后继续提问..."} ariaLabel="Message Council Skill" showAttach={false} disabled={!activeSkill || sendCouncilMessageMutation.isPending} disabledReason={activeSkill ? "Council Skill is preparing the current response." : "Select a Council Skill to continue."} isBusy={sendCouncilMessageMutation.isPending} busyLabel="Council Skill is analyzing..." error={composerError} onSubmit={handleSubmit} onRetry={handleSubmit} />}
     >
       {councilHistoryQuery.isLoading && messages.length === 0 && <AgentMessage role="system"><span className="inline-flex items-center gap-2"><Loader2 size={13} className="animate-spin" /> Loading Council history...</span></AgentMessage>}
       {activeSkill && messages.length === 0 ? <AgentMessage role="agent">Hello, I act as an analytical lens focusing on <strong className="font-medium text-[var(--text-primary)]">{activeSkill.description}</strong>.<p className="mt-2 text-[13px] text-[var(--text-tertiary)]">Please share your product or business challenge.</p></AgentMessage> : null}

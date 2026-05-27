@@ -22,6 +22,12 @@ export interface SendAgentMessageResult {
   docPreview?: AgentDocPreview;
 }
 
+export interface AgentSessionSummary {
+  id: string;
+  title: string;
+  updatedAt: string;
+}
+
 export interface ReviseAgentActionPlanInput {
   planId: string;
   summary?: string;
@@ -64,6 +70,16 @@ export async function getAgentSession(sessionId: string): Promise<AgentSessionHi
       skippedDuplicates: (response.executionResult.skippedDuplicates ?? []).filter(isApiDuplicateMatch).map((match) => mapApiDuplicate(match, candidates)),
     } : undefined,
   }
+}
+
+export async function listAgentSessions(): Promise<AgentSessionSummary[]> {
+  const response = await apiClient<{ items: ApiChatSession[] }>("/agent/sessions")
+  return response.items.map((session) => ({ id: session.id, title: session.title, updatedAt: session.updatedAt }))
+}
+
+export async function createAgentSession(): Promise<AgentSessionSummary> {
+  const session = await apiClient<ApiChatSession>("/agent/sessions", { method: "POST" })
+  return { id: session.id, title: session.title, updatedAt: session.updatedAt }
 }
 
 export async function sendAgentMessage(input: SendAgentMessageInput): Promise<SendAgentMessageResult> {

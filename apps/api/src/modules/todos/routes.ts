@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifyReply } from "fastify";
 import type { TodoItem, TodoPriority, TodoStatus } from "@planbee/shared";
+import { appendAuditEvent } from "../../domain/audit.service";
 import { linkDocToTodo, unlinkDocFromTodo } from "../../domain/doc-link.service";
 import type { PlanBeeProductStore } from "../../product-store/product-store";
 import { apiError } from "../../shared/errors";
@@ -9,7 +10,7 @@ import { nowIso } from "../../shared/time";
 
 export function registerTodosRoutes(app: FastifyInstance, productStore: PlanBeeProductStore): void {
   app.get("/", async (request) => {
-    const query = request.query as { search?: string; status?: string; priority?: string; type?: string; createdVia?: string; dueFrom?: string; dueTo?: string };
+    const query = request.query as { search?: string; status?: string; priority?: string; type?: string; createdVia?: string; dueFrom?: string; dueTo?: string; limit?: string; cursor?: string; sort?: string; order?: string };
     const workspaceId = getWorkspaceId(request);
     const search = String(query.search ?? "").toLowerCase();
     const status = splitQueryList(query.status);
@@ -34,7 +35,9 @@ export function registerTodosRoutes(app: FastifyInstance, productStore: PlanBeeP
       const matchesDueTo = !dueTo || (typeof dueTime === "number" && dueTime <= endOfDay(dueTo).getTime());
       return matchesWorkspace && matchesSearch && matchesStatus && matchesPriority && matchesType && matchesCreatedVia && matchesDueFrom && matchesDueTo && !todo.deletedAt;
     });
-    return { items: todos, total: todos.length };
+    const sorted = sortTodos(todos, query.sort, query.order);
+    const page = paginate(sorted, query.limit, query.cursor);
+    return { items: page.items, total: todos.length, nextCursor: page.nextCursor };
   });
 
   app.post("/", async (request, reply) => {
@@ -62,6 +65,7 @@ export function registerTodosRoutes(app: FastifyInstance, productStore: PlanBeeP
       updatedAt: now,
     };
     productStore.todos.set(todo.id, todo);
+    appendAuditEvent(productStore, { workspaceId, eventType: "todo_created", targetType: "todo", targetId: todo.id, payload: { after: todo } });
     reply.status(201).send(todo);
   });
 
@@ -97,6 +101,7 @@ export function registerTodosRoutes(app: FastifyInstance, productStore: PlanBeeP
       updatedAt: nowIso(),
     };
     productStore.todos.set(updated.id, updated);
+    appendAuditEvent(productStore, { workspaceId, eventType: "todo_updated", targetType: "todo", targetId: updated.id, payload: { before: todo, after: updated } });
     return updated;
   });
 
@@ -123,7 +128,8 @@ export function registerTodosRoutes(app: FastifyInstance, productStore: PlanBeeP
       return;
     }
 
-    const result = linkDocToTodo(productStore, getWorkspaceId(request), docId, todoId);
+    const workspaceId = getWorkspaceId(request);
+    const result = linkDocToTodo(productStore, workspaceId, docId, todoId);
     if (result.status === "todo_not_found") {
       reply.status(404).send(apiError("TODO_NOT_FOUND", "Todo not found"));
       return;
@@ -132,12 +138,14 @@ export function registerTodosRoutes(app: FastifyInstance, productStore: PlanBeeP
       reply.status(404).send(apiError("DOC_NOT_FOUND", "Doc not found"));
       return;
     }
+    appendAuditEvent(productStore, { workspaceId, eventType: "todo_doc_linked", targetType: "todo", targetId: result.todo.id, payload: { docId } });
     return result.todo;
   });
 
   app.delete("/:todoId/link-doc/:docId", async (request, reply) => {
     const { todoId, docId } = request.params as { todoId: string; docId: string };
-    const result = unlinkDocFromTodo(productStore, getWorkspaceId(request), docId, todoId);
+    const workspaceId = getWorkspaceId(request);
+    const result = unlinkDocFromTodo(productStore, workspaceId, docId, todoId);
     if (result.status === "todo_not_found") {
       reply.status(404).send(apiError("TODO_NOT_FOUND", "Todo not found"));
       return;
@@ -146,6 +154,7 @@ export function registerTodosRoutes(app: FastifyInstance, productStore: PlanBeeP
       reply.status(404).send(apiError("DOC_NOT_FOUND", "Doc not found"));
       return;
     }
+    appendAuditEvent(productStore, { workspaceId, eventType: "todo_doc_unlinked", targetType: "todo", targetId: result.todo.id, payload: { docId } });
     return result.todo;
   });
 }
@@ -169,6 +178,31 @@ function endOfDay(date: Date): Date {
   return end;
 }
 
+function sortTodos(todos: TodoItem[], sort: string | undefined, order: string | undefined): TodoItem[] {
+  const direction = order === "asc" ? 1 : -1;
+  const field = sort === "createdAt" || sort === "updatedAt" || sort === "dueAt" || sort === "priority" || sort === "title" ? sort : "updatedAt";
+  return [...todos].sort((left, right) => {
+    if (field === "priority") return direction * (priorityRank(left.priority) - priorityRank(right.priority));
+    if (field === "title") return direction * left.title.localeCompare(right.title);
+    const leftTime = left[field] ? new Date(left[field]).getTime() : 0;
+    const rightTime = right[field] ? new Date(right[field]).getTime() : 0;
+    return direction * (leftTime - rightTime);
+  });
+}
+
+function priorityRank(priority: TodoPriority): number {
+  return { P1: 1, P2: 2, P3: 3, P4: 4 }[priority];
+}
+
+function paginate<T extends { id: string }>(items: T[], limitValue: string | undefined, cursor: string | undefined): { items: T[]; nextCursor?: string } {
+  const parsedLimit = Number(limitValue);
+  const limit = Number.isFinite(parsedLimit) && parsedLimit > 0 ? Math.min(Math.floor(parsedLimit), 100) : items.length;
+  const startIndex = cursor ? Math.max(items.findIndex((item) => item.id === cursor) + 1, 0) : 0;
+  const pageItems = items.slice(startIndex, startIndex + limit);
+  const nextItem = items[startIndex + limit];
+  return { items: pageItems, nextCursor: nextItem?.id };
+}
+
 function updateTodoStatus(productStore: PlanBeeProductStore, workspaceId: string, todoId: string, status: TodoStatus, reply: FastifyReply): TodoItem | undefined {
   const todo = productStore.todos.get(todoId);
   if (!todo || todo.deletedAt || todo.workspaceId !== workspaceId) {
@@ -184,5 +218,6 @@ function updateTodoStatus(productStore: PlanBeeProductStore, workspaceId: string
     updatedAt: now,
   };
   productStore.todos.set(todo.id, updated);
+  appendAuditEvent(productStore, { workspaceId, eventType: status === "done" ? "todo_completed" : "todo_archived", targetType: "todo", targetId: updated.id, payload: { before: todo, after: updated } });
   return updated;
 }

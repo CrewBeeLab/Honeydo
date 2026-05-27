@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import type { MarkdownDocument, MarkdownDocumentSourceType } from "@planbee/shared";
+import { appendAuditEvent } from "../../domain/audit.service";
 import type { PlanBeeProductStore } from "../../product-store/product-store";
 import { linkDocToTodo, syncTodoDocLinks, unlinkDocFromTodo } from "../../domain/doc-link.service";
 import { apiError } from "../../shared/errors";
@@ -9,9 +10,16 @@ import { nowIso } from "../../shared/time";
 
 export function registerDocsRoutes(app: FastifyInstance, productStore: PlanBeeProductStore): void {
   app.get("/", async (request) => {
+    const query = request.query as { search?: string; limit?: string; cursor?: string; sort?: string; order?: string };
     const workspaceId = getWorkspaceId(request);
-    const docs = Array.from(productStore.docs.values()).filter((doc) => !doc.deletedAt && doc.workspaceId === workspaceId);
-    return { items: docs, total: docs.length };
+    const search = String(query.search ?? "").trim().toLowerCase();
+    const docs = Array.from(productStore.docs.values()).filter((doc) => {
+      const haystack = [doc.title, doc.content, doc.sourceType, ...(doc.tags ?? [])].join("\n").toLowerCase();
+      return !doc.deletedAt && doc.workspaceId === workspaceId && (!search || haystack.includes(search));
+    });
+    const sorted = sortDocs(docs, query.sort, query.order);
+    const page = paginate(sorted, query.limit, query.cursor);
+    return { items: page.items, total: docs.length, nextCursor: page.nextCursor };
   });
 
   app.post("/", async (request, reply) => {
@@ -36,6 +44,7 @@ export function registerDocsRoutes(app: FastifyInstance, productStore: PlanBeePr
     };
     productStore.docs.set(doc.id, doc);
     syncTodoDocLinks(productStore, workspaceId, doc.id, doc.linkedTodoIds);
+    appendAuditEvent(productStore, { workspaceId, eventType: "doc_created", targetType: "doc", targetId: doc.id, payload: { after: doc } });
     reply.status(201).send(doc);
   });
 
@@ -62,6 +71,7 @@ export function registerDocsRoutes(app: FastifyInstance, productStore: PlanBeePr
     const updated = { ...doc, ...body, id: doc.id, updatedAt: nowIso() };
     productStore.docs.set(doc.id, updated);
     if (body.linkedTodoIds) syncTodoDocLinks(productStore, workspaceId, doc.id, updated.linkedTodoIds);
+    appendAuditEvent(productStore, { workspaceId, eventType: "doc_updated", targetType: "doc", targetId: updated.id, payload: { before: doc, after: updated } });
     return updated;
   });
 
@@ -75,6 +85,7 @@ export function registerDocsRoutes(app: FastifyInstance, productStore: PlanBeePr
     }
     const archived = { ...doc, deletedAt: nowIso(), updatedAt: nowIso() };
     productStore.docs.set(doc.id, archived);
+    appendAuditEvent(productStore, { workspaceId, eventType: "doc_archived", targetType: "doc", targetId: archived.id, payload: { before: doc, after: archived } });
     return archived;
   });
 
@@ -107,6 +118,7 @@ export function registerDocsRoutes(app: FastifyInstance, productStore: PlanBeePr
     };
     productStore.docs.set(doc.id, doc);
     syncTodoDocLinks(productStore, workspaceId, doc.id, doc.linkedTodoIds);
+    appendAuditEvent(productStore, { workspaceId, eventType: "doc_created_from_chat", targetType: "doc", targetId: doc.id, payload: { after: doc } });
     reply.status(201).send(doc);
   });
 
@@ -133,6 +145,7 @@ export function registerDocsRoutes(app: FastifyInstance, productStore: PlanBeePr
       reply.status(404).send(apiError("TODO_NOT_FOUND", "Todo not found"));
       return;
     }
+    appendAuditEvent(productStore, { workspaceId, eventType: "doc_todo_linked", targetType: "doc", targetId: result.doc.id, payload: { todoId } });
     return result.doc;
   });
 
@@ -153,6 +166,25 @@ export function registerDocsRoutes(app: FastifyInstance, productStore: PlanBeePr
       reply.status(404).send(apiError("TODO_NOT_FOUND", "Todo not found"));
       return;
     }
+    appendAuditEvent(productStore, { workspaceId, eventType: "doc_todo_unlinked", targetType: "doc", targetId: result.doc.id, payload: { todoId } });
     return result.doc;
   });
+}
+
+function sortDocs(docs: MarkdownDocument[], sort: string | undefined, order: string | undefined): MarkdownDocument[] {
+  const direction = order === "asc" ? 1 : -1;
+  const field = sort === "createdAt" || sort === "updatedAt" || sort === "title" ? sort : "updatedAt";
+  return [...docs].sort((left, right) => {
+    if (field === "title") return direction * left.title.localeCompare(right.title);
+    return direction * (new Date(left[field]).getTime() - new Date(right[field]).getTime());
+  });
+}
+
+function paginate<T extends { id: string }>(items: T[], limitValue: string | undefined, cursor: string | undefined): { items: T[]; nextCursor?: string } {
+  const parsedLimit = Number(limitValue);
+  const limit = Number.isFinite(parsedLimit) && parsedLimit > 0 ? Math.min(Math.floor(parsedLimit), 100) : items.length;
+  const startIndex = cursor ? Math.max(items.findIndex((item) => item.id === cursor) + 1, 0) : 0;
+  const pageItems = items.slice(startIndex, startIndex + limit);
+  const nextItem = items[startIndex + limit];
+  return { items: pageItems, nextCursor: nextItem?.id };
 }

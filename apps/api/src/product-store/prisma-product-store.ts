@@ -2,12 +2,12 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { Prisma, PrismaClient } from "@planbee/db";
 import type { AgentAction, AgentActionPlan, AgentActionPlanStatus, AdvisorSkill, ChatMessage, ChatRole, ChatSession, MarkdownDocument, MarkdownDocumentSourceType, MessageType, TodoCreatedVia, TodoItem, TodoPriority, TodoStatus, AgentBehaviorConfig, PriorityConfig, TypeConfig } from "@planbee/shared";
 import { createDefaultAgentBehavior, createDefaultCouncilSkills, createDefaultPriorities, createDefaultTypes } from "../modules/settings/settings-state";
-import type { PlanBeeProductStore } from "./product-store";
+import type { AuditEventRecord, DedupeFeedbackRecord, PlanBeeProductStore } from "./product-store";
 
 const DEFAULT_DATABASE_URL = "postgresql://planbee:planbee@localhost:15432/planbee";
 
-type PrismaWriter = Pick<PrismaClient, "advisorSkill" | "agentAction" | "agentActionPlan" | "agentBehaviorConfig" | "chatMessage" | "chatSession" | "documentTodoLink" | "markdownDocument" | "priorityConfig" | "todoItem" | "typeConfig">;
-type PersistKind = "todo" | "doc" | "actionPlan" | "chatSession" | "chatMessage" | "skill" | "priority" | "type" | "agentBehavior";
+type PrismaWriter = Pick<PrismaClient, "advisorSkill" | "agentAction" | "agentActionPlan" | "agentBehaviorConfig" | "auditLog" | "chatMessage" | "chatSession" | "dedupeMatch" | "documentTodoLink" | "markdownDocument" | "priorityConfig" | "todoItem" | "typeConfig">;
+type PersistKind = "todo" | "doc" | "actionPlan" | "chatSession" | "chatMessage" | "skill" | "priority" | "type" | "agentBehavior" | "auditLog" | "dedupeFeedback";
 
 interface PrismaBackedStore extends PlanBeeProductStore {
   flush: () => Promise<void>;
@@ -42,6 +42,8 @@ export async function createPrismaProductStore(databaseUrl = requireDatabaseUrl(
     priorities: new PersistedMap((await prisma.priorityConfig.findMany()).map((row) => [row.code, mapPriorityFromPrisma(row)]), "priority", writer, schedule),
     types: new PersistedMap((await prisma.typeConfig.findMany()).map((row) => [row.id, mapTypeFromPrisma(row)]), "type", writer, schedule),
     agentBehavior: new PersistedMap((await prisma.agentBehaviorConfig.findMany()).map((row) => [row.workspaceId, mapAgentBehaviorFromPrisma(row)]), "agentBehavior", writer, schedule),
+    auditLogs: new PersistedMap((await prisma.auditLog.findMany()).map((row) => [row.id, mapAuditFromPrisma(row)]), "auditLog", writer, schedule),
+    dedupeFeedback: new PersistedMap((await prisma.dedupeMatch.findMany()).map((row) => [row.id, mapDedupeFeedbackFromPrisma(row)]), "dedupeFeedback", writer, schedule),
     flush: async () => {
       while (pendingWrites.size > 0) {
         await Promise.all(Array.from(pendingWrites));
@@ -124,6 +126,12 @@ async function persistValue(writer: PrismaWriter, kind: PersistKind, value: unkn
     case "agentBehavior":
       await upsertAgentBehavior(writer, value as AgentBehaviorConfig);
       return;
+    case "auditLog":
+      await upsertAuditLog(writer, value as AuditEventRecord);
+      return;
+    case "dedupeFeedback":
+      await upsertDedupeFeedback(writer, value as DedupeFeedbackRecord);
+      return;
   }
 }
 
@@ -132,6 +140,8 @@ async function deleteValue(writer: PrismaWriter, kind: PersistKind, id: string):
   if (kind === "priority") await writer.priorityConfig.deleteMany({ where: { code: id } });
   if (kind === "type") await writer.typeConfig.deleteMany({ where: { id } });
   if (kind === "agentBehavior") await writer.agentBehaviorConfig.deleteMany({ where: { workspaceId: id } });
+  if (kind === "auditLog") await writer.auditLog.deleteMany({ where: { id } });
+  if (kind === "dedupeFeedback") await writer.dedupeMatch.deleteMany({ where: { id } });
 }
 
 async function upsertTodo(writer: PrismaWriter, todo: TodoItem): Promise<void> {
@@ -311,6 +321,49 @@ async function upsertAgentBehavior(writer: PrismaWriter, behavior: AgentBehavior
   });
 }
 
+async function upsertAuditLog(writer: PrismaWriter, event: AuditEventRecord): Promise<void> {
+  await writer.auditLog.upsert({
+    where: { id: event.id },
+    create: { id: event.id, workspaceId: event.workspaceId, eventType: event.eventType, targetType: event.targetType, targetId: event.targetId, payload: toJsonObject({ actorType: event.actorType, ...(event.payload ?? {}) }), createdAt: toDate(event.createdAt) ?? new Date() },
+    update: { workspaceId: event.workspaceId, eventType: event.eventType, targetType: event.targetType, targetId: event.targetId, payload: toJsonObject({ actorType: event.actorType, ...(event.payload ?? {}) }), createdAt: toDate(event.createdAt) ?? new Date() },
+  });
+}
+
+async function upsertDedupeFeedback(writer: PrismaWriter, record: DedupeFeedbackRecord): Promise<void> {
+  await writer.dedupeMatch.upsert({
+    where: { id: record.id },
+    create: {
+      id: record.id,
+      workspaceId: record.workspaceId,
+      candidateHash: record.candidateHash,
+      candidatePayload: toJsonObject(record.candidatePayload),
+      existingTodoId: record.existingTodoId,
+      similarity: record.similarity === undefined ? undefined : new Prisma.Decimal(record.similarity),
+      reason: record.reason,
+      matchedFields: toJsonArray(record.matchedFields),
+      suggestedAction: record.suggestedAction,
+      userDecision: record.userDecision,
+      actionPlanId: record.actionPlanId,
+      createdAt: toDate(record.createdAt) ?? new Date(),
+      decidedAt: toDate(record.decidedAt),
+    },
+    update: {
+      workspaceId: record.workspaceId,
+      candidateHash: record.candidateHash,
+      candidatePayload: toJsonObject(record.candidatePayload),
+      existingTodoId: record.existingTodoId,
+      similarity: record.similarity === undefined ? undefined : new Prisma.Decimal(record.similarity),
+      reason: record.reason,
+      matchedFields: toJsonArray(record.matchedFields),
+      suggestedAction: record.suggestedAction,
+      userDecision: record.userDecision,
+      actionPlanId: record.actionPlanId,
+      createdAt: toDate(record.createdAt) ?? new Date(),
+      decidedAt: toDate(record.decidedAt),
+    },
+  });
+}
+
 function mapTodoFromPrisma(row: Prisma.TodoItemGetPayload<object>, linkedDocIds: string[]): TodoItem {
   return {
     id: row.id,
@@ -374,6 +427,16 @@ function mapTypeFromPrisma(row: Prisma.TypeConfigGetPayload<object>): TypeConfig
 
 function mapAgentBehaviorFromPrisma(row: Prisma.AgentBehaviorConfigGetPayload<object>): AgentBehaviorConfig {
   return { id: row.id, workspaceId: row.workspaceId, dedupeThreshold: Number(row.dedupeThreshold), writeConfirmationRequired: true, deleteSecondConfirm: row.deleteSecondConfirm };
+}
+
+function mapAuditFromPrisma(row: Prisma.AuditLogGetPayload<object>): AuditEventRecord {
+  const payload = toOptionalRecord(row.payload);
+  const actorType = payload?.actorType === "agent" || payload?.actorType === "service" || payload?.actorType === "user" ? payload.actorType : "service";
+  return { id: row.id, workspaceId: row.workspaceId, actorType, eventType: row.eventType, targetType: row.targetType ?? undefined, targetId: row.targetId ?? undefined, payload, createdAt: row.createdAt.toISOString() };
+}
+
+function mapDedupeFeedbackFromPrisma(row: Prisma.DedupeMatchGetPayload<object>): DedupeFeedbackRecord {
+  return { id: row.id, workspaceId: row.workspaceId, candidateHash: row.candidateHash, candidatePayload: toRecord(row.candidatePayload), existingTodoId: row.existingTodoId ?? undefined, similarity: row.similarity ? Number(row.similarity) : undefined, reason: row.reason ?? undefined, matchedFields: toStringArray(row.matchedFields), suggestedAction: toSuggestedAction(row.suggestedAction), userDecision: toUserDecision(row.userDecision), actionPlanId: row.actionPlanId ?? undefined, createdAt: row.createdAt.toISOString(), decidedAt: toIso(row.decidedAt) };
 }
 
 async function seedPrismaDefaults(prisma: PrismaClient): Promise<void> {
@@ -503,4 +566,12 @@ function toChatRole(value: string): ChatRole {
 
 function toMessageType(value: string): MessageType {
   return value === "text" || value === "understanding" || value === "candidate" || value === "duplicate" || value === "confirmation" || value === "execution_result" || value === "doc_preview" || value === "skill_response" ? value : "text";
+}
+
+function toSuggestedAction(value: string): DedupeFeedbackRecord["suggestedAction"] {
+  return value === "skip" || value === "merge" || value === "create_new" || value === "ask_user" ? value : "ask_user";
+}
+
+function toUserDecision(value: string | null): DedupeFeedbackRecord["userDecision"] | undefined {
+  return value === "skip" || value === "create_new" || value === "edit" ? value : undefined;
 }
