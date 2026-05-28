@@ -45,7 +45,7 @@ export function registerInternalAgentToolsRoutes(app: FastifyInstance, productSt
   });
 
   app.post("/dedupe.check", async (request) => {
-    return checkTodoDuplicatesForAgent(productStore, { ...(request.body as { candidate?: { title?: string; description?: string; sourceRawText?: string; dueAt?: string; priority?: string; type?: string; links?: Array<{ title?: string; url?: string }> } }), workspaceId: getWorkspaceId(request) });
+    return await checkTodoDuplicatesForAgent(productStore, { ...(request.body as { candidate?: { title?: string; description?: string; sourceRawText?: string; dueAt?: string; priority?: string; type?: string; links?: Array<{ title?: string; url?: string }> } }), workspaceId: getWorkspaceId(request) });
   });
 
   app.post("/action_plans.create", async (request, reply) => {

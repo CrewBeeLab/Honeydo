@@ -1,12 +1,14 @@
 import { PrismaPg } from "@prisma/adapter-pg";
 import { Prisma, PrismaClient } from "@planbee/db";
-import type { AgentAction, AgentActionPlan, AgentActionPlanStatus, AdvisorSkill, ChatMessage, ChatRole, ChatSession, MarkdownDocument, MarkdownDocumentSourceType, MessageType, TodoCreatedVia, TodoItem, TodoPriority, TodoStatus, AgentBehaviorConfig, PriorityConfig, TypeConfig } from "@planbee/shared";
+import type { AgentAction, AgentActionPlan, AgentActionPlanStatus, AdvisorSkill, ChatMessage, ChatRole, ChatSession, DuplicateMatch, MarkdownDocument, MarkdownDocumentSourceType, MessageType, TodoCreatedVia, TodoItem, TodoPriority, TodoStatus, AgentBehaviorConfig, PriorityConfig, TypeConfig } from "@planbee/shared";
+import type { DedupeCandidateInput, DedupeOptions } from "../domain/dedupe.service";
+import { buildTodoEmbeddingText, generateTodoEmbedding, toPgVectorLiteral } from "../domain/embedding.service";
 import { createDefaultAgentBehavior, createDefaultCouncilSkills, createDefaultPriorities, createDefaultTypes } from "../modules/settings/settings-state";
 import type { AuditEventRecord, DedupeFeedbackRecord, PlanBeeProductStore } from "./product-store";
 
 const DEFAULT_DATABASE_URL = "postgresql://planbee:planbee@localhost:15432/planbee";
 
-type PrismaWriter = Pick<PrismaClient, "advisorSkill" | "agentAction" | "agentActionPlan" | "agentBehaviorConfig" | "auditLog" | "chatMessage" | "chatSession" | "dedupeMatch" | "documentTodoLink" | "markdownDocument" | "priorityConfig" | "todoItem" | "typeConfig">;
+type PrismaWriter = Pick<PrismaClient, "$executeRawUnsafe" | "$queryRawUnsafe" | "advisorSkill" | "agentAction" | "agentActionPlan" | "agentBehaviorConfig" | "auditLog" | "chatMessage" | "chatSession" | "dedupeMatch" | "documentTodoLink" | "markdownDocument" | "priorityConfig" | "todoItem" | "typeConfig">;
 type PersistKind = "todo" | "doc" | "actionPlan" | "chatSession" | "chatMessage" | "skill" | "priority" | "type" | "agentBehavior" | "auditLog" | "dedupeFeedback";
 
 interface PrismaBackedStore extends PlanBeeProductStore {
@@ -44,6 +46,7 @@ export async function createPrismaProductStore(databaseUrl = requireDatabaseUrl(
     agentBehavior: new PersistedMap((await prisma.agentBehaviorConfig.findMany()).map((row) => [row.workspaceId, mapAgentBehaviorFromPrisma(row)]), "agentBehavior", writer, schedule),
     auditLogs: new PersistedMap((await prisma.auditLog.findMany()).map((row) => [row.id, mapAuditFromPrisma(row)]), "auditLog", writer, schedule),
     dedupeFeedback: new PersistedMap((await prisma.dedupeMatch.findMany()).map((row) => [row.id, mapDedupeFeedbackFromPrisma(row)]), "dedupeFeedback", writer, schedule),
+    findSemanticTodoDuplicates: async (candidate, options) => findSemanticTodoDuplicates(prisma, store, candidate, options),
     flush: async () => {
       while (pendingWrites.size > 0) {
         await Promise.all(Array.from(pendingWrites));
@@ -193,6 +196,7 @@ async function upsertTodo(writer: PrismaWriter, todo: TodoItem): Promise<void> {
   if (todo.linkedDocIds.length > 0) {
     await writer.documentTodoLink.createMany({ data: todo.linkedDocIds.map((docId) => ({ workspaceId: todo.workspaceId, todoId: todo.id, docId })), skipDuplicates: true });
   }
+  await tryPersistTodoEmbedding(writer, todo);
 }
 
 async function upsertDoc(writer: PrismaWriter, doc: MarkdownDocument): Promise<void> {
@@ -362,6 +366,68 @@ async function upsertDedupeFeedback(writer: PrismaWriter, record: DedupeFeedback
       decidedAt: toDate(record.decidedAt),
     },
   });
+}
+
+async function tryPersistTodoEmbedding(writer: PrismaWriter, todo: TodoItem): Promise<void> {
+  const embeddingText = buildTodoEmbeddingText(todo).trim();
+  if (!embeddingText) {
+    await writer.$executeRawUnsafe('UPDATE "TodoItem" SET "embedding" = NULL WHERE "id" = $1', todo.id);
+    return;
+  }
+
+  const vectorLiteral = toPgVectorLiteral(generateTodoEmbedding(todo));
+  await writer.$executeRawUnsafe('UPDATE "TodoItem" SET "embedding" = $1::vector WHERE "id" = $2', vectorLiteral, todo.id);
+}
+
+interface SemanticDuplicateRow {
+  id: string;
+  title: string;
+  similarity: number | string | Prisma.Decimal;
+}
+
+async function findSemanticTodoDuplicates(writer: PrismaWriter, store: PlanBeeProductStore, candidate: DedupeCandidateInput, options: DedupeOptions = {}): Promise<DuplicateMatch[]> {
+  const embeddingText = buildTodoEmbeddingText(candidate).trim();
+  if (!embeddingText) return [];
+
+  const threshold = clampSemanticThreshold(options.threshold ?? 0.82);
+  const vectorLiteral = toPgVectorLiteral(generateTodoEmbedding(candidate));
+  const rows = await writer.$queryRawUnsafe<SemanticDuplicateRow[]>(
+    `SELECT "id", "title", 1 - ("embedding" <=> $1::vector) AS "similarity"
+     FROM "TodoItem"
+     WHERE ($2::text IS NULL OR "workspaceId" = $2)
+       AND "deletedAt" IS NULL
+       AND ($3::boolean OR "status" <> 'archived')
+       AND "embedding" IS NOT NULL
+       AND 1 - ("embedding" <=> $1::vector) >= $4
+     ORDER BY "embedding" <=> $1::vector ASC
+     LIMIT 5`,
+    vectorLiteral,
+    options.workspaceId ?? null,
+    options.includeArchived ?? false,
+    threshold,
+  );
+
+  return rows.map((row) => {
+    const similarity = roundSemanticSimilarity(Number(row.similarity));
+    const cachedTodo = store.todos.get(row.id);
+    return {
+      existingTodoId: row.id,
+      existingTitle: cachedTodo?.title ?? row.title,
+      similarity,
+      reason: similarity >= 0.96 ? "pgvector 语义向量高度一致，需用户确认是否重复。" : "pgvector 语义向量相似，建议人工确认是否重复。",
+      matchedFields: ["semantic_embedding"],
+      suggestedAction: "ask_user" as const,
+    };
+  });
+}
+
+function clampSemanticThreshold(value: number): number {
+  if (!Number.isFinite(value)) return 0.82;
+  return Math.min(0.99, Math.max(0.1, value));
+}
+
+function roundSemanticSimilarity(value: number): number {
+  return Math.round(value * 100) / 100;
 }
 
 function mapTodoFromPrisma(row: Prisma.TodoItemGetPayload<object>, linkedDocIds: string[]): TodoItem {

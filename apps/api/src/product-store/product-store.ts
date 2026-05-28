@@ -1,4 +1,5 @@
-import type { AgentActionPlan, AdvisorSkill, ChatMessage, ChatSession, MarkdownDocument, TodoItem, PriorityConfig, TypeConfig, AgentBehaviorConfig } from "@planbee/shared";
+import type { AgentActionPlan, AdvisorSkill, ChatMessage, ChatSession, MarkdownDocument, TodoItem, PriorityConfig, TypeConfig, AgentBehaviorConfig, DuplicateMatch } from "@planbee/shared";
+import type { DedupeCandidateInput, DedupeOptions } from "../domain/dedupe.service";
 
 export interface AuditEventRecord {
   id: string;
@@ -39,6 +40,7 @@ export interface PlanBeeProductStore {
   agentBehavior: Map<string, AgentBehaviorConfig>;
   auditLogs: Map<string, AuditEventRecord>;
   dedupeFeedback: Map<string, DedupeFeedbackRecord>;
+  findSemanticTodoDuplicates?: (candidate: DedupeCandidateInput, options?: DedupeOptions) => Promise<DuplicateMatch[]>;
   flush?: () => Promise<void>;
   transaction?: <T>(work: () => T | Promise<T>) => Promise<T>;
   close?: () => Promise<void>;

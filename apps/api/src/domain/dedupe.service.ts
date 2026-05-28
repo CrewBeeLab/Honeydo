@@ -54,6 +54,36 @@ export function findTodoDuplicateMatches(productStore: PlanBeeProductStore, cand
     }));
 }
 
+export async function findTodoDuplicateMatchesWithSemanticFallback(productStore: PlanBeeProductStore, candidate: DedupeCandidateInput, options: DedupeOptions = {}): Promise<DuplicateMatch[]> {
+  if (!productStore.findSemanticTodoDuplicates) return findTodoDuplicateMatches(productStore, candidate, options);
+
+  try {
+    const semanticMatches = await productStore.findSemanticTodoDuplicates(candidate, options);
+    const lexicalMatches = findTodoDuplicateMatches(productStore, candidate, options);
+    return mergeDuplicateMatches(semanticMatches, lexicalMatches, clampSimilarity(options.threshold ?? DEFAULT_DEDUPE_THRESHOLD));
+  } catch {
+    return findTodoDuplicateMatches(productStore, candidate, options);
+  }
+}
+
+function mergeDuplicateMatches(primary: DuplicateMatch[], fallback: DuplicateMatch[], threshold: number): DuplicateMatch[] {
+  const merged = new Map<string, DuplicateMatch>();
+  for (const match of [...fallback, ...primary]) {
+    const current = merged.get(match.existingTodoId);
+    if (!current || match.similarity > current.similarity) {
+      merged.set(match.existingTodoId, {
+        ...match,
+        similarity: roundSimilarity(match.similarity),
+        matchedFields: Array.from(new Set([...(current?.matchedFields ?? []), ...(match.matchedFields ?? [])])),
+      });
+    }
+  }
+  return Array.from(merged.values())
+    .filter((match) => match.similarity >= threshold)
+    .sort((left, right) => right.similarity - left.similarity)
+    .slice(0, 5);
+}
+
 function scoreDuplicateCandidate(candidate: DedupeCandidateInput, candidateText: string, todo: { title: string; description?: string; sourceRawText?: string; type?: string; priority?: string; dueAt?: string; links?: Array<{ title: string; url: string }> }): { similarity: number; matchedFields: string[] } {
   const todoText = joinSearchText(todo.title, todo.description, todo.sourceRawText);
   const titleScore = textSimilarity(candidate.title ?? "", todo.title);

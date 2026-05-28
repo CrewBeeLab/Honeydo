@@ -1,7 +1,7 @@
 import type { DuplicateMatch, TodoCandidate } from "@planbee/shared";
 import { createActionPlan } from "../../domain/action-plan.service";
 import type { PlanBeeProductStore } from "../../product-store/product-store";
-import { extractTodoCandidatesFromMessage } from "./todo-candidate-extraction";
+import { extractTodoCandidatesFromMessageWithSemanticFallback } from "./todo-candidate-extraction";
 
 export interface TodoCandidateActionPlanResponse {
   response: {
@@ -17,8 +17,8 @@ export interface TodoCandidateActionPlanResponse {
   };
 }
 
-export function createTodoCandidateActionPlanResponse(productStore: PlanBeeProductStore, workspaceId: string, sessionId: string, sourceRawText: string): TodoCandidateActionPlanResponse {
-  const candidates = extractTodoCandidatesFromMessage(productStore, workspaceId, sourceRawText);
+export async function createTodoCandidateActionPlanResponse(productStore: PlanBeeProductStore, workspaceId: string, sessionId: string, sourceRawText: string): Promise<TodoCandidateActionPlanResponse> {
+  const candidates = await extractTodoCandidatesFromMessageWithSemanticFallback(productStore, workspaceId, sourceRawText);
   const creatableCandidates = candidates.filter((candidate) => (candidate.duplicateMatches?.length ?? 0) === 0);
   const duplicateMatches = candidates.flatMap((candidate) => candidate.duplicateMatches ?? []);
   const plan = createActionPlan(productStore, {

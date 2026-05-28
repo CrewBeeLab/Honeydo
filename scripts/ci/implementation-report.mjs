@@ -26,7 +26,7 @@ const report = {
   git: { clean: gitStatus.stdout.length === 0, status: gitStatus.stdout },
   openGaps: [
     "Settings Web page is not yet wired to Settings API.",
-    "Dedupe is still exact-title based, not semantic vector dedupe.",
+    "Provider-backed embeddings and pgvector index tuning are not yet wired beyond the deterministic local embedding MVP.",
     "Council chat is still scaffolded beyond skill loading/disclaimer.",
     "Helm chart is a skeleton; preview uses local dev services plus Docker Compose dependencies.",
     "Full Playwright E2E is not yet installed; preview smoke is HTTP-level.",

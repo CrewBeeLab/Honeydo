@@ -47,7 +47,7 @@ export function registerAgentRoutes(app: FastifyInstance, productStore: PlanBeeP
   });
 }
 
-function createPendingTodoPlanFromAgentMessage(productStore: PlanBeeProductStore, sessionId: string, request: FastifyRequest, reply: FastifyReply): void {
+async function createPendingTodoPlanFromAgentMessage(productStore: PlanBeeProductStore, sessionId: string, request: FastifyRequest, reply: FastifyReply): Promise<void> {
   const body = request.body as { message?: string };
   const workspaceId = getWorkspaceId(request);
   const sourceRawText = body.message?.trim() || "未命名待办";
@@ -78,7 +78,7 @@ function createPendingTodoPlanFromAgentMessage(productStore: PlanBeeProductStore
     return;
   }
 
-  const candidatePlan = createTodoCandidateActionPlanResponse(productStore, workspaceId, sessionId, sourceRawText);
+  const candidatePlan = await createTodoCandidateActionPlanResponse(productStore, workspaceId, sessionId, sourceRawText);
   appendChatMessage(productStore, { sessionId, role: "agent", content: candidatePlan.response.reply, messageType: "candidate", payload: candidatePlan.chatPayload });
   reply.send(candidatePlan.response);
 }

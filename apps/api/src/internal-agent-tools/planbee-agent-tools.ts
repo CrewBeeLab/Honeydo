@@ -1,6 +1,6 @@
 import { createActionPlan } from "../domain/action-plan.service";
 import type { AgentActionPlan, CreateActionPlanInput, TodoItem } from "@planbee/shared";
-import { findTodoDuplicateMatches, textSimilarity } from "../domain/dedupe.service";
+import { findTodoDuplicateMatchesWithSemanticFallback, textSimilarity } from "../domain/dedupe.service";
 import type { PlanBeeProductStore } from "../product-store/product-store";
 import { createTimestampedId } from "../shared/ids";
 import { readAgentBehaviorSettingsFromStore, readSettingsStateFromStore } from "../modules/settings/settings-state";
@@ -49,9 +49,9 @@ export function buildTodoCandidatesFromText(input: { sourceRawText?: string }): 
   };
 }
 
-export function checkTodoDuplicatesForAgent(productStore: PlanBeeProductStore, input: { candidate?: { title?: string; description?: string; sourceRawText?: string; dueAt?: string; priority?: string; type?: string; links?: Array<{ title?: string; url?: string }> }; workspaceId?: string }): Record<string, unknown> {
+export async function checkTodoDuplicatesForAgent(productStore: PlanBeeProductStore, input: { candidate?: { title?: string; description?: string; sourceRawText?: string; dueAt?: string; priority?: string; type?: string; links?: Array<{ title?: string; url?: string }> }; workspaceId?: string }): Promise<Record<string, unknown>> {
   const workspaceId = input.workspaceId ?? "default";
-  const matches = findTodoDuplicateMatches(productStore, input.candidate ?? {}, { threshold: readAgentBehaviorSettingsFromStore(productStore, workspaceId).dedupeThreshold, workspaceId });
+  const matches = await findTodoDuplicateMatchesWithSemanticFallback(productStore, input.candidate ?? {}, { threshold: readAgentBehaviorSettingsFromStore(productStore, workspaceId).dedupeThreshold, workspaceId });
   return { matches };
 }
 
