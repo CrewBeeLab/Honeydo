@@ -38,5 +38,9 @@ export function createInMemoryProductStore(): PlanBeeProductStore {
     agentBehavior: new Map<string, AgentBehaviorConfig>([["default", createDefaultAgentBehavior("default")]]),
     auditLogs: new Map(),
     dedupeFeedback: new Map(),
+    agentRuns: new Map(),
+    agentRunEvents: new Map(),
+    agentToolCalls: new Map(),
+    idempotencyKeys: new Map(),
   };
 }

@@ -130,15 +130,63 @@ model AgentAction {
 }
 
 model AgentRun {
+  id           String   @id
+  workspaceId  String
+  sessionId    String
+  harnessRunId String?
+  beeloopRunId String?
+  agentId      String
+  mode         String
+  status       String
+  actorUserId  String   @default("unknown")
+  input        Json     @default("{}")
+  context      Json?
+  error        String?
+  startedAt    DateTime?
+  completedAt  DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  events        AgentRunEvent[]
+  toolCalls     AgentToolCall[]
+
+  @@index([workspaceId, sessionId])
+  @@index([workspaceId, status])
+  @@index([workspaceId, beeloopRunId])
+}
+
+model AgentRunEvent {
   id          String   @id
   workspaceId String
-  sessionId   String?
-  harnessRunId String?
-  agentId     String
-  mode        String
-  status      String
+  agentRunId  String
+  eventType   String
+  payload     Json     @default("{}")
   createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+
+  agentRun    AgentRun @relation(fields: [agentRunId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, agentRunId, createdAt])
+  @@index([workspaceId, eventType])
+}
+
+model AgentToolCall {
+  id             String   @id
+  workspaceId    String
+  agentRunId     String
+  toolName       String
+  input          Json     @default("{}")
+  output         Json?
+  status         String
+  deniedReason   String?
+  idempotencyKey String   @unique
+  startedAt      DateTime?
+  completedAt    DateTime?
+  createdAt      DateTime @default(now())
+
+  agentRun       AgentRun @relation(fields: [agentRunId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, agentRunId])
+  @@index([workspaceId, toolName])
 }
 
 model DedupeMatch {
@@ -199,4 +247,20 @@ model AuditLog {
   targetId    String?
   payload     Json?
   createdAt   DateTime @default(now())
+}
+
+model IdempotencyKey {
+  key          String   @id
+  workspaceId  String
+  status       String
+  agentRunId   String?
+  toolCallId   String?
+  actionPlanId String?
+  response     Json?
+  createdAt    DateTime @default(now())
+  completedAt  DateTime?
+  expiresAt    DateTime?
+
+  @@index([workspaceId, status])
+  @@index([workspaceId, agentRunId])
 }

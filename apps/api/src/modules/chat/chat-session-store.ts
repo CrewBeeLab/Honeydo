@@ -57,6 +57,7 @@ export interface AppendChatMessageInput {
   content: string;
   messageType: ChatMessage["messageType"];
   payload?: Record<string, unknown>;
+  agentRunId?: string;
 }
 
 export function appendChatMessage(productStore: PlanBeeProductStore, input: AppendChatMessageInput): ChatMessage {
@@ -67,6 +68,7 @@ export function appendChatMessage(productStore: PlanBeeProductStore, input: Appe
     content: input.content,
     messageType: input.messageType,
     payload: input.payload,
+    agentRunId: input.agentRunId,
     createdAt: nowIso(),
   };
   productStore.chatMessages.set(message.id, message);

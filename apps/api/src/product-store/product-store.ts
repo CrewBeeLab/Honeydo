@@ -28,6 +28,63 @@ export interface DedupeFeedbackRecord {
   decidedAt?: string;
 }
 
+export type AgentRunStatus = "queued" | "running" | "completed" | "failed" | "cancelled";
+export type AgentToolCallStatus = "started" | "completed" | "denied" | "failed";
+
+export interface AgentRunRecord {
+  id: string;
+  workspaceId: string;
+  sessionId: string;
+  agentId: string;
+  mode: string;
+  status: AgentRunStatus;
+  actorUserId: string;
+  beeloopRunId?: string;
+  input: Record<string, unknown>;
+  context?: Record<string, unknown>;
+  error?: string;
+  startedAt?: string;
+  completedAt?: string;
+  createdAt: string;
+}
+
+export interface AgentRunEventRecord {
+  id: string;
+  workspaceId: string;
+  agentRunId: string;
+  eventType: string;
+  payload: Record<string, unknown>;
+  createdAt: string;
+}
+
+export interface AgentToolCallRecord {
+  id: string;
+  workspaceId: string;
+  agentRunId: string;
+  toolName: string;
+  input: Record<string, unknown>;
+  output?: Record<string, unknown>;
+  status: AgentToolCallStatus;
+  deniedReason?: string;
+  idempotencyKey: string;
+  startedAt?: string;
+  completedAt?: string;
+  createdAt: string;
+}
+
+export interface IdempotencyKeyRecord {
+  key: string;
+  workspaceId: string;
+  status: "claimed" | "completed" | "failed";
+  agentRunId?: string;
+  toolCallId?: string;
+  actionPlanId?: string;
+  response?: Record<string, unknown>;
+  createdAt: string;
+  completedAt?: string;
+  expiresAt?: string;
+}
+
 export interface PlanBeeProductStore {
   todos: Map<string, TodoItem>;
   docs: Map<string, MarkdownDocument>;
@@ -40,6 +97,10 @@ export interface PlanBeeProductStore {
   agentBehavior: Map<string, AgentBehaviorConfig>;
   auditLogs: Map<string, AuditEventRecord>;
   dedupeFeedback: Map<string, DedupeFeedbackRecord>;
+  agentRuns: Map<string, AgentRunRecord>;
+  agentRunEvents: Map<string, AgentRunEventRecord>;
+  agentToolCalls: Map<string, AgentToolCallRecord>;
+  idempotencyKeys: Map<string, IdempotencyKeyRecord>;
   findSemanticTodoDuplicates?: (candidate: DedupeCandidateInput, options?: DedupeOptions) => Promise<DuplicateMatch[]>;
   flush?: () => Promise<void>;
   transaction?: <T>(work: () => T | Promise<T>) => Promise<T>;

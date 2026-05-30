@@ -17,13 +17,15 @@ export interface TodoCandidateActionPlanResponse {
   };
 }
 
-export async function createTodoCandidateActionPlanResponse(productStore: PlanBeeProductStore, workspaceId: string, sessionId: string, sourceRawText: string): Promise<TodoCandidateActionPlanResponse> {
+export async function createTodoCandidateActionPlanResponse(productStore: PlanBeeProductStore, workspaceId: string, sessionId: string, sourceRawText: string, agentRunId?: string, userMessageId?: string): Promise<TodoCandidateActionPlanResponse> {
   const candidates = await extractTodoCandidatesFromMessageWithSemanticFallback(productStore, workspaceId, sourceRawText);
   const creatableCandidates = candidates.filter((candidate) => (candidate.duplicateMatches?.length ?? 0) === 0);
   const duplicateMatches = candidates.flatMap((candidate) => candidate.duplicateMatches ?? []);
   const plan = createActionPlan(productStore, {
     workspaceId,
     sessionId,
+    agentRunId,
+    userMessageId,
     userMessage: sourceRawText,
     understanding: "我会先从输入中提取候选 Todo，并检查是否与现有事项重复；确认前不会写入数据库。",
     summary: `识别出 ${candidates.length} 条候选待办，其中 ${duplicateMatches.length} 条存在疑似重复。`,

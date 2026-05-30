@@ -1,9 +1,14 @@
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { CreateActionPlanInput } from "@planbee/shared";
 import type { PlanBeeProductStore } from "../product-store/product-store";
+import { appendAuditEvent } from "../domain/audit.service";
 import { apiError } from "../shared/errors";
+import { createTimestampedId } from "../shared/ids";
+import { markIdempotencyKeyCompleted, markIdempotencyKeyFailed } from "../shared/idempotency";
 import { getWorkspaceId } from "../shared/request-context";
+import { nowIso } from "../shared/time";
 import { authorizeAgentToolRequest } from "./tool-request-guard";
+import { getAgentToolContext, type AgentToolContext } from "./tool-context";
 import {
   buildTodoCandidatesFromText,
   checkTodoDuplicatesForAgent,
@@ -16,11 +21,37 @@ import {
   searchTodosForAgent,
 } from "./planbee-agent-tools";
 
+interface ToolRequestState {
+  context: AgentToolContext;
+  toolName: string;
+  toolCallId: string;
+}
+
+const toolRequestStates = new WeakMap<FastifyRequest, ToolRequestState>();
+
 export function registerInternalAgentToolsRoutes(app: FastifyInstance, productStore: PlanBeeProductStore): void {
   app.addHook("preHandler", async (request, reply) => {
-    if (!authorizeAgentToolRequest(request, reply)) {
+    if (!authorizeAgentToolRequest(productStore, request, reply)) {
       return reply;
     }
+    const context = getAgentToolContext(request);
+    const toolName = getToolName(request);
+    const toolCallId = getToolCallId(request) ?? createTimestampedId("tool_call");
+    toolRequestStates.set(request, { context, toolName, toolCallId });
+    appendAuditEvent(productStore, { workspaceId: context.workspaceId, actorType: "agent", eventType: "agent_tool.call.started", targetType: "agent_tool", targetId: toolName, payload: { agentId: context.agentId, agentRunId: context.agentRunId, toolCallId, idempotencyKey: context.idempotencyKey } });
+    recordStartedToolCall(productStore, context, toolName, toolCallId, request.body);
+  });
+
+  app.addHook("onResponse", async (request, reply) => {
+    const state = toolRequestStates.get(request);
+    if (!state) return;
+    const succeeded = reply.statusCode < 400;
+    const response = { statusCode: reply.statusCode, toolName: state.toolName };
+    if (succeeded) markIdempotencyKeyCompleted(productStore, state.context.idempotencyKey, response);
+    else markIdempotencyKeyFailed(productStore, state.context.idempotencyKey, response);
+    appendAuditEvent(productStore, { workspaceId: state.context.workspaceId, actorType: "agent", eventType: succeeded ? "agent_tool.call.completed" : "agent_tool.call.failed", targetType: "agent_tool", targetId: state.toolName, payload: { agentId: state.context.agentId, agentRunId: state.context.agentRunId, toolCallId: state.toolCallId, idempotencyKey: state.context.idempotencyKey, statusCode: reply.statusCode } });
+    updateFinishedToolCall(productStore, state, succeeded, reply.statusCode);
+    await productStore.flush?.();
   });
 
   app.post("/todos.search", async (request) => {
@@ -64,4 +95,36 @@ export function registerInternalAgentToolsRoutes(app: FastifyInstance, productSt
   app.post("/docs.propose_link_todos", async (request) => {
     return proposeTodoLinksForDocument(productStore, request.body as { title?: string; content?: string; limit?: number });
   });
+}
+
+function getToolCallId(request: FastifyRequest): string | undefined {
+  const header = request.headers["x-tool-call-id"];
+  const value = Array.isArray(header) ? header[0] : header;
+  return typeof value === "string" && value.trim() ? value.trim() : undefined;
+}
+
+function getToolName(request: FastifyRequest): string {
+  const path = request.url.split("?")[0] ?? "";
+  return path.split("/").filter(Boolean).at(-1) ?? "unknown";
+}
+
+function recordStartedToolCall(productStore: PlanBeeProductStore, context: AgentToolContext, toolName: string, toolCallId: string, input: unknown): void {
+  if (!context.agentRunId || !productStore.agentRuns.has(context.agentRunId)) return;
+  productStore.agentToolCalls.set(toolCallId, {
+    id: toolCallId,
+    workspaceId: context.workspaceId,
+    agentRunId: context.agentRunId,
+    toolName,
+    input: input && typeof input === "object" && !Array.isArray(input) ? input as Record<string, unknown> : {},
+    status: "started",
+    idempotencyKey: context.idempotencyKey ?? `${context.agentRunId}:${toolCallId}`,
+    startedAt: nowIso(),
+    createdAt: nowIso(),
+  });
+}
+
+function updateFinishedToolCall(productStore: PlanBeeProductStore, state: ToolRequestState, succeeded: boolean, statusCode: number): void {
+  const existing = productStore.agentToolCalls.get(state.toolCallId);
+  if (!existing) return;
+  productStore.agentToolCalls.set(state.toolCallId, { ...existing, status: succeeded ? "completed" : "failed", output: { statusCode }, completedAt: nowIso() });
 }

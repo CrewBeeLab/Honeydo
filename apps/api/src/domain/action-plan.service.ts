@@ -20,6 +20,8 @@ export function createActionPlan(productStore: PlanBeeProductStore, input: Creat
     id: createPlanId(),
     workspaceId: input.workspaceId,
     sessionId: input.sessionId,
+    agentRunId: input.agentRunId,
+    userMessageId: input.userMessageId,
     userMessage: input.userMessage,
     understanding: input.understanding,
     summary: input.summary,

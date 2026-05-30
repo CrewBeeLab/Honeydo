@@ -129,15 +129,52 @@ CREATE TABLE "AgentAction" (
 CREATE TABLE "AgentRun" (
     "id" TEXT NOT NULL,
     "workspaceId" TEXT NOT NULL,
-    "sessionId" TEXT,
+    "sessionId" TEXT NOT NULL,
     "harnessRunId" TEXT,
+    "beeloopRunId" TEXT,
     "agentId" TEXT NOT NULL,
     "mode" TEXT NOT NULL,
     "status" TEXT NOT NULL,
+    "actorUserId" TEXT NOT NULL DEFAULT 'unknown',
+    "input" JSONB NOT NULL DEFAULT '{}',
+    "context" JSONB,
+    "error" TEXT,
+    "startedAt" TIMESTAMP(3),
+    "completedAt" TIMESTAMP(3),
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
 
     CONSTRAINT "AgentRun_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "AgentRunEvent" (
+    "id" TEXT NOT NULL,
+    "workspaceId" TEXT NOT NULL,
+    "agentRunId" TEXT NOT NULL,
+    "eventType" TEXT NOT NULL,
+    "payload" JSONB NOT NULL DEFAULT '{}',
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "AgentRunEvent_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "AgentToolCall" (
+    "id" TEXT NOT NULL,
+    "workspaceId" TEXT NOT NULL,
+    "agentRunId" TEXT NOT NULL,
+    "toolName" TEXT NOT NULL,
+    "input" JSONB NOT NULL DEFAULT '{}',
+    "output" JSONB,
+    "status" TEXT NOT NULL,
+    "deniedReason" TEXT,
+    "idempotencyKey" TEXT NOT NULL,
+    "startedAt" TIMESTAMP(3),
+    "completedAt" TIMESTAMP(3),
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "AgentToolCall_pkey" PRIMARY KEY ("id")
 );
 
 -- CreateTable
@@ -218,6 +255,22 @@ CREATE TABLE "AuditLog" (
     CONSTRAINT "AuditLog_pkey" PRIMARY KEY ("id")
 );
 
+-- CreateTable
+CREATE TABLE "IdempotencyKey" (
+    "key" TEXT NOT NULL,
+    "workspaceId" TEXT NOT NULL,
+    "status" TEXT NOT NULL,
+    "agentRunId" TEXT,
+    "toolCallId" TEXT,
+    "actionPlanId" TEXT,
+    "response" JSONB,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "completedAt" TIMESTAMP(3),
+    "expiresAt" TIMESTAMP(3),
+
+    CONSTRAINT "IdempotencyKey_pkey" PRIMARY KEY ("key")
+);
+
 -- CreateIndex
 CREATE INDEX "TodoItem_workspaceId_status_priority_idx" ON "TodoItem"("workspaceId", "status", "priority");
 
@@ -251,5 +304,41 @@ CREATE INDEX "AgentActionPlan_workspaceId_status_idx" ON "AgentActionPlan"("work
 -- CreateIndex
 CREATE UNIQUE INDEX "AgentAction_idempotencyKey_key" ON "AgentAction"("idempotencyKey");
 
+-- CreateIndex
+CREATE INDEX "AgentRun_workspaceId_sessionId_idx" ON "AgentRun"("workspaceId", "sessionId");
+
+-- CreateIndex
+CREATE INDEX "AgentRun_workspaceId_status_idx" ON "AgentRun"("workspaceId", "status");
+
+-- CreateIndex
+CREATE INDEX "AgentRun_workspaceId_beeloopRunId_idx" ON "AgentRun"("workspaceId", "beeloopRunId");
+
+-- CreateIndex
+CREATE INDEX "AgentRunEvent_workspaceId_agentRunId_createdAt_idx" ON "AgentRunEvent"("workspaceId", "agentRunId", "createdAt");
+
+-- CreateIndex
+CREATE INDEX "AgentRunEvent_workspaceId_eventType_idx" ON "AgentRunEvent"("workspaceId", "eventType");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "AgentToolCall_idempotencyKey_key" ON "AgentToolCall"("idempotencyKey");
+
+-- CreateIndex
+CREATE INDEX "AgentToolCall_workspaceId_agentRunId_idx" ON "AgentToolCall"("workspaceId", "agentRunId");
+
+-- CreateIndex
+CREATE INDEX "AgentToolCall_workspaceId_toolName_idx" ON "AgentToolCall"("workspaceId", "toolName");
+
+-- CreateIndex
+CREATE INDEX "IdempotencyKey_workspaceId_status_idx" ON "IdempotencyKey"("workspaceId", "status");
+
+-- CreateIndex
+CREATE INDEX "IdempotencyKey_workspaceId_agentRunId_idx" ON "IdempotencyKey"("workspaceId", "agentRunId");
+
 -- AddForeignKey
 ALTER TABLE "AgentAction" ADD CONSTRAINT "AgentAction_actionPlanId_fkey" FOREIGN KEY ("actionPlanId") REFERENCES "AgentActionPlan"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "AgentRunEvent" ADD CONSTRAINT "AgentRunEvent_agentRunId_fkey" FOREIGN KEY ("agentRunId") REFERENCES "AgentRun"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "AgentToolCall" ADD CONSTRAINT "AgentToolCall_agentRunId_fkey" FOREIGN KEY ("agentRunId") REFERENCES "AgentRun"("id") ON DELETE CASCADE ON UPDATE CASCADE;

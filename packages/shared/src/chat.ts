@@ -19,5 +19,6 @@ export interface ChatMessage {
   content: string;
   messageType: MessageType;
   payload?: Record<string, unknown>;
+  agentRunId?: string;
   createdAt: string;
 }

@@ -1,10 +1,11 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
+import type { PlanBeeProductStore } from "../product-store/product-store";
 import { apiError } from "../shared/errors";
 import { claimIdempotencyKey } from "../shared/idempotency";
 import { requireAgentToolAuth } from "./auth";
 import { assertPlanBeeAgent, getAgentToolContext } from "./tool-context";
 
-export function authorizeAgentToolRequest(request: FastifyRequest, reply: FastifyReply): boolean {
+export function authorizeAgentToolRequest(productStore: PlanBeeProductStore, request: FastifyRequest, reply: FastifyReply): boolean {
   if (!requireAgentToolAuth(request, reply)) {
     return false;
   }
@@ -12,7 +13,7 @@ export function authorizeAgentToolRequest(request: FastifyRequest, reply: Fastif
   try {
     const context = getAgentToolContext(request);
     assertPlanBeeAgent(context);
-    if (!claimIdempotencyKey(context.idempotencyKey)) {
+    if (!claimIdempotencyKey(productStore, context.idempotencyKey, { workspaceId: context.workspaceId, agentRunId: context.agentRunId, toolCallId: getToolCallId(request), actionPlanId: undefined })) {
       reply.status(409).send(apiError("IDEMPOTENCY_CONFLICT", "Duplicate idempotency key"));
       return false;
     }
@@ -23,4 +24,10 @@ export function authorizeAgentToolRequest(request: FastifyRequest, reply: Fastif
   }
 
   return true;
+}
+
+function getToolCallId(request: FastifyRequest): string | undefined {
+  const header = request.headers["x-tool-call-id"];
+  const value = Array.isArray(header) ? header[0] : header;
+  return typeof value === "string" && value.trim() ? value.trim() : undefined;
 }

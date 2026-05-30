@@ -3,7 +3,7 @@ import { createActionPlan } from "../../domain/action-plan.service";
 import type { PlanBeeProductStore } from "../../product-store/product-store";
 import { extractTodoDueDate, extractTodoPriority } from "./todo-message-parsers";
 
-export function createTodoWriteActionPlanResponse(productStore: PlanBeeProductStore, workspaceId: string, sessionId: string, message: string): { sessionId: string; reply: string; cards: Array<{ type: string; payload: unknown }>; actionPlanId?: string } | undefined {
+export function createTodoWriteActionPlanResponse(productStore: PlanBeeProductStore, workspaceId: string, sessionId: string, message: string, agentRunId?: string, userMessageId?: string): { sessionId: string; reply: string; cards: Array<{ type: string; payload: unknown }>; actionPlanId?: string } | undefined {
   const intent = parseTodoWriteIntent(productStore, workspaceId, message);
   if (!intent) return undefined;
 
@@ -25,6 +25,8 @@ export function createTodoWriteActionPlanResponse(productStore: PlanBeeProductSt
   const plan = createActionPlan(productStore, {
     workspaceId: target.workspaceId,
     sessionId,
+    agentRunId,
+    userMessageId,
     userMessage: message,
     understanding: buildTodoWriteUnderstanding(intent.type, target, intent.payload),
     summary: action.previewText,

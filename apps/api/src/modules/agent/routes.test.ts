@@ -37,8 +37,19 @@ process.env.NODE_ENV = "test";
 const { buildApp } = await import("../../main");
 const routeStore = createInMemoryProductStore();
 routeStore.todos.set("todo_route_planbee_publish", { ...routeStore.todos.get("todo_seed_1")!, id: "todo_route_planbee_publish", title: "准备 PlanBee 发布检查", priority: "P2", createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() });
+routeStore.agentRuns.set("agent_run_tool_test", { id: "agent_run_tool_test", workspaceId: "default", sessionId: "session_route_test", agentId: "planbee-agent", mode: "todo_manager", status: "running", actorUserId: "dev-user", input: { message: "tool test" }, createdAt: new Date().toISOString(), startedAt: new Date().toISOString() });
 const app = buildApp(routeStore);
 await app.ready();
+
+const toolHeaders = { "x-agent-id": "planbee.todo-manager", "x-agent-run-id": "agent_run_tool_test", "x-tool-call-id": "tool_call_test_1", "x-idempotency-key": "idem_tool_test_1", "x-workspace-id": "default" };
+const toolResponse = await app.inject({ method: "POST", url: "/internal/agent-tools/v1/todos.search", headers: toolHeaders, payload: { query: "PlanBee" } });
+assert.equal(toolResponse.statusCode, 200);
+assert.equal(routeStore.idempotencyKeys.get("idem_tool_test_1")?.status, "completed", "successful internal tool call should complete idempotency key");
+assert.equal(routeStore.agentToolCalls.get("tool_call_test_1")?.status, "completed", "internal tool call should be recorded against AgentRun");
+assert.ok(Array.from(routeStore.auditLogs.values()).some((event) => event.eventType === "agent_tool.call.started" && event.targetId === "todos.search"), "internal tool start should be audited");
+assert.ok(Array.from(routeStore.auditLogs.values()).some((event) => event.eventType === "agent_tool.call.completed" && event.targetId === "todos.search"), "internal tool completion should be audited");
+const duplicateToolResponse = await app.inject({ method: "POST", url: "/internal/agent-tools/v1/todos.search", headers: toolHeaders, payload: { query: "PlanBee" } });
+assert.equal(duplicateToolResponse.statusCode, 409, "duplicate internal tool idempotency key should be rejected");
 
 const candidateResponse = await app.inject({
   method: "POST",
@@ -46,8 +57,11 @@ const candidateResponse = await app.inject({
   payload: { message: "明天整理客户会议纪要\n完成 PlanBee v0.2 框架搭建" },
 });
 assert.equal(candidateResponse.statusCode, 200);
-const understandingBody = candidateResponse.json() as { actionPlanId?: string; cards?: Array<{ type: string; payload: unknown }> };
+const understandingBody = candidateResponse.json() as { actionPlanId?: string; agentRunId?: string; cards?: Array<{ type: string; payload: unknown }> };
 assert.equal(understandingBody.actionPlanId, undefined, "Agent write flow should ask for understanding confirmation before creating an ActionPlan");
+assert.ok(understandingBody.agentRunId, "Agent message POST should create an AgentRun even in scaffold mode");
+assert.equal(routeStore.agentRuns.get(understandingBody.agentRunId!)?.status, "completed", "synchronous scaffold AgentRun should complete after responding");
+assert.ok(Array.from(routeStore.chatMessages.values()).some((message) => message.agentRunId === understandingBody.agentRunId && message.messageType === "understanding"), "Agent response chat payload should retain agentRunId for replay/audit");
 assert.ok(understandingBody.cards?.some((card) => card.type === "understanding_prompt"));
 const understandingReplayResponse = await app.inject({ method: "GET", url: "/api/v1/agent/sessions/session_route_test" });
 assert.equal(understandingReplayResponse.statusCode, 200);
@@ -59,14 +73,24 @@ const confirmedCandidateResponse = await app.inject({
   payload: { message: "明天整理客户会议纪要\n完成 PlanBee v0.2 框架搭建", confirmedUnderstanding: true },
 });
 assert.equal(confirmedCandidateResponse.statusCode, 200);
-const candidateBody = confirmedCandidateResponse.json() as { actionPlanId?: string; cards?: Array<{ type: string; payload: unknown }> };
+const candidateBody = confirmedCandidateResponse.json() as { actionPlanId?: string; agentRunId?: string; cards?: Array<{ type: string; payload: unknown }> };
 assert.ok(candidateBody.actionPlanId);
+assert.ok(candidateBody.agentRunId);
+assert.equal(routeStore.actionPlans.get(candidateBody.actionPlanId!)?.agentRunId, candidateBody.agentRunId, "created ActionPlan should be linked to the AgentRun that proposed it");
 const candidatePayload = candidateBody.cards?.find((card) => card.type === "candidate_todo")?.payload as { candidates?: Array<{ dueAt?: string; status?: string }> } | undefined;
 assert.match(candidatePayload?.candidates?.[0]?.dueAt ?? "", /^\d{4}-\d{2}-\d{2}$/);
 assert.equal(candidatePayload?.candidates?.[1]?.status, "duplicate");
 const duplicatePayload = candidateBody.cards?.find((card) => card.type === "duplicate_check")?.payload as { matches?: Array<{ candidateTitle?: string; existingTodoId?: string; similarity?: number; reason?: string }> } | undefined;
 const duplicate = duplicatePayload?.matches?.[0];
 assert.ok(duplicate);
+
+const callbackResponse = await app.inject({
+  method: "POST",
+  url: `/internal/harness-callbacks/v1/runs/${candidateBody.agentRunId}/events`,
+  payload: { type: "run.completed", payload: { status: "completed" } },
+});
+assert.equal(callbackResponse.statusCode, 202);
+assert.ok(Array.from(routeStore.agentRunEvents.values()).some((event) => event.agentRunId === candidateBody.agentRunId && event.eventType === "run.completed"), "BeeLoop callback events should be persisted against AgentRun");
 
 const reviseDuplicateResponse = await app.inject({
   method: "POST",

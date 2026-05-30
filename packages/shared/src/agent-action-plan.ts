@@ -68,6 +68,8 @@ export interface AgentActionPlan {
 export interface CreateActionPlanInput {
   workspaceId: string;
   sessionId?: string;
+  agentRunId?: string;
+  userMessageId?: string;
   userMessage: string;
   understanding: string;
   summary: string;

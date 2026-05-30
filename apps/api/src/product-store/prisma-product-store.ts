@@ -4,12 +4,12 @@ import type { AgentAction, AgentActionPlan, AgentActionPlanStatus, AdvisorSkill,
 import type { DedupeCandidateInput, DedupeOptions } from "../domain/dedupe.service";
 import { buildTodoEmbeddingText, generateTodoEmbedding, toPgVectorLiteral } from "../domain/embedding.service";
 import { createDefaultAgentBehavior, createDefaultCouncilSkills, createDefaultPriorities, createDefaultTypes } from "../modules/settings/settings-state";
-import type { AuditEventRecord, DedupeFeedbackRecord, PlanBeeProductStore } from "./product-store";
+import type { AgentRunEventRecord, AgentRunRecord, AgentToolCallRecord, AuditEventRecord, DedupeFeedbackRecord, IdempotencyKeyRecord, PlanBeeProductStore } from "./product-store";
 
 const DEFAULT_DATABASE_URL = "postgresql://planbee:planbee@localhost:15432/planbee";
 
-type PrismaWriter = Pick<PrismaClient, "$executeRawUnsafe" | "$queryRawUnsafe" | "advisorSkill" | "agentAction" | "agentActionPlan" | "agentBehaviorConfig" | "auditLog" | "chatMessage" | "chatSession" | "dedupeMatch" | "documentTodoLink" | "markdownDocument" | "priorityConfig" | "todoItem" | "typeConfig">;
-type PersistKind = "todo" | "doc" | "actionPlan" | "chatSession" | "chatMessage" | "skill" | "priority" | "type" | "agentBehavior" | "auditLog" | "dedupeFeedback";
+type PrismaWriter = Pick<PrismaClient, "$executeRawUnsafe" | "$queryRawUnsafe" | "advisorSkill" | "agentAction" | "agentActionPlan" | "agentBehaviorConfig" | "agentRun" | "agentRunEvent" | "agentToolCall" | "auditLog" | "chatMessage" | "chatSession" | "dedupeMatch" | "documentTodoLink" | "idempotencyKey" | "markdownDocument" | "priorityConfig" | "todoItem" | "typeConfig">;
+type PersistKind = "todo" | "doc" | "actionPlan" | "chatSession" | "chatMessage" | "skill" | "priority" | "type" | "agentBehavior" | "auditLog" | "dedupeFeedback" | "agentRun" | "agentRunEvent" | "agentToolCall" | "idempotencyKey";
 
 interface PrismaBackedStore extends PlanBeeProductStore {
   flush: () => Promise<void>;
@@ -46,6 +46,10 @@ export async function createPrismaProductStore(databaseUrl = requireDatabaseUrl(
     agentBehavior: new PersistedMap((await prisma.agentBehaviorConfig.findMany()).map((row) => [row.workspaceId, mapAgentBehaviorFromPrisma(row)]), "agentBehavior", writer, schedule),
     auditLogs: new PersistedMap((await prisma.auditLog.findMany()).map((row) => [row.id, mapAuditFromPrisma(row)]), "auditLog", writer, schedule),
     dedupeFeedback: new PersistedMap((await prisma.dedupeMatch.findMany()).map((row) => [row.id, mapDedupeFeedbackFromPrisma(row)]), "dedupeFeedback", writer, schedule),
+    agentRuns: new PersistedMap((await prisma.agentRun.findMany()).map((row) => [row.id, mapAgentRunFromPrisma(row)]), "agentRun", writer, schedule),
+    agentRunEvents: new PersistedMap((await prisma.agentRunEvent.findMany()).map((row) => [row.id, mapAgentRunEventFromPrisma(row)]), "agentRunEvent", writer, schedule),
+    agentToolCalls: new PersistedMap((await prisma.agentToolCall.findMany()).map((row) => [row.id, mapAgentToolCallFromPrisma(row)]), "agentToolCall", writer, schedule),
+    idempotencyKeys: new PersistedMap((await prisma.idempotencyKey.findMany()).map((row) => [row.key, mapIdempotencyKeyFromPrisma(row)]), "idempotencyKey", writer, schedule),
     findSemanticTodoDuplicates: async (candidate, options) => findSemanticTodoDuplicates(prisma, store, candidate, options),
     flush: async () => {
       while (pendingWrites.size > 0) {
@@ -135,6 +139,18 @@ async function persistValue(writer: PrismaWriter, kind: PersistKind, value: unkn
     case "dedupeFeedback":
       await upsertDedupeFeedback(writer, value as DedupeFeedbackRecord);
       return;
+    case "agentRun":
+      await upsertAgentRun(writer, value as AgentRunRecord);
+      return;
+    case "agentRunEvent":
+      await upsertAgentRunEvent(writer, value as AgentRunEventRecord);
+      return;
+    case "agentToolCall":
+      await upsertAgentToolCall(writer, value as AgentToolCallRecord);
+      return;
+    case "idempotencyKey":
+      await upsertIdempotencyKey(writer, value as IdempotencyKeyRecord);
+      return;
   }
 }
 
@@ -145,6 +161,10 @@ async function deleteValue(writer: PrismaWriter, kind: PersistKind, id: string):
   if (kind === "agentBehavior") await writer.agentBehaviorConfig.deleteMany({ where: { workspaceId: id } });
   if (kind === "auditLog") await writer.auditLog.deleteMany({ where: { id } });
   if (kind === "dedupeFeedback") await writer.dedupeMatch.deleteMany({ where: { id } });
+  if (kind === "agentRun") await writer.agentRun.deleteMany({ where: { id } });
+  if (kind === "agentRunEvent") await writer.agentRunEvent.deleteMany({ where: { id } });
+  if (kind === "agentToolCall") await writer.agentToolCall.deleteMany({ where: { id } });
+  if (kind === "idempotencyKey") await writer.idempotencyKey.deleteMany({ where: { key: id } });
 }
 
 async function upsertTodo(writer: PrismaWriter, todo: TodoItem): Promise<void> {
@@ -288,8 +308,8 @@ async function upsertChatMessage(writer: PrismaWriter, message: ChatMessage): Pr
   const workspaceId = session?.workspaceId ?? "default";
   await writer.chatMessage.upsert({
     where: { id: message.id },
-    create: { id: message.id, workspaceId, sessionId: message.sessionId, role: message.role, content: message.content, messageType: message.messageType, payload: toJsonObject(message.payload), createdAt: toDate(message.createdAt) ?? new Date() },
-    update: { workspaceId, sessionId: message.sessionId, role: message.role, content: message.content, messageType: message.messageType, payload: toJsonObject(message.payload), createdAt: toDate(message.createdAt) ?? new Date() },
+    create: { id: message.id, workspaceId, sessionId: message.sessionId, role: message.role, content: message.content, messageType: message.messageType, payload: toJsonObject(message.payload), agentRunId: message.agentRunId, createdAt: toDate(message.createdAt) ?? new Date() },
+    update: { workspaceId, sessionId: message.sessionId, role: message.role, content: message.content, messageType: message.messageType, payload: toJsonObject(message.payload), agentRunId: message.agentRunId, createdAt: toDate(message.createdAt) ?? new Date() },
   });
 }
 
@@ -364,6 +384,113 @@ async function upsertDedupeFeedback(writer: PrismaWriter, record: DedupeFeedback
       actionPlanId: record.actionPlanId,
       createdAt: toDate(record.createdAt) ?? new Date(),
       decidedAt: toDate(record.decidedAt),
+    },
+  });
+}
+
+async function upsertAgentRun(writer: PrismaWriter, run: AgentRunRecord): Promise<void> {
+  await writer.agentRun.upsert({
+    where: { id: run.id },
+    create: {
+      id: run.id,
+      workspaceId: run.workspaceId,
+      sessionId: run.sessionId,
+      beeloopRunId: run.beeloopRunId,
+      agentId: run.agentId,
+      mode: run.mode,
+      status: run.status,
+      actorUserId: run.actorUserId,
+      input: toJsonObject(run.input),
+      context: toJsonObject(run.context),
+      error: run.error,
+      startedAt: toDate(run.startedAt),
+      completedAt: toDate(run.completedAt),
+      createdAt: toDate(run.createdAt) ?? new Date(),
+    },
+    update: {
+      workspaceId: run.workspaceId,
+      sessionId: run.sessionId,
+      beeloopRunId: run.beeloopRunId,
+      agentId: run.agentId,
+      mode: run.mode,
+      status: run.status,
+      actorUserId: run.actorUserId,
+      input: toJsonObject(run.input),
+      context: toJsonObject(run.context),
+      error: run.error,
+      startedAt: toDate(run.startedAt),
+      completedAt: toDate(run.completedAt),
+      createdAt: toDate(run.createdAt) ?? new Date(),
+    },
+  });
+}
+
+async function upsertAgentRunEvent(writer: PrismaWriter, event: AgentRunEventRecord): Promise<void> {
+  await writer.agentRunEvent.upsert({
+    where: { id: event.id },
+    create: { id: event.id, workspaceId: event.workspaceId, agentRunId: event.agentRunId, eventType: event.eventType, payload: toJsonObject(event.payload), createdAt: toDate(event.createdAt) ?? new Date() },
+    update: { workspaceId: event.workspaceId, agentRunId: event.agentRunId, eventType: event.eventType, payload: toJsonObject(event.payload), createdAt: toDate(event.createdAt) ?? new Date() },
+  });
+}
+
+async function upsertAgentToolCall(writer: PrismaWriter, call: AgentToolCallRecord): Promise<void> {
+  await writer.agentToolCall.upsert({
+    where: { id: call.id },
+    create: {
+      id: call.id,
+      workspaceId: call.workspaceId,
+      agentRunId: call.agentRunId,
+      toolName: call.toolName,
+      input: toJsonObject(call.input),
+      output: toJsonObject(call.output),
+      status: call.status,
+      deniedReason: call.deniedReason,
+      idempotencyKey: call.idempotencyKey,
+      startedAt: toDate(call.startedAt),
+      completedAt: toDate(call.completedAt),
+      createdAt: toDate(call.createdAt) ?? new Date(),
+    },
+    update: {
+      workspaceId: call.workspaceId,
+      agentRunId: call.agentRunId,
+      toolName: call.toolName,
+      input: toJsonObject(call.input),
+      output: toJsonObject(call.output),
+      status: call.status,
+      deniedReason: call.deniedReason,
+      idempotencyKey: call.idempotencyKey,
+      startedAt: toDate(call.startedAt),
+      completedAt: toDate(call.completedAt),
+      createdAt: toDate(call.createdAt) ?? new Date(),
+    },
+  });
+}
+
+async function upsertIdempotencyKey(writer: PrismaWriter, record: IdempotencyKeyRecord): Promise<void> {
+  await writer.idempotencyKey.upsert({
+    where: { key: record.key },
+    create: {
+      key: record.key,
+      workspaceId: record.workspaceId,
+      status: record.status,
+      agentRunId: record.agentRunId,
+      toolCallId: record.toolCallId,
+      actionPlanId: record.actionPlanId,
+      response: toJsonObject(record.response),
+      createdAt: toDate(record.createdAt) ?? new Date(),
+      completedAt: toDate(record.completedAt),
+      expiresAt: toDate(record.expiresAt),
+    },
+    update: {
+      workspaceId: record.workspaceId,
+      status: record.status,
+      agentRunId: record.agentRunId,
+      toolCallId: record.toolCallId,
+      actionPlanId: record.actionPlanId,
+      response: toJsonObject(record.response),
+      createdAt: toDate(record.createdAt) ?? new Date(),
+      completedAt: toDate(record.completedAt),
+      expiresAt: toDate(record.expiresAt),
     },
   });
 }
@@ -476,7 +603,7 @@ function mapChatSessionFromPrisma(row: Prisma.ChatSessionGetPayload<object>): Ch
 }
 
 function mapChatMessageFromPrisma(row: Prisma.ChatMessageGetPayload<object>): ChatMessage {
-  return { id: row.id, sessionId: row.sessionId, role: toChatRole(row.role), content: row.content, messageType: toMessageType(row.messageType), payload: toOptionalRecord(row.payload), createdAt: row.createdAt.toISOString() };
+  return { id: row.id, sessionId: row.sessionId, role: toChatRole(row.role), content: row.content, messageType: toMessageType(row.messageType), payload: toOptionalRecord(row.payload), agentRunId: row.agentRunId ?? undefined, createdAt: row.createdAt.toISOString() };
 }
 
 function mapSkillFromPrisma(row: Prisma.AdvisorSkillGetPayload<object>): AdvisorSkill {
@@ -503,6 +630,37 @@ function mapAuditFromPrisma(row: Prisma.AuditLogGetPayload<object>): AuditEventR
 
 function mapDedupeFeedbackFromPrisma(row: Prisma.DedupeMatchGetPayload<object>): DedupeFeedbackRecord {
   return { id: row.id, workspaceId: row.workspaceId, candidateHash: row.candidateHash, candidatePayload: toRecord(row.candidatePayload), existingTodoId: row.existingTodoId ?? undefined, similarity: row.similarity ? Number(row.similarity) : undefined, reason: row.reason ?? undefined, matchedFields: toStringArray(row.matchedFields), suggestedAction: toSuggestedAction(row.suggestedAction), userDecision: toUserDecision(row.userDecision), actionPlanId: row.actionPlanId ?? undefined, createdAt: row.createdAt.toISOString(), decidedAt: toIso(row.decidedAt) };
+}
+
+function mapAgentRunFromPrisma(row: Prisma.AgentRunGetPayload<object>): AgentRunRecord {
+  return {
+    id: row.id,
+    workspaceId: row.workspaceId,
+    sessionId: row.sessionId,
+    agentId: row.agentId,
+    mode: row.mode,
+    status: toAgentRunStatus(row.status),
+    actorUserId: row.actorUserId,
+    beeloopRunId: row.beeloopRunId ?? row.harnessRunId ?? undefined,
+    input: toRecord(row.input),
+    context: toOptionalRecord(row.context),
+    error: row.error ?? undefined,
+    startedAt: toIso(row.startedAt),
+    completedAt: toIso(row.completedAt),
+    createdAt: row.createdAt.toISOString(),
+  };
+}
+
+function mapAgentRunEventFromPrisma(row: Prisma.AgentRunEventGetPayload<object>): AgentRunEventRecord {
+  return { id: row.id, workspaceId: row.workspaceId, agentRunId: row.agentRunId, eventType: row.eventType, payload: toRecord(row.payload), createdAt: row.createdAt.toISOString() };
+}
+
+function mapAgentToolCallFromPrisma(row: Prisma.AgentToolCallGetPayload<object>): AgentToolCallRecord {
+  return { id: row.id, workspaceId: row.workspaceId, agentRunId: row.agentRunId, toolName: row.toolName, input: toRecord(row.input), output: toOptionalRecord(row.output), status: toAgentToolCallStatus(row.status), deniedReason: row.deniedReason ?? undefined, idempotencyKey: row.idempotencyKey, startedAt: toIso(row.startedAt), completedAt: toIso(row.completedAt), createdAt: row.createdAt.toISOString() };
+}
+
+function mapIdempotencyKeyFromPrisma(row: Prisma.IdempotencyKeyGetPayload<object>): IdempotencyKeyRecord {
+  return { key: row.key, workspaceId: row.workspaceId, status: toIdempotencyStatus(row.status), agentRunId: row.agentRunId ?? undefined, toolCallId: row.toolCallId ?? undefined, actionPlanId: row.actionPlanId ?? undefined, response: toOptionalRecord(row.response), createdAt: row.createdAt.toISOString(), completedAt: toIso(row.completedAt), expiresAt: toIso(row.expiresAt) };
 }
 
 async function seedPrismaDefaults(prisma: PrismaClient): Promise<void> {
@@ -631,7 +789,7 @@ function toChatRole(value: string): ChatRole {
 }
 
 function toMessageType(value: string): MessageType {
-  return value === "text" || value === "understanding" || value === "candidate" || value === "duplicate" || value === "confirmation" || value === "execution_result" || value === "doc_preview" || value === "skill_response" ? value : "text";
+  return value === "text" || value === "understanding" || value === "correction" || value === "clarification" || value === "candidate" || value === "duplicate" || value === "confirmation" || value === "execution_result" || value === "doc_preview" || value === "skill_response" ? value : "text";
 }
 
 function toSuggestedAction(value: string): DedupeFeedbackRecord["suggestedAction"] {
@@ -640,4 +798,16 @@ function toSuggestedAction(value: string): DedupeFeedbackRecord["suggestedAction
 
 function toUserDecision(value: string | null): DedupeFeedbackRecord["userDecision"] | undefined {
   return value === "skip" || value === "create_new" || value === "edit" ? value : undefined;
+}
+
+function toAgentRunStatus(value: string): AgentRunRecord["status"] {
+  return value === "queued" || value === "running" || value === "completed" || value === "failed" || value === "cancelled" ? value : "queued";
+}
+
+function toAgentToolCallStatus(value: string): AgentToolCallRecord["status"] {
+  return value === "started" || value === "completed" || value === "denied" || value === "failed" ? value : "started";
+}
+
+function toIdempotencyStatus(value: string): IdempotencyKeyRecord["status"] {
+  return value === "claimed" || value === "completed" || value === "failed" ? value : "claimed";
 }

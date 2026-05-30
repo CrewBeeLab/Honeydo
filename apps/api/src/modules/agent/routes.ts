@@ -1,6 +1,9 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import type { PlanBeeProductStore } from "../../product-store/product-store";
+import type { ChatMessage } from "@planbee/shared";
+import type { AgentRunRecord, PlanBeeProductStore } from "../../product-store/product-store";
+import { createTimestampedId } from "../../shared/ids";
 import { getWorkspaceId } from "../../shared/request-context";
+import { nowIso } from "../../shared/time";
 import { appendChatMessage, createChatSession, ensureChatSession, listChatSessionMessages } from "../chat/chat-session-store";
 import { createDocPreviewResponse } from "./doc-preview-response";
 import { buildAgentSessionReplayState } from "./session-replay";
@@ -52,12 +55,15 @@ async function createPendingTodoPlanFromAgentMessage(productStore: PlanBeeProduc
   const workspaceId = getWorkspaceId(request);
   const sourceRawText = body.message?.trim() || "未命名待办";
   ensureChatSession(productStore, { workspaceId, id: sessionId, mode: "todo-agent", title: "PlanBee Agent Chat", idPrefix: "session" });
-  appendUserMessageUnlessAlreadyPending(productStore, sessionId, sourceRawText, Boolean(body.confirmedUnderstanding));
+  const userMessage = appendUserMessageUnlessAlreadyPending(productStore, sessionId, sourceRawText, Boolean(body.confirmedUnderstanding));
+  const agentRun = createScaffoldAgentRun(productStore, request, workspaceId, sessionId, sourceRawText, userMessage.id);
   const readOnlyQuery = createReadOnlyTodoQueryResponse(productStore, workspaceId, sourceRawText);
   if (readOnlyQuery) {
-    appendChatMessage(productStore, { sessionId, role: "agent", content: readOnlyQuery.reply, messageType: "text", payload: { todos: readOnlyQuery.todos } });
+    appendChatMessage(productStore, { sessionId, role: "agent", content: readOnlyQuery.reply, messageType: "text", payload: { todos: readOnlyQuery.todos }, agentRunId: agentRun.id });
+    completeScaffoldAgentRun(productStore, agentRun.id);
     reply.send({
       sessionId,
+      agentRunId: agentRun.id,
       reply: readOnlyQuery.reply,
       cards: [{ type: "todo_query_result", payload: { todos: readOnlyQuery.todos } }],
     });
@@ -66,41 +72,77 @@ async function createPendingTodoPlanFromAgentMessage(productStore: PlanBeeProduc
 
   const docPreview = createDocPreviewResponse(productStore, sessionId, sourceRawText);
   if (docPreview) {
-    appendChatMessage(productStore, { sessionId, role: "agent", content: docPreview.reply, messageType: "doc_preview", payload: docPreview.cards[0]?.payload as Record<string, unknown> | undefined });
-    reply.send(docPreview);
+    appendChatMessage(productStore, { sessionId, role: "agent", content: docPreview.reply, messageType: "doc_preview", payload: docPreview.cards[0]?.payload as Record<string, unknown> | undefined, agentRunId: agentRun.id });
+    completeScaffoldAgentRun(productStore, agentRun.id);
+    reply.send({ ...docPreview, agentRunId: agentRun.id });
     return;
   }
 
   if (!body.confirmedUnderstanding) {
     const understanding = buildPreflightUnderstanding(sourceRawText);
-    appendChatMessage(productStore, { sessionId, role: "agent", content: understanding.reply, messageType: "understanding", payload: { sourceRawText, databaseImpact: true, nextAction: understanding.nextAction } });
+    appendChatMessage(productStore, { sessionId, role: "agent", content: understanding.reply, messageType: "understanding", payload: { sourceRawText, databaseImpact: true, nextAction: understanding.nextAction }, agentRunId: agentRun.id });
+    completeScaffoldAgentRun(productStore, agentRun.id);
     reply.send({
       sessionId,
+      agentRunId: agentRun.id,
       reply: understanding.reply,
       cards: [{ type: "understanding_prompt", payload: { text: understanding.reply, sourceRawText, databaseImpact: true, nextAction: understanding.nextAction } }],
     });
     return;
   }
 
-  const todoWriteResponse = createTodoWriteActionPlanResponse(productStore, workspaceId, sessionId, sourceRawText);
+  const todoWriteResponse = createTodoWriteActionPlanResponse(productStore, workspaceId, sessionId, sourceRawText, agentRun.id, userMessage.id);
   if (todoWriteResponse) {
-    appendChatMessage(productStore, { sessionId, role: "agent", content: todoWriteResponse.reply, messageType: "confirmation", payload: { cards: todoWriteResponse.cards, actionPlanId: todoWriteResponse.actionPlanId } });
-    reply.send(todoWriteResponse);
+    appendChatMessage(productStore, { sessionId, role: "agent", content: todoWriteResponse.reply, messageType: "confirmation", payload: { cards: todoWriteResponse.cards, actionPlanId: todoWriteResponse.actionPlanId }, agentRunId: agentRun.id });
+    completeScaffoldAgentRun(productStore, agentRun.id);
+    reply.send({ ...todoWriteResponse, agentRunId: agentRun.id });
     return;
   }
 
-  const candidatePlan = await createTodoCandidateActionPlanResponse(productStore, workspaceId, sessionId, sourceRawText);
-  appendChatMessage(productStore, { sessionId, role: "agent", content: candidatePlan.response.reply, messageType: "candidate", payload: candidatePlan.chatPayload });
-  reply.send(candidatePlan.response);
+  const candidatePlan = await createTodoCandidateActionPlanResponse(productStore, workspaceId, sessionId, sourceRawText, agentRun.id, userMessage.id);
+  appendChatMessage(productStore, { sessionId, role: "agent", content: candidatePlan.response.reply, messageType: "candidate", payload: candidatePlan.chatPayload, agentRunId: agentRun.id });
+  completeScaffoldAgentRun(productStore, agentRun.id);
+  reply.send({ ...candidatePlan.response, agentRunId: agentRun.id });
 }
 
-function appendUserMessageUnlessAlreadyPending(productStore: PlanBeeProductStore, sessionId: string, sourceRawText: string, confirmedUnderstanding: boolean): void {
+function appendUserMessageUnlessAlreadyPending(productStore: PlanBeeProductStore, sessionId: string, sourceRawText: string, confirmedUnderstanding: boolean): ChatMessage {
   if (confirmedUnderstanding) {
     const messages = listChatSessionMessages(productStore, sessionId);
     const lastUserMessage = [...messages].reverse().find((message) => message.role === "user");
-    if (lastUserMessage?.content === sourceRawText) return;
+    if (lastUserMessage?.content === sourceRawText) return lastUserMessage;
   }
-  appendChatMessage(productStore, { sessionId, role: "user", content: sourceRawText, messageType: "text" });
+  return appendChatMessage(productStore, { sessionId, role: "user", content: sourceRawText, messageType: "text" });
+}
+
+function createScaffoldAgentRun(productStore: PlanBeeProductStore, request: FastifyRequest, workspaceId: string, sessionId: string, sourceRawText: string, userMessageId: string): AgentRunRecord {
+  const now = nowIso();
+  const run: AgentRunRecord = {
+    id: createTimestampedId("agent_run"),
+    workspaceId,
+    sessionId,
+    agentId: "planbee-agent",
+    mode: "todo_manager",
+    status: "running",
+    actorUserId: getActorUserId(request),
+    input: { message: sourceRawText, userMessageId, devStub: true },
+    context: { route: request.url, implementation: "api-scaffold" },
+    startedAt: now,
+    createdAt: now,
+  };
+  productStore.agentRuns.set(run.id, run);
+  return run;
+}
+
+function completeScaffoldAgentRun(productStore: PlanBeeProductStore, agentRunId: string): void {
+  const run = productStore.agentRuns.get(agentRunId);
+  if (!run) return;
+  productStore.agentRuns.set(agentRunId, { ...run, status: "completed", completedAt: nowIso() });
+}
+
+function getActorUserId(request: FastifyRequest): string {
+  const header = request.headers["x-actor-user-id"];
+  const value = Array.isArray(header) ? header[0] : header;
+  return typeof value === "string" && value.trim() ? value.trim() : "local-user";
 }
 
 function buildPreflightUnderstanding(sourceRawText: string): { reply: string; nextAction: string } {
