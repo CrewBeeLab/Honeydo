@@ -27,6 +27,7 @@ assert.match(queryResponse.reply, /未生成 ActionPlan/);
 process.env.NODE_ENV = "test";
 const { buildApp } = await import("../../main");
 const routeStore = createInMemoryProductStore();
+routeStore.todos.set("todo_route_planbee_publish", { ...routeStore.todos.get("todo_seed_1")!, id: "todo_route_planbee_publish", title: "准备 PlanBee 发布检查", priority: "P2", createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() });
 const app = buildApp(routeStore);
 await app.ready();
 
@@ -36,7 +37,20 @@ const candidateResponse = await app.inject({
   payload: { message: "明天整理客户会议纪要\n完成 PlanBee v0.2 框架搭建" },
 });
 assert.equal(candidateResponse.statusCode, 200);
-const candidateBody = candidateResponse.json() as { actionPlanId?: string; cards?: Array<{ type: string; payload: unknown }> };
+const understandingBody = candidateResponse.json() as { actionPlanId?: string; cards?: Array<{ type: string; payload: unknown }> };
+assert.equal(understandingBody.actionPlanId, undefined, "Agent write flow should ask for understanding confirmation before creating an ActionPlan");
+assert.ok(understandingBody.cards?.some((card) => card.type === "understanding_prompt"));
+const understandingReplayResponse = await app.inject({ method: "GET", url: "/api/v1/agent/sessions/session_route_test" });
+assert.equal(understandingReplayResponse.statusCode, 200);
+assert.match(understandingReplayResponse.json<{ understandingPrompt?: { sourceRawText?: string } }>().understandingPrompt?.sourceRawText ?? "", /明天整理客户会议纪要/);
+
+const confirmedCandidateResponse = await app.inject({
+  method: "POST",
+  url: "/api/v1/agent/sessions/session_route_test/messages",
+  payload: { message: "明天整理客户会议纪要\n完成 PlanBee v0.2 框架搭建", confirmedUnderstanding: true },
+});
+assert.equal(confirmedCandidateResponse.statusCode, 200);
+const candidateBody = confirmedCandidateResponse.json() as { actionPlanId?: string; cards?: Array<{ type: string; payload: unknown }> };
 assert.ok(candidateBody.actionPlanId);
 const candidatePayload = candidateBody.cards?.find((card) => card.type === "candidate_todo")?.payload as { candidates?: Array<{ dueAt?: string; status?: string }> } | undefined;
 assert.match(candidatePayload?.candidates?.[0]?.dueAt ?? "", /^\d{4}-\d{2}-\d{2}$/);
@@ -52,9 +66,11 @@ const reviseDuplicateResponse = await app.inject({
     summary: "记录重复处理反馈。",
     actions: [],
     dedupeDecisions: [{ id: "decision_test_1", candidateTitle: duplicate.candidateTitle, existingTodoId: duplicate.existingTodoId, similarity: duplicate.similarity, reason: duplicate.reason, decision: "skip", actionPlanId: candidateBody.actionPlanId, decidedAt: new Date().toISOString() }],
+    feedback: { messageType: "correction", content: "这条确认重复，不要新增。", payload: { correctionType: "duplicate_decision", userIntentText: "这条确认重复，不要新增。" } },
   },
 });
 assert.equal(reviseDuplicateResponse.statusCode, 200);
+assert.ok(Array.from(routeStore.chatMessages.values()).some((message) => message.messageType === "correction" && message.payload?.actionPlanId === candidateBody.actionPlanId), "revision feedback should be persisted as correction chat payload");
 assert.ok(Array.from(routeStore.chatMessages.values()).some((message) => message.messageType === "duplicate" && message.payload?.actionPlanId === candidateBody.actionPlanId), "dedupe decision feedback should be persisted as chat payload");
 
 const pendingReplayResponse = await app.inject({ method: "GET", url: "/api/v1/agent/sessions/session_route_test" });
@@ -62,10 +78,22 @@ const pendingReplay = pendingReplayResponse.json() as { actionPlan?: { id?: stri
 assert.equal(pendingReplay.actionPlan?.id, candidateBody.actionPlanId, "pending session replay should include latest ActionPlan");
 assert.ok((pendingReplay.candidates?.length ?? 0) >= 2, "pending session replay should include candidate cards");
 
+const ambiguousUpdateResponse = await app.inject({
+  method: "POST",
+  url: "/api/v1/agent/sessions/session_route_test/messages",
+  payload: { message: "把 PlanBee 改成 P2", confirmedUnderstanding: true },
+});
+assert.equal(ambiguousUpdateResponse.statusCode, 200);
+const ambiguousBody = ambiguousUpdateResponse.json() as { actionPlanId?: string; cards?: Array<{ type: string; payload: { todos?: unknown[] } }> };
+assert.equal(ambiguousBody.actionPlanId, undefined, "ambiguous Agent update should not create an ActionPlan before target selection");
+assert.equal(ambiguousBody.cards?.find((card) => card.type === "target_selection")?.payload.todos?.length, 2, "ambiguous Agent update should expose target selection candidates");
+const targetReplayResponse = await app.inject({ method: "GET", url: "/api/v1/agent/sessions/session_route_test" });
+assert.equal(targetReplayResponse.json<{ targetSelection?: { todos?: unknown[] } }>().targetSelection?.todos?.length, 2, "target selection should replay from chat payload");
+
 const updateResponse = await app.inject({
   method: "POST",
   url: "/api/v1/agent/sessions/session_route_test/messages",
-  payload: { message: "把完成 PlanBee v0.2 框架搭建改成 P2" },
+  payload: { message: "把完成 PlanBee v0.2 框架搭建改成 P2", confirmedUnderstanding: true },
 });
 
 assert.equal(updateResponse.statusCode, 200);
@@ -92,7 +120,7 @@ assert.equal(repeatConfirmResponse.statusCode, 200, "repeated confirm should be 
 const completeResponse = await app.inject({
   method: "POST",
   url: "/api/v1/agent/sessions/session_route_test/messages",
-  payload: { message: "把完成 PlanBee v0.2 框架搭建标记完成" },
+  payload: { message: "把完成 PlanBee v0.2 框架搭建标记完成", confirmedUnderstanding: true },
 });
 const completeBody = completeResponse.json() as { actionPlanId?: string; cards?: Array<{ type: string; payload: unknown }> };
 const completeActionPlan = completeBody.cards?.find((card) => card.type === "action_plan")?.payload as { actions?: Array<{ type?: string }> } | undefined;
@@ -104,7 +132,7 @@ assert.equal(routeStore.todos.get("todo_seed_1")?.status, "done", "confirmed Age
 const deleteResponse = await app.inject({
   method: "POST",
   url: "/api/v1/agent/sessions/session_route_test/messages",
-  payload: { message: "删除完成 PlanBee v0.2 框架搭建" },
+  payload: { message: "删除完成 PlanBee v0.2 框架搭建", confirmedUnderstanding: true },
 });
 const deleteBody = deleteResponse.json() as { actionPlanId?: string; cards?: Array<{ type: string; payload: unknown }> };
 const deleteActionPlan = deleteBody.cards?.find((card) => card.type === "action_plan")?.payload as { actions?: Array<{ type?: string }>; riskLevel?: string } | undefined;

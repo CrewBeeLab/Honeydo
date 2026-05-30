@@ -5,6 +5,7 @@ import { AgentMessage } from "@/components/product/agent/AgentMessage"
 import { AgentUnderstandingCard } from "@/components/product/agent/AgentUnderstandingCard"
 import { AgentActionCard } from "@/components/product/agent/AgentActionCard"
 import { AgentComposer } from "@/components/product/agent/AgentComposer"
+import { AgentTargetSelectionCard } from "@/components/product/agent/AgentTargetSelectionCard"
 import { DuplicateInlineCard } from "@/components/product/agent/DuplicateInlineCard"
 import { ExecutionResultCard } from "@/components/product/agent/ExecutionResultCard"
 import { TodoCandidateCard, type CandidateDraftPatch } from "@/components/product/agent/TodoCandidateCard"
@@ -12,7 +13,9 @@ import { DocPreviewCard } from "@/components/product/docs/DocPreviewCard"
 import { ChatLayout } from "@/components/layout/ChatLayout"
 import { useAgentSessionQuery, useAgentSessionsQuery, useCancelAgentActionPlanMutation, useConfirmAgentActionPlanMutation, useCreateAgentSessionMutation, useReviseAgentActionPlanMutation, useSendAgentMessageMutation } from "@/features/agent/hooks"
 import { useCreateDocMutation } from "@/features/docs/hooks"
-import type { AgentActionPlan, AgentChatMessage, AgentPlannedAction, DuplicateMatch, ExtractionCandidate } from "@/features/agent/types"
+import type { AgentPlanRevisionFeedback } from "@/features/agent/api"
+import type { AgentActionPlan, AgentChatMessage, AgentPlannedAction, AgentTargetSelection, AgentUnderstandingPrompt, DuplicateMatch, ExtractionCandidate } from "@/features/agent/types"
+import type { WorkItem } from "@/types"
 import { applyCandidatePatch, buildDedupeDecisionRecords, getDuplicateDecisionKey, getSkippedDuplicates, rebuildCreateTodoActions } from "@/features/agent/action-plan-draft"
 
 const DEFAULT_SESSION_ID = "session_web"
@@ -21,6 +24,13 @@ const AGENT_PROMPT_SUGGESTIONS = [
   "帮我把这段会议记录整理成待办",
   "把重复项仍然创建为新待办",
 ]
+
+type RevisionFeedbackDraft = {
+  correctionType: AgentPlanRevisionFeedback["payload"]["correctionType"];
+  content: string;
+  targetCardId?: string;
+  messageType?: AgentPlanRevisionFeedback["messageType"];
+}
 
 export default function AgentWorkspace({ compact = false }: { compact?: boolean }) {
   const navigate = useNavigate()
@@ -40,6 +50,8 @@ export default function AgentWorkspace({ compact = false }: { compact?: boolean 
   const [docDraft, setDocDraft] = useState<{ title: string; markdown: string } | undefined>()
   const [docDraftError, setDocDraftError] = useState<string | undefined>()
   const [secondConfirmationArmed, setSecondConfirmationArmed] = useState(false)
+  const [understandingPrompt, setUnderstandingPrompt] = useState<AgentUnderstandingPrompt | undefined>()
+  const [targetSelection, setTargetSelection] = useState<AgentTargetSelection | undefined>()
   const agentSessionsQuery = useAgentSessionsQuery()
   const agentSessionQuery = useAgentSessionQuery(sessionId)
   const sendAgentMessageMutation = useSendAgentMessageMutation()
@@ -65,6 +77,8 @@ export default function AgentWorkspace({ compact = false }: { compact?: boolean 
     setExecutionResult(undefined)
     setDocDraft(undefined)
     setSecondConfirmationArmed(false)
+    setUnderstandingPrompt(undefined)
+    setTargetSelection(undefined)
   }, [sessionId])
 
   useEffect(() => {
@@ -75,6 +89,8 @@ export default function AgentWorkspace({ compact = false }: { compact?: boolean 
       setDuplicates(agentSessionQuery.data.duplicates)
       setDocDraft(agentSessionQuery.data.docPreview)
       setExecutionResult(agentSessionQuery.data.executionResult)
+      setUnderstandingPrompt(agentSessionQuery.data.understandingPrompt)
+      setTargetSelection(agentSessionQuery.data.targetSelection)
     }
   }, [agentSessionQuery.data?.id])
 
@@ -85,23 +101,25 @@ export default function AgentWorkspace({ compact = false }: { compact?: boolean 
     })
   }
 
-  function handleSubmit() {
-    const message = chatInput.trim()
+  function handleSubmit(options: { message?: string; confirmedUnderstanding?: boolean; echoUser?: boolean } = {}) {
+    const message = (options.message ?? chatInput).trim()
     if (!message || isAgentBusy) return
     const userMessage = createMessage("user", message)
     setComposerError(undefined)
-    setChatInput("")
+    if (!options.message) setChatInput("")
     setExecutionResult(undefined)
     setSavedSummaryDocTitle(undefined)
     setSummaryDocError(undefined)
     setDocDraft(undefined)
     setDocDraftError(undefined)
     setSecondConfirmationArmed(false)
+    setUnderstandingPrompt(undefined)
+    setTargetSelection(undefined)
     setDuplicateDecisions({})
     setCandidateDecisions({})
-    setMessages((current) => [...current, userMessage])
+    if (options.echoUser !== false) setMessages((current) => [...current, userMessage])
     sendAgentMessageMutation.mutate(
-      { sessionId, message },
+      { sessionId, message, confirmedUnderstanding: options.confirmedUnderstanding },
       {
         onSuccess: (result) => {
           setMessages((current) => [...current, createMessage("agent", result.reply)])
@@ -110,10 +128,12 @@ export default function AgentWorkspace({ compact = false }: { compact?: boolean 
           setDuplicates(result.duplicates)
           setCandidateDecisions(Object.fromEntries(result.candidates.map((candidate) => [candidate.id, "create" as const])))
           setDocDraft(result.docPreview)
+          setUnderstandingPrompt(result.understandingPrompt)
+          setTargetSelection(result.targetSelection)
         },
         onError: (error) => {
           const content = error instanceof Error ? error.message : "Agent request failed."
-          setMessages((current) => current.filter((item) => item.id !== userMessage.id))
+          if (options.echoUser !== false) setMessages((current) => current.filter((item) => item.id !== userMessage.id))
           setChatInput(message)
           setComposerError(content)
         },
@@ -170,6 +190,30 @@ export default function AgentWorkspace({ compact = false }: { compact?: boolean 
         setMessages((current) => [...current, createMessage("agent", "已取消该 ActionPlan；没有写入任何 Todo。")])
       },
     })
+  }
+
+  function handleContinueUnderstanding() {
+    if (!understandingPrompt) return
+    handleSubmit({ message: understandingPrompt.sourceRawText, confirmedUnderstanding: true, echoUser: false })
+  }
+
+  function handleCancelUnderstanding() {
+    setUnderstandingPrompt(undefined)
+    setMessages((current) => [...current, createMessage("agent", "已取消本次分析；没有写入任何 Todo。")])
+  }
+
+  function handleSelectTarget(todo: WorkItem) {
+    if (!targetSelection) return
+    const resolvedMessage = `${targetSelection.originalMessage}\n目标 Todo：${todo.title}`
+    handleSubmit({ message: resolvedMessage, confirmedUnderstanding: true })
+  }
+
+  function handleViewTodo(todoId: string) {
+    navigate(`/todos?todoId=${encodeURIComponent(todoId)}`)
+  }
+
+  function handleViewDoc(docId: string) {
+    navigate(`/docs?docId=${encodeURIComponent(docId)}`)
   }
 
   function handleSaveExecutionSummary() {
@@ -232,48 +276,56 @@ export default function AgentWorkspace({ compact = false }: { compact?: boolean 
   function handleApplyCandidateToPlan(candidateId: string) {
     const candidate = candidates.find((item) => item.id === candidateId)
     if (!candidate) return
-    revisePlanWithCandidates(candidate.status === "duplicate" ? { ...duplicateDecisions, [candidate.id]: duplicateDecisions[candidate.id] ?? "skip" } : duplicateDecisions, candidateDecisions)
+    revisePlanWithCandidates(
+      candidate.status === "duplicate" ? { ...duplicateDecisions, [candidate.id]: duplicateDecisions[candidate.id] ?? "skip" } : duplicateDecisions,
+      candidateDecisions,
+      { correctionType: "candidate_edit", targetCardId: candidate.id, content: `请按我编辑后的候选「${candidate.title}」更新计划。` },
+      "已按候选编辑更新计划；最终执行前仍需确认。",
+    )
   }
 
   function handleSkipCandidate(candidateId: string) {
     const nextDecisions = { ...candidateDecisions, [candidateId]: "skip" as const }
     setCandidateDecisions(nextDecisions)
-    revisePlanWithCandidates(duplicateDecisions, nextDecisions, "已将该候选标记为跳过；最终执行前仍需确认。")
+    revisePlanWithCandidates(duplicateDecisions, nextDecisions, { correctionType: "candidate_decision", targetCardId: candidateId, content: "这条候选不需要创建，请从计划中跳过。" }, "已将该候选标记为跳过；最终执行前仍需确认。")
   }
 
   function handleIncludeCandidate(candidateId: string) {
     const nextDecisions = { ...candidateDecisions, [candidateId]: "create" as const }
     setCandidateDecisions(nextDecisions)
-    revisePlanWithCandidates(duplicateDecisions, nextDecisions, "已将该候选重新纳入创建计划；最终执行前仍需确认。")
+    revisePlanWithCandidates(duplicateDecisions, nextDecisions, { correctionType: "candidate_decision", targetCardId: candidateId, content: "这条候选仍然需要创建，请重新纳入计划。" }, "已将该候选重新纳入创建计划；最终执行前仍需确认。")
   }
 
   function handleConfirmDuplicate(duplicate: DuplicateMatch) {
     const key = getDuplicateDecisionKey(duplicate)
     const nextDecisions = { ...duplicateDecisions, [key]: "skip" as const }
     setDuplicateDecisions(nextDecisions)
-    revisePlanWithCandidates(nextDecisions, candidateDecisions, "已确认疑似重复项不会新增；最终执行前仍需确认。")
+    revisePlanWithCandidates(nextDecisions, candidateDecisions, { correctionType: "duplicate_decision", targetCardId: key, content: `「${duplicate.candidateTitle}」确认重复，不要新增。` }, "已确认疑似重复项不会新增；最终执行前仍需确认。")
   }
 
   function handleCreateDuplicateAsNew(duplicate: DuplicateMatch) {
     const key = getDuplicateDecisionKey(duplicate)
     const nextDecisions = { ...duplicateDecisions, [key]: "create_new" as const }
     setDuplicateDecisions(nextDecisions)
-    revisePlanWithCandidates(nextDecisions, candidateDecisions, "已将疑似重复项改为仍然创建；最终执行前仍需确认。")
+    revisePlanWithCandidates(nextDecisions, candidateDecisions, { correctionType: "duplicate_decision", targetCardId: key, content: `「${duplicate.candidateTitle}」不是重复，仍然创建新待办。` }, "已将疑似重复项改为仍然创建；最终执行前仍需确认。")
   }
 
   function handleEditDuplicateCandidate(duplicate: DuplicateMatch) {
     setMessages((current) => [...current, createMessage("agent", `请在 Candidate Todos 卡片中编辑「${duplicate.candidateTitle}」，然后点击 Apply edits to plan。`)]);
   }
 
-  function revisePlanWithCandidates(decisions: Record<string, "skip" | "create_new">, candidatePlanDecisions: Record<string, "create" | "skip">, successMessage?: string) {
+  function revisePlanWithCandidates(decisions: Record<string, "skip" | "create_new">, candidatePlanDecisions: Record<string, "create" | "skip">, feedbackDraft: RevisionFeedbackDraft, successMessage?: string) {
     if (!actionPlan || actionPlan.status !== "pending_confirmation" || reviseActionPlanMutation.isPending) return
     const actions = rebuildCreateTodoActions(actionPlan.actions, candidates, duplicates, decisions, candidatePlanDecisions, sessionId)
+    const feedback = buildRevisionFeedback(feedbackDraft, actions)
+    setMessages((current) => [...current, createMessage("user", feedback.content)])
     reviseActionPlanMutation.mutate(
       {
         planId: actionPlan.id,
         summary: `计划已更新：将创建 ${actions.filter((action) => action.type === "create_todo").length} 条 Todo，跳过 ${getSkippedDuplicates(duplicates, decisions).length} 条疑似重复。`,
         actions,
         dedupeDecisions: buildDedupeDecisionRecords(actionPlan.id, duplicates, decisions),
+        feedback,
       },
       {
         onSuccess: (revisedPlan) => {
@@ -316,7 +368,9 @@ export default function AgentWorkspace({ compact = false }: { compact?: boolean 
       {messages.length === 0 && !agentSessionQuery.isLoading && <AgentWelcome onSelectPrompt={handleSuggestionSelect} />}
       {messages.map((message) => <AgentMessage key={message.id} role={message.role}>{message.content}</AgentMessage>)}
       {sendAgentMessageMutation.isPending && <AgentThinkingBubble label="PlanBeeAgent is reading your request" />}
+      {understandingPrompt && <div className="flex flex-col items-start gap-1"><AgentUnderstandingCard text={understandingPrompt.text} nextAction={understandingPrompt.nextAction} isPending={sendAgentMessageMutation.isPending} onContinue={handleContinueUnderstanding} onCancel={handleCancelUnderstanding} /></div>}
       {actionPlan && <div className="flex flex-col items-start gap-1"><AgentUnderstandingCard text={actionPlan.understandingText} summary={actionPlan.summary} /></div>}
+      {targetSelection && <div className="flex flex-col items-start gap-1"><AgentTargetSelectionCard todos={targetSelection.todos} isSelecting={sendAgentMessageMutation.isPending} onSelect={handleSelectTarget} /></div>}
       {candidates.length > 0 && <div className="flex flex-col items-start gap-1"><TodoCandidateCard candidates={candidates} duplicates={duplicates} isApplying={reviseActionPlanMutation.isPending} candidateDecisions={candidateDecisions} onCandidateChange={handleCandidateChange} onApplyCandidate={handleApplyCandidateToPlan} onSkipCandidate={handleSkipCandidate} onIncludeCandidate={handleIncludeCandidate} /></div>}
       {duplicates.map((duplicate) => (
         <div key={`${duplicate.candidateTitle}-${duplicate.existingTodoId ?? duplicate.existingTitle}`} className="flex flex-col items-start gap-1">
@@ -325,7 +379,7 @@ export default function AgentWorkspace({ compact = false }: { compact?: boolean 
       ))}
       {docDraft && <div className="mt-4 flex flex-col items-start gap-1"><DocPreviewCard sourceLabel="Agent" title={docDraft.title} markdown={docDraft.markdown} isSaving={createDocMutation.isPending} error={docDraftError} onTitleChange={(title) => setDocDraft((draft) => draft ? { ...draft, title } : draft)} onMarkdownChange={(markdown) => setDocDraft((draft) => draft ? { ...draft, markdown } : draft)} onSave={handleSaveDocDraft} onCancel={() => { setDocDraft(undefined); setDocDraftError(undefined) }} /></div>}
       {actionPlan && <div className="mt-4 flex flex-col items-start gap-1"><AgentActionCard title="准备执行" riskLabel={actionPlan.riskLevel} actions={actionPlan.actions} status={actionPlan.status} isConfirming={confirmActionPlanMutation.isPending} isCancelling={cancelActionPlanMutation.isPending} requiresSecondConfirmation={requiresSecondConfirmation(actionPlan)} secondConfirmationArmed={secondConfirmationArmed} onConfirm={handleConfirmActionPlan} onCancel={handleCancelActionPlan} /></div>}
-      {executionResult && <div className="mt-4 flex flex-col items-start gap-1"><ExecutionResultCard plan={executionResult.plan} skippedDuplicates={executionResult.skippedDuplicates} onViewTodos={() => navigate("/todos")} onSaveToDoc={handleSaveExecutionSummary} isSavingDoc={createDocMutation.isPending} savedDocTitle={savedSummaryDocTitle} saveDocError={summaryDocError} onRetry={handleRetryFromExecutionResult} /></div>}
+      {executionResult && <div className="mt-4 flex flex-col items-start gap-1"><ExecutionResultCard plan={executionResult.plan} skippedDuplicates={executionResult.skippedDuplicates} onViewTodos={() => navigate("/todos")} onViewTodo={handleViewTodo} onViewDoc={handleViewDoc} onSaveToDoc={handleSaveExecutionSummary} isSavingDoc={createDocMutation.isPending} savedDocTitle={savedSummaryDocTitle} saveDocError={summaryDocError} onRetry={handleRetryFromExecutionResult} /></div>}
       <div ref={scrollAnchorRef} />
     </ChatLayout>
   )
@@ -437,6 +491,19 @@ function formatActionList(actions: AgentPlannedAction[], emptyText: string, incl
     const error = includeError && action.error ? ` — ${action.error}` : ""
     return `- ${action.previewText}${error}`
   }).join("\n")
+}
+
+function buildRevisionFeedback(draft: RevisionFeedbackDraft, actions: AgentPlannedAction[]): AgentPlanRevisionFeedback {
+  return {
+    messageType: draft.messageType ?? "correction",
+    content: draft.content,
+    payload: {
+      correctionType: draft.correctionType,
+      targetCardId: draft.targetCardId,
+      affectedActionIds: actions.map((action) => action.id),
+      userIntentText: draft.content,
+    },
+  }
 }
 
 function createMessage(role: AgentChatMessage["role"], content: string): AgentChatMessage {

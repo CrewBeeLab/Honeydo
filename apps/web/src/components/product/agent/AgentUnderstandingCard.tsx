@@ -5,9 +5,13 @@ interface AgentUnderstandingCardProps {
   text?: string;
   summary?: string;
   showDuplicateExample?: boolean;
+  nextAction?: string;
+  isPending?: boolean;
+  onContinue?: () => void;
+  onCancel?: () => void;
 }
 
-export function AgentUnderstandingCard({ text, summary, showDuplicateExample = false }: AgentUnderstandingCardProps) {
+export function AgentUnderstandingCard({ text, summary, showDuplicateExample = false, nextAction, isPending = false, onContinue, onCancel }: AgentUnderstandingCardProps) {
   return (
     <div className="pb-agent-card p-5 w-full max-w-[var(--content-max-sm)] flex flex-col">
       <div className="pb-agent-kicker mb-4">
@@ -16,6 +20,7 @@ export function AgentUnderstandingCard({ text, summary, showDuplicateExample = f
       </div>
       <p className="mb-4 text-[15px] leading-relaxed">{text ?? "我会先生成候选 Todo 与执行计划，等待你确认后再写入数据库。"}</p>
       {summary && <p className="mb-4 text-[13px] text-[var(--pb-text-secondary)]">{summary}</p>}
+      {nextAction && <p className="mb-4 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-1)] p-3 text-[13px] text-[var(--pb-text-secondary)]">下一步：{nextAction}</p>}
       {showDuplicateExample && (
         <DuplicateInlineCard
           similarity={92}
@@ -34,6 +39,12 @@ export function AgentUnderstandingCard({ text, summary, showDuplicateExample = f
           <Button className="pb-button pb-button-honey-subtle flex-1 min-w-[120px] text-[13px] px-3 py-2">仍然新建</Button>
         </div>
       </div>}
+      {(onContinue || onCancel) && (
+        <div className="mt-2 flex flex-wrap gap-2 border-t border-[var(--pb-border-subtle)] pt-4">
+          <Button variant="secondary" disabled={isPending} onClick={onContinue}>{isPending ? "分析中" : "继续分析"}</Button>
+          <Button variant="ghost" disabled={isPending} onClick={onCancel}>取消</Button>
+        </div>
+      )}
     </div>
   )
 }

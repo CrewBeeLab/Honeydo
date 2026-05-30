@@ -9,6 +9,8 @@ export function buildAgentSessionReplayState(productStore: PlanBeeProductStore, 
   const candidates = getPayloadArray<TodoCandidate>(latestCandidatePayload, "candidates");
   const duplicates = getPayloadArray(latestCandidatePayload, "duplicateMatches");
   const latestDocPreview = [...messages].reverse().find((message) => message.messageType === "doc_preview" && message.payload)?.payload;
+  const latestUnderstandingPrompt = [...messages].reverse().find((message) => message.messageType === "understanding" && message.payload && typeof message.payload.sourceRawText === "string")?.payload;
+  const latestTargetSelection = [...messages].reverse().map((message) => findCardPayload(message.payload, "target_selection")).find(Boolean);
   const skippedDuplicates = getDedupeDecisionRecords(messages, latestPlan?.id).filter((decision) => decision.decision === "skip").map((decision) => ({
     candidateId: decision.candidateId,
     candidateTitle: decision.candidateTitle,
@@ -31,7 +33,22 @@ export function buildAgentSessionReplayState(productStore: PlanBeeProductStore, 
   if (latestDocPreview && typeof latestDocPreview.title === "string" && (typeof latestDocPreview.markdown === "string" || typeof latestDocPreview.content === "string")) {
     state.docPreview = { title: latestDocPreview.title, markdown: typeof latestDocPreview.markdown === "string" ? latestDocPreview.markdown : latestDocPreview.content };
   }
+  if (!latestPlan && latestUnderstandingPrompt && typeof latestUnderstandingPrompt.sourceRawText === "string" && typeof latestUnderstandingPrompt.databaseImpact === "boolean") {
+    state.understandingPrompt = { text: getStringPayload(latestUnderstandingPrompt, "text") ?? getLatestAgentUnderstandingText(messages), sourceRawText: latestUnderstandingPrompt.sourceRawText, nextAction: getStringPayload(latestUnderstandingPrompt, "nextAction"), databaseImpact: latestUnderstandingPrompt.databaseImpact };
+  }
+  if (latestTargetSelection && Array.isArray(latestTargetSelection.todos)) {
+    state.targetSelection = { originalMessage: getStringPayload(latestTargetSelection, "originalMessage") ?? "", intentType: getStringPayload(latestTargetSelection, "intentType") ?? "update_todo", todos: latestTargetSelection.todos };
+  }
   return state;
+}
+
+function getStringPayload(payload: Record<string, unknown>, key: string): string | undefined {
+  const value = payload[key];
+  return typeof value === "string" ? value : undefined;
+}
+
+function getLatestAgentUnderstandingText(messages: ChatMessage[]): string {
+  return [...messages].reverse().find((message) => message.messageType === "understanding")?.content ?? "我会先说明理解，等待你确认后再继续分析。";
 }
 
 function hasArrayPayload(payload: unknown, key: string): boolean {
@@ -42,6 +59,14 @@ function getPayloadArray<T = unknown>(payload: unknown, key: string): T[] {
   if (!payload || typeof payload !== "object") return [];
   const value = (payload as Record<string, unknown>)[key];
   return Array.isArray(value) ? value as T[] : [];
+}
+
+function findCardPayload(payload: unknown, type: string): Record<string, unknown> | undefined {
+  if (!payload || typeof payload !== "object") return undefined;
+  const cards = (payload as Record<string, unknown>).cards;
+  if (!Array.isArray(cards)) return undefined;
+  const card = cards.find((item) => item && typeof item === "object" && (item as Record<string, unknown>).type === type) as { payload?: unknown } | undefined;
+  return card?.payload && typeof card.payload === "object" ? card.payload as Record<string, unknown> : undefined;
 }
 
 function getDedupeDecisionRecords(messages: ChatMessage[], actionPlanId: string | undefined): Array<{ candidateId?: string; candidateTitle: string; existingTodoId?: string; existingTitle?: string; similarity?: number; reason?: string; matchedFields?: string[]; decision: "skip" | "create_new" | "edit" }> {

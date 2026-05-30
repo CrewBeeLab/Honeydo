@@ -25,7 +25,7 @@ const report = {
   previewSmoke: smoke,
   git: { clean: gitStatus.stdout.length === 0, status: gitStatus.stdout },
   openGaps: [
-    "Settings Web page is not yet wired to Settings API.",
+    "Agent write flows still need deeper provider-backed reasoning beyond the current deterministic intent parser.",
     "Provider-backed embeddings and pgvector index tuning are not yet wired beyond the deterministic local embedding MVP.",
     "Council chat is still scaffolded beyond skill loading/disclaimer.",
     "Helm chart is a skeleton; preview uses local dev services plus Docker Compose dependencies.",

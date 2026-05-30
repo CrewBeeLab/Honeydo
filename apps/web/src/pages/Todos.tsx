@@ -47,6 +47,13 @@ export default function Todos() {
     setSearch((current) => current === urlSearch ? current : urlSearch)
   }, [searchParams])
 
+  useEffect(() => {
+    const todoId = searchParams.get("todoId")
+    if (!todoId || todos.length === 0) return
+    const todo = todos.find((item) => item.id === todoId)
+    if (todo) openItemDetail(todo)
+  }, [openItemDetail, searchParams, todos])
+
   const sortedTodos = useMemo(() => [...todos].sort(compareTodos), [todos])
 
   const groupedByPriority = useMemo<Record<string, TodoItem[]>>(() => ({
@@ -145,7 +152,8 @@ export default function Todos() {
             onReset={resetFilters}
           />
         )}
-        {todosQuery.isLoading && <div className="text-sm text-[var(--text-muted)]">Loading todos...</div>}
+        {todosQuery.isLoading && <TodoListSkeleton />}
+        {completeTodoMutation.isPending && <div className="text-xs text-[var(--text-muted)]">Saving Todo status...</div>}
         {todosQuery.isError && <div className="text-sm text-[var(--danger)]">Todo list failed to load. Check the API service and retry.</div>}
         {!todosQuery.isLoading && !todosQuery.isError && todos.length === 0 && (
           <div className="rounded-[var(--pb-radius-2xl)] border border-[var(--pb-border-subtle)] bg-[var(--surface-1)] p-8 text-sm text-[var(--text-muted)] shadow-[var(--pb-shadow-card)]">
@@ -157,6 +165,28 @@ export default function Todos() {
           : groupedByType.map(([title, items]) => <div key={title}><TodoGroup title={title} todos={items} tone="type" onSelect={openItemDetail} onComplete={(todo) => completeTodoMutation.mutate(todo.id)} /></div>)}
       </div>
     </WorkbenchLayout>
+  )
+}
+
+function TodoListSkeleton() {
+  return (
+    <div className="space-y-4" aria-label="Loading todos">
+      {["P1", "P2", "P3"].map((group) => (
+        <div key={group} className="space-y-3">
+          <div className="h-4 w-24 animate-pulse rounded bg-[var(--surface-2)]" />
+          {[0, 1].map((item) => (
+            <div key={item} className="rounded-[var(--pb-radius-xl)] border border-[var(--pb-border-subtle)] bg-[var(--surface-1)] p-4 shadow-[var(--pb-shadow-card)]">
+              <div className="h-4 w-2/3 animate-pulse rounded bg-[var(--surface-2)]" />
+              <div className="mt-3 h-3 w-1/2 animate-pulse rounded bg-[var(--surface-2)]" />
+              <div className="mt-4 flex gap-2">
+                <div className="h-5 w-12 animate-pulse rounded bg-[var(--surface-2)]" />
+                <div className="h-5 w-16 animate-pulse rounded bg-[var(--surface-2)]" />
+              </div>
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
   )
 }
 

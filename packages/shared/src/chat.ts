@@ -1,6 +1,6 @@
 export type ChatMode = "todo-agent" | "decision-skill" | "todo_manager" | "decision_council" | "doc_summarizer";
 export type ChatRole = "user" | "agent" | "skill" | "system";
-export type MessageType = "text" | "understanding" | "candidate" | "duplicate" | "confirmation" | "execution_result" | "doc_preview" | "skill_response";
+export type MessageType = "text" | "understanding" | "correction" | "clarification" | "candidate" | "duplicate" | "confirmation" | "execution_result" | "doc_preview" | "skill_response";
 
 export interface ChatSession {
   id: string;

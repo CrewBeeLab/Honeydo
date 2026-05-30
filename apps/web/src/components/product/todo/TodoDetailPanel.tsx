@@ -30,6 +30,7 @@ export function TodoDetailPanel() {
   const [docToLink, setDocToLink] = useState("")
   const [linkTitle, setLinkTitle] = useState("")
   const [linkUrl, setLinkUrl] = useState("")
+  const [saveFeedback, setSaveFeedback] = useState<"idle" | "saved">("idle")
 
   useEffect(() => {
     if (!selectedItem) return
@@ -42,6 +43,7 @@ export function TodoDetailPanel() {
     setDocToLink("")
     setLinkTitle("")
     setLinkUrl("")
+    setSaveFeedback("idle")
   }, [selectedItem])
 
   const docs = docsQuery.data ?? []
@@ -69,7 +71,7 @@ export function TodoDetailPanel() {
         type: typeName.trim() || "整理",
         dueAt: dueDate || null,
       },
-      { onSuccess: updateSelectedItem },
+      { onSuccess: (updated) => { updateSelectedItem(updated); setSaveFeedback("saved") } },
     )
   }
 
@@ -80,7 +82,7 @@ export function TodoDetailPanel() {
 
   function handleComplete() {
     if (!selectedItem) return
-    completeTodoMutation.mutate(selectedItem.id, { onSuccess: updateSelectedItem })
+    completeTodoMutation.mutate(selectedItem.id, { onSuccess: (updated) => { updateSelectedItem(updated); setSaveFeedback("saved") } })
   }
 
   function handleDelete() {
@@ -97,6 +99,7 @@ export function TodoDetailPanel() {
       {
         onSuccess: () => {
           updateSelectedItem({ ...selectedItem, linkedDocIds: Array.from(new Set([...(selectedItem.linkedDocIds ?? []), docToLink])) })
+          setSaveFeedback("saved")
           setDocToLink("")
         },
       },
@@ -107,7 +110,7 @@ export function TodoDetailPanel() {
     if (!selectedItem) return
     unlinkDocMutation.mutate(
       { todoId: selectedItem.id, docId },
-      { onSuccess: () => updateSelectedItem({ ...selectedItem, linkedDocIds: (selectedItem.linkedDocIds ?? []).filter((id) => id !== docId) }) },
+      { onSuccess: () => { updateSelectedItem({ ...selectedItem, linkedDocIds: (selectedItem.linkedDocIds ?? []).filter((id) => id !== docId) }); setSaveFeedback("saved") } },
     )
   }
 
@@ -120,6 +123,7 @@ export function TodoDetailPanel() {
       {
         onSuccess: (updated) => {
           updateSelectedItem(updated)
+          setSaveFeedback("saved")
           setLinkTitle("")
           setLinkUrl("")
         },
@@ -130,7 +134,7 @@ export function TodoDetailPanel() {
   function handleRemoveExternalLink(index: number) {
     if (!selectedItem) return
     const links = (selectedItem.links ?? []).filter((_link, linkIndex) => linkIndex !== index)
-    updateTodoMutation.mutate({ todoId: selectedItem.id, links }, { onSuccess: updateSelectedItem })
+    updateTodoMutation.mutate({ todoId: selectedItem.id, links }, { onSuccess: (updated) => { updateSelectedItem(updated); setSaveFeedback("saved") } })
   }
 
   return (
@@ -232,16 +236,44 @@ export function TodoDetailPanel() {
         </div>
       )}
 
+      <div className="border-t border-[var(--border-subtle)] pt-4">
+        <h3 className="mb-3 text-[11px] font-medium uppercase tracking-wider text-[var(--text-tertiary)]">Timeline</h3>
+        <dl className="grid gap-2 text-[13px] text-[var(--text-secondary)] sm:grid-cols-2">
+          <TimelineItem label="Created" value={selectedItem.createdAt} />
+          <TimelineItem label="Updated" value={selectedItem.updatedAt} />
+          <TimelineItem label="Completed" value={selectedItem.completedAt} />
+          <TimelineItem label="Archived" value={selectedItem.archivedAt} />
+        </dl>
+      </div>
+
       <div className="flex items-center gap-3 border-t border-[var(--border-subtle)] pt-4">
         <Button type="submit" disabled={isSaving || !title.trim()}><Save size={14} /> Save</Button>
         <Button type="button" variant="secondary" disabled={isSaving || selectedItem.status === "done"} onClick={handleComplete}><CheckCircle2 size={14} /> Mark done</Button>
         <Button type="button" variant="secondary" disabled={isSaving} onClick={handleArchive}><Archive size={14} /> Archive</Button>
         <Button type="button" variant="danger" disabled={isSaving} onClick={handleDelete}><Trash2 size={14} /> Delete</Button>
+        {isSaving && <span className="text-xs text-[var(--text-muted)]">Saving...</span>}
+        {!isSaving && saveFeedback === "saved" && <span className="text-xs text-[var(--text-muted)]">Saved.</span>}
         {updateTodoMutation.isError && <span className="text-xs text-[var(--danger)]">Save failed. Please retry.</span>}
         {deleteTodoMutation.isError && <span className="text-xs text-[var(--danger)]">Delete failed. Please retry.</span>}
       </div>
     </form>
   )
+}
+
+function TimelineItem({ label, value }: { label: string; value?: string }) {
+  return (
+    <div className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-1)] p-3">
+      <dt className="text-[11px] uppercase tracking-wider text-[var(--text-tertiary)]">{label}</dt>
+      <dd className="mt-1">{formatDateTime(value)}</dd>
+    </div>
+  )
+}
+
+function formatDateTime(value: string | undefined): string {
+  if (!value) return "—"
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return value
+  return date.toLocaleString()
 }
 
 function isTodoStatus(value: string): value is (typeof TODO_STATUS_OPTIONS)[number] {

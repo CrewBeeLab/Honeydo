@@ -14,7 +14,9 @@ export function createTodoWriteActionPlanResponse(productStore: PlanBeeProductSt
     return {
       sessionId,
       reply: `${reply} 这次没有生成 ActionPlan，也没有写入数据库。`,
-      cards: [{ type: "todo_query_result", payload: { todos: intent.targets } }],
+      cards: [intent.targets.length > 1
+        ? { type: "target_selection", payload: { todos: intent.targets, originalMessage: message, intentType: intent.type, payload: intent.payload } }
+        : { type: "todo_query_result", payload: { todos: intent.targets } }],
     };
   }
 

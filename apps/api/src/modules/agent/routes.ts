@@ -48,11 +48,11 @@ export function registerAgentRoutes(app: FastifyInstance, productStore: PlanBeeP
 }
 
 async function createPendingTodoPlanFromAgentMessage(productStore: PlanBeeProductStore, sessionId: string, request: FastifyRequest, reply: FastifyReply): Promise<void> {
-  const body = request.body as { message?: string };
+  const body = request.body as { message?: string; confirmedUnderstanding?: boolean };
   const workspaceId = getWorkspaceId(request);
   const sourceRawText = body.message?.trim() || "未命名待办";
   ensureChatSession(productStore, { workspaceId, id: sessionId, mode: "todo-agent", title: "PlanBee Agent Chat", idPrefix: "session" });
-  appendChatMessage(productStore, { sessionId, role: "user", content: sourceRawText, messageType: "text" });
+  appendUserMessageUnlessAlreadyPending(productStore, sessionId, sourceRawText, Boolean(body.confirmedUnderstanding));
   const readOnlyQuery = createReadOnlyTodoQueryResponse(productStore, workspaceId, sourceRawText);
   if (readOnlyQuery) {
     appendChatMessage(productStore, { sessionId, role: "agent", content: readOnlyQuery.reply, messageType: "text", payload: { todos: readOnlyQuery.todos } });
@@ -71,6 +71,17 @@ async function createPendingTodoPlanFromAgentMessage(productStore: PlanBeeProduc
     return;
   }
 
+  if (!body.confirmedUnderstanding) {
+    const understanding = buildPreflightUnderstanding(sourceRawText);
+    appendChatMessage(productStore, { sessionId, role: "agent", content: understanding.reply, messageType: "understanding", payload: { sourceRawText, databaseImpact: true, nextAction: understanding.nextAction } });
+    reply.send({
+      sessionId,
+      reply: understanding.reply,
+      cards: [{ type: "understanding_prompt", payload: { text: understanding.reply, sourceRawText, databaseImpact: true, nextAction: understanding.nextAction } }],
+    });
+    return;
+  }
+
   const todoWriteResponse = createTodoWriteActionPlanResponse(productStore, workspaceId, sessionId, sourceRawText);
   if (todoWriteResponse) {
     appendChatMessage(productStore, { sessionId, role: "agent", content: todoWriteResponse.reply, messageType: "confirmation", payload: { cards: todoWriteResponse.cards, actionPlanId: todoWriteResponse.actionPlanId } });
@@ -81,4 +92,22 @@ async function createPendingTodoPlanFromAgentMessage(productStore: PlanBeeProduc
   const candidatePlan = await createTodoCandidateActionPlanResponse(productStore, workspaceId, sessionId, sourceRawText);
   appendChatMessage(productStore, { sessionId, role: "agent", content: candidatePlan.response.reply, messageType: "candidate", payload: candidatePlan.chatPayload });
   reply.send(candidatePlan.response);
+}
+
+function appendUserMessageUnlessAlreadyPending(productStore: PlanBeeProductStore, sessionId: string, sourceRawText: string, confirmedUnderstanding: boolean): void {
+  if (confirmedUnderstanding) {
+    const messages = listChatSessionMessages(productStore, sessionId);
+    const lastUserMessage = [...messages].reverse().find((message) => message.role === "user");
+    if (lastUserMessage?.content === sourceRawText) return;
+  }
+  appendChatMessage(productStore, { sessionId, role: "user", content: sourceRawText, messageType: "text" });
+}
+
+function buildPreflightUnderstanding(sourceRawText: string): { reply: string; nextAction: string } {
+  const isLikelyModification = /删除|delete|移除|归档|archive|标记.*完成|设为.*完成|完成这个|完成这条|mark.*done|complete|改成|修改|更新|设为|改到|调整/.test(sourceRawText.toLowerCase());
+  const nextAction = isLikelyModification ? "定位目标 Todo，生成待确认的修改/完成/归档计划。" : "提取候选 Todo，执行查重，并生成待确认的创建计划。";
+  return {
+    nextAction,
+    reply: `我理解你想让 PlanBeeAgent 处理这段输入：${sourceRawText.slice(0, 120)}。这可能影响 Todo 数据库。我会先${nextAction}确认前不会写入数据库。`,
+  };
 }

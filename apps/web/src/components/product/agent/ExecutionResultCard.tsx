@@ -13,9 +13,11 @@ interface ExecutionResultCardProps {
   savedDocTitle?: string;
   saveDocError?: string;
   onRetry?: () => void;
+  onViewTodo?: (todoId: string) => void;
+  onViewDoc?: (docId: string) => void;
 }
 
-export function ExecutionResultCard({ plan, skippedDuplicates = [], onViewTodos, onSaveToDoc, isSavingDoc = false, savedDocTitle, saveDocError, onRetry }: ExecutionResultCardProps) {
+export function ExecutionResultCard({ plan, skippedDuplicates = [], onViewTodos, onSaveToDoc, isSavingDoc = false, savedDocTitle, saveDocError, onRetry, onViewTodo, onViewDoc }: ExecutionResultCardProps) {
   const executedActions = plan.actions.filter((action) => action.status === "executed")
   const failedActions = plan.actions.filter((action) => action.status === "failed")
   const hasFailures = failedActions.length > 0 || plan.status === "failed"
@@ -37,7 +39,7 @@ export function ExecutionResultCard({ plan, skippedDuplicates = [], onViewTodos,
 
       <div className="space-y-4">
         <ResultSection icon={<CheckCircle2 size={14} />} title="成功" count={executedActions.length} emptyText="没有成功执行的动作。">
-          {executedActions.map((action) => <div key={action.id}><ActionResultRow action={action} tone="success" /></div>)}
+          {executedActions.map((action) => <div key={action.id}><ActionResultRow action={action} tone="success" onViewTodo={onViewTodo} onViewDoc={onViewDoc} /></div>)}
         </ResultSection>
 
         {skippedDuplicates.length > 0 && (
@@ -46,6 +48,7 @@ export function ExecutionResultCard({ plan, skippedDuplicates = [], onViewTodos,
               <div key={`${duplicate.candidateTitle}-${duplicate.existingTodoId ?? duplicate.existingTitle}`} className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-hover)] p-3">
                 <div className="text-sm text-[var(--text-primary)]">{duplicate.candidateTitle}</div>
                 <div className="mt-1 text-xs text-[var(--text-muted)]">疑似重复：{duplicate.existingTitle} · {Math.round(duplicate.similarity * 100)}%</div>
+                {duplicate.existingTodoId && <Button className="mt-2" variant="ghost" size="sm" onClick={() => onViewTodo?.(duplicate.existingTodoId)}>查看已有 Todo</Button>}
               </div>
             ))}
           </ResultSection>
@@ -53,7 +56,7 @@ export function ExecutionResultCard({ plan, skippedDuplicates = [], onViewTodos,
 
         {failedActions.length > 0 && (
           <ResultSection icon={<AlertTriangle size={14} />} title="失败" count={failedActions.length} emptyText="没有失败项。">
-            {failedActions.map((action) => <div key={action.id}><ActionResultRow action={action} tone="danger" /></div>)}
+            {failedActions.map((action) => <div key={action.id}><ActionResultRow action={action} tone="danger" onViewTodo={onViewTodo} onViewDoc={onViewDoc} /></div>)}
           </ResultSection>
         )}
       </div>
@@ -82,8 +85,9 @@ function ResultSection({ icon, title, count, emptyText, children }: { icon: Reac
   )
 }
 
-function ActionResultRow({ action, tone }: { action: AgentPlannedAction; tone: "success" | "danger" }) {
-  const todoId = getStringResult(action, "todoId")
+function ActionResultRow({ action, tone, onViewTodo, onViewDoc }: { action: AgentPlannedAction; tone: "success" | "danger"; onViewTodo?: (todoId: string) => void; onViewDoc?: (docId: string) => void }) {
+  const todoId = getStringResult(action, "todoId") ?? action.targetId
+  const docId = getStringResult(action, "docId")
   return (
     <div className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-hover)] p-3">
       <div className="flex items-start gap-3">
@@ -91,7 +95,12 @@ function ActionResultRow({ action, tone }: { action: AgentPlannedAction; tone: "
         <div className="min-w-0 flex-1">
           <div className="text-sm text-[var(--text-primary)]">{action.previewText}</div>
           {todoId && <div className="mt-1 text-xs text-[var(--text-muted)]">Todo ID: {todoId}</div>}
+          {docId && <div className="mt-1 text-xs text-[var(--text-muted)]">Doc ID: {docId}</div>}
           {action.error && <div className="mt-1 text-xs text-[var(--danger)]">{action.error}</div>}
+          <div className="mt-2 flex flex-wrap gap-2">
+            {todoId && <Button variant="ghost" size="sm" onClick={() => onViewTodo?.(todoId)}>查看 Todo</Button>}
+            {docId && <Button variant="ghost" size="sm" onClick={() => onViewDoc?.(docId)}>查看 Doc</Button>}
+          </div>
         </div>
       </div>
     </div>

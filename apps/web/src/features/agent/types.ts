@@ -16,6 +16,19 @@ export interface AgentDocPreview {
   markdown: string;
 }
 
+export interface AgentUnderstandingPrompt {
+  text: string;
+  sourceRawText: string;
+  nextAction?: string;
+  databaseImpact: boolean;
+}
+
+export interface AgentTargetSelection {
+  originalMessage: string;
+  intentType: string;
+  todos: import("@/types").WorkItem[];
+}
+
 export interface AgentExecutionReplay {
   plan: import("@/types").AgentActionPlan;
   skippedDuplicates: DuplicateMatch[];

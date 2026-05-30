@@ -122,6 +122,8 @@ function mapApiTodoToWorkItem(todo: ApiTodoItem): WorkItem {
     createdVia: todo.createdVia,
     createdAt: todo.createdAt,
     updatedAt: todo.updatedAt,
+    completedAt: todo.completedAt,
+    archivedAt: todo.archivedAt,
   }
 }
 

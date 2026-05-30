@@ -1,6 +1,7 @@
-import type { AgentActionPlan as ApiAgentActionPlan, AgentAction as ApiAgentAction, ChatMessage as ApiChatMessage, ChatSession as ApiChatSession, DedupeDecisionRecord, DuplicateMatch as ApiDuplicateMatch, TodoCandidate as ApiTodoCandidate } from "@planbee/shared"
+import type { AgentActionPlan as ApiAgentActionPlan, AgentAction as ApiAgentAction, ChatMessage as ApiChatMessage, ChatSession as ApiChatSession, DedupeDecisionRecord, DuplicateMatch as ApiDuplicateMatch, TodoCandidate as ApiTodoCandidate, TodoItem as ApiTodoItem } from "@planbee/shared"
 import { apiClient } from "@/lib/api-client"
-import type { AgentActionPlan, AgentChatMessage, AgentDocPreview, AgentPlannedAction, DuplicateMatch, ExtractionCandidate } from "./types"
+import type { WorkItem } from "@/types"
+import type { AgentActionPlan, AgentChatMessage, AgentDocPreview, AgentPlannedAction, AgentTargetSelection, AgentUnderstandingPrompt, DuplicateMatch, ExtractionCandidate } from "./types"
 
 interface AgentMessageResponse {
   sessionId: string;
@@ -12,6 +13,7 @@ interface AgentMessageResponse {
 export interface SendAgentMessageInput {
   sessionId: string;
   message: string;
+  confirmedUnderstanding?: boolean;
 }
 
 export interface SendAgentMessageResult {
@@ -20,6 +22,8 @@ export interface SendAgentMessageResult {
   candidates: ExtractionCandidate[];
   duplicates: DuplicateMatch[];
   docPreview?: AgentDocPreview;
+  understandingPrompt?: AgentUnderstandingPrompt;
+  targetSelection?: AgentTargetSelection;
 }
 
 export interface AgentSessionSummary {
@@ -34,6 +38,19 @@ export interface ReviseAgentActionPlanInput {
   understandingText?: string;
   actions: AgentPlannedAction[];
   dedupeDecisions?: DedupeDecisionRecord[];
+  feedback?: AgentPlanRevisionFeedback;
+}
+
+export interface AgentPlanRevisionFeedback {
+  messageType: "correction" | "clarification";
+  content: string;
+  payload: {
+    correctionType: "candidate_edit" | "candidate_decision" | "duplicate_decision" | "target_selection" | "action_plan_revision";
+    targetCardId?: string;
+    originalUnderstandingId?: string;
+    affectedActionIds?: string[];
+    userIntentText: string;
+  };
 }
 
 export interface AgentSessionHistory {
@@ -44,6 +61,8 @@ export interface AgentSessionHistory {
   duplicates: DuplicateMatch[];
   docPreview?: AgentDocPreview;
   executionResult?: { plan: AgentActionPlan; skippedDuplicates: DuplicateMatch[] };
+  understandingPrompt?: AgentUnderstandingPrompt;
+  targetSelection?: AgentTargetSelection;
 }
 
 interface AgentSessionResponse extends ApiChatSession {
@@ -53,6 +72,8 @@ interface AgentSessionResponse extends ApiChatSession {
   duplicates?: ApiDuplicateMatch[];
   docPreview?: AgentDocPreview;
   executionResult?: { plan?: ApiAgentActionPlan; skippedDuplicates?: ApiDuplicateMatch[] };
+  understandingPrompt?: unknown;
+  targetSelection?: unknown;
 }
 
 export async function getAgentSession(sessionId: string): Promise<AgentSessionHistory> {
@@ -65,6 +86,8 @@ export async function getAgentSession(sessionId: string): Promise<AgentSessionHi
     candidates: candidates.map(mapApiCandidate),
     duplicates: (response.duplicates ?? []).filter(isApiDuplicateMatch).map((match) => mapApiDuplicate(match, candidates)),
     docPreview: response.docPreview,
+    understandingPrompt: getUnderstandingPromptFromPayload(response.understandingPrompt),
+    targetSelection: getTargetSelectionFromPayload(response.targetSelection),
     executionResult: response.executionResult?.plan ? {
       plan: mapApiActionPlan(response.executionResult.plan),
       skippedDuplicates: (response.executionResult.skippedDuplicates ?? []).filter(isApiDuplicateMatch).map((match) => mapApiDuplicate(match, candidates)),
@@ -85,12 +108,14 @@ export async function createAgentSession(): Promise<AgentSessionSummary> {
 export async function sendAgentMessage(input: SendAgentMessageInput): Promise<SendAgentMessageResult> {
   const response = await apiClient<AgentMessageResponse>(`/agent/sessions/${input.sessionId}/messages`, {
     method: "POST",
-    body: JSON.stringify({ message: input.message }),
+    body: JSON.stringify({ message: input.message, confirmedUnderstanding: input.confirmedUnderstanding }),
   })
   const actionPlan = response.cards.find((card) => card.type === "action_plan")?.payload
   const candidatePayload = response.cards.find((card) => card.type === "candidate_todo")?.payload
   const duplicatePayload = response.cards.find((card) => card.type === "duplicate_check")?.payload
   const docPreviewPayload = response.cards.find((card) => card.type === "doc_preview")?.payload
+  const understandingPayload = response.cards.find((card) => card.type === "understanding_prompt")?.payload
+  const targetSelectionPayload = response.cards.find((card) => card.type === "target_selection")?.payload
   const candidates = getCandidatesFromPayload(candidatePayload)
   return {
     reply: response.reply,
@@ -98,6 +123,8 @@ export async function sendAgentMessage(input: SendAgentMessageInput): Promise<Se
     candidates: candidates.map(mapApiCandidate),
     duplicates: getDuplicatesFromPayload(duplicatePayload).map((match) => mapApiDuplicate(match, candidates)),
     docPreview: getDocPreviewFromPayload(docPreviewPayload),
+    understandingPrompt: getUnderstandingPromptFromPayload(understandingPayload),
+    targetSelection: getTargetSelectionFromPayload(targetSelectionPayload),
   }
 }
 
@@ -119,6 +146,7 @@ export async function reviseAgentActionPlan(input: ReviseAgentActionPlanInput): 
       understanding: input.understandingText,
       actions: input.actions.map(mapPlannedActionToApiAction),
       dedupeDecisions: input.dedupeDecisions,
+      feedback: input.feedback,
     }),
   })
   return mapApiActionPlan(plan)
@@ -148,6 +176,7 @@ function mapApiActionPlan(plan: ApiAgentActionPlan): AgentActionPlan {
     actions: plan.actions.map((action, index) => ({
       id: action.id ?? `${action.type}_${index}`,
       type: action.type,
+      targetId: action.targetId,
       previewText: action.previewText,
       payload: action.payload,
       requiresReview: action.type !== "create_todo",
@@ -162,6 +191,7 @@ function mapPlannedActionToApiAction(action: AgentPlannedAction): ApiAgentAction
   return {
     id: action.id,
     type: toApiAgentActionType(action.type),
+    targetId: action.targetId,
     previewText: action.previewText,
     payload: action.payload ?? {},
     status: action.status,
@@ -235,6 +265,50 @@ function getDocPreviewFromPayload(payload: unknown): AgentDocPreview | undefined
   const value = payload as { title?: unknown; markdown?: unknown; content?: unknown }
   const markdown = typeof value.markdown === "string" ? value.markdown : typeof value.content === "string" ? value.content : undefined
   return typeof value.title === "string" && markdown ? { title: value.title, markdown } : undefined
+}
+
+function getUnderstandingPromptFromPayload(payload: unknown): AgentUnderstandingPrompt | undefined {
+  if (!payload || typeof payload !== "object") return undefined
+  const value = payload as { text?: unknown; sourceRawText?: unknown; nextAction?: unknown; databaseImpact?: unknown }
+  if (typeof value.text !== "string" || typeof value.sourceRawText !== "string") return undefined
+  return { text: value.text, sourceRawText: value.sourceRawText, nextAction: typeof value.nextAction === "string" ? value.nextAction : undefined, databaseImpact: value.databaseImpact === true }
+}
+
+function getTargetSelectionFromPayload(payload: unknown): AgentTargetSelection | undefined {
+  if (!payload || typeof payload !== "object") return undefined
+  const value = payload as { todos?: unknown; originalMessage?: unknown; intentType?: unknown }
+  if (!Array.isArray(value.todos) || typeof value.originalMessage !== "string" || typeof value.intentType !== "string") return undefined
+  return { originalMessage: value.originalMessage, intentType: value.intentType, todos: value.todos.filter(isApiTodoItem).map(mapApiTodoToWorkItem) }
+}
+
+function isApiTodoItem(value: unknown): value is ApiTodoItem {
+  if (!value || typeof value !== "object") return false
+  const todo = value as Partial<ApiTodoItem>
+  return typeof todo.id === "string" && typeof todo.title === "string" && typeof todo.status === "string" && typeof todo.priority === "string" && typeof todo.type === "string"
+}
+
+function mapApiTodoToWorkItem(todo: ApiTodoItem): WorkItem {
+  return {
+    id: todo.id,
+    workspaceId: todo.workspaceId,
+    kind: "todo",
+    title: todo.title,
+    description: todo.description,
+    status: todo.status,
+    priority: { id: `priority_${todo.priority}`, code: todo.priority, name: todo.priority, rank: priorityRank(todo.priority) },
+    type: { id: `type_${todo.type}`, name: todo.type },
+    dueAt: todo.dueAt,
+    links: todo.links,
+    linkedDocIds: todo.linkedDocIds,
+    sourceRawText: todo.sourceRawText,
+    sourceSessionId: todo.sourceSessionId,
+    sourceDocId: todo.sourceDocId,
+    createdVia: todo.createdVia,
+    createdAt: todo.createdAt,
+    updatedAt: todo.updatedAt,
+    completedAt: todo.completedAt,
+    archivedAt: todo.archivedAt,
+  }
 }
 
 function isApiTodoCandidate(value: unknown): value is ApiTodoCandidate {

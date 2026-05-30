@@ -64,6 +64,8 @@ export interface WorkItem {
   createdVia: 'manual' | 'agent' | 'import' | 'api';
   createdAt: string;
   updatedAt: string;
+  completedAt?: string;
+  archivedAt?: string;
 }
 
 export type CandidateStatus =
@@ -103,6 +105,7 @@ export type AgentActionPlanStatus =
 export interface AgentPlannedAction {
   id: string;
   type: string;
+  targetId?: string;
   previewText: string;
   payload?: Record<string, unknown>;
   requiresReview?: boolean;

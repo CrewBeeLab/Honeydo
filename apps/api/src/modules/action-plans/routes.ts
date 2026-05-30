@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import type { DedupeDecisionRecord } from "@planbee/shared";
+import type { AgentActionPlan, DedupeDecisionRecord, MessageType } from "@planbee/shared";
 import { appendAuditEvent } from "../../domain/audit.service";
 import { confirmAndExecuteActionPlan } from "../../domain/action-plan.service";
 import { recordDedupeDecisions } from "../../domain/dedupe-feedback.service";
@@ -66,7 +66,7 @@ export function registerActionPlanRoutes(app: FastifyInstance, productStore: Pla
       reply.status(409).send(apiError("ACTION_PLAN_NOT_REVISABLE", "Only pending ActionPlans can be revised"));
       return;
     }
-    const body = request.body as Partial<typeof plan> & { dedupeDecisions?: DedupeDecisionRecord[] };
+    const body = request.body as Partial<AgentActionPlan> & { dedupeDecisions?: DedupeDecisionRecord[]; feedback?: ActionPlanRevisionFeedback };
     const revised = {
       ...plan,
       understanding: body.understanding ?? plan.understanding,
@@ -74,6 +74,7 @@ export function registerActionPlanRoutes(app: FastifyInstance, productStore: Pla
       actions: body.actions ?? plan.actions,
     };
     productStore.actionPlans.set(plan.id, revised);
+    if (revised.sessionId) appendRevisionFeedbackMessages(productStore, revised, body.feedback);
     if (body.dedupeDecisions?.length && revised.sessionId) {
       recordDedupeDecisions(productStore, workspaceId, body.dedupeDecisions);
       appendChatMessage(productStore, { sessionId: revised.sessionId, role: "system", content: "已记录重复处理反馈。", messageType: "duplicate", payload: { actionPlanId: revised.id, dedupeDecisions: body.dedupeDecisions } });
@@ -81,4 +82,19 @@ export function registerActionPlanRoutes(app: FastifyInstance, productStore: Pla
     }
     return revised;
   });
+}
+
+interface ActionPlanRevisionFeedback {
+  messageType?: MessageType;
+  content?: string;
+  payload?: Record<string, unknown>;
+}
+
+function appendRevisionFeedbackMessages(productStore: PlanBeeProductStore, plan: AgentActionPlan, feedback?: ActionPlanRevisionFeedback): void {
+  if (!plan.sessionId) return;
+  if (!feedback?.content) return;
+  const messageType = feedback.messageType === "clarification" ? "clarification" : "correction";
+  const payload = feedback.payload ?? {};
+  appendChatMessage(productStore, { sessionId: plan.sessionId, role: "user", content: feedback.content, messageType, payload: { ...payload, actionPlanId: plan.id } });
+  appendChatMessage(productStore, { sessionId: plan.sessionId, role: "agent", content: "我已根据你的反馈更新理解和 ActionPlan；最终执行前仍需你确认。", messageType: "confirmation", payload: { actionPlanId: plan.id, summary: plan.summary } });
 }
