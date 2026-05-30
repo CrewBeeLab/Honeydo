@@ -52,7 +52,11 @@ export function buildTodoCandidatesFromText(input: { sourceRawText?: string }): 
 export async function checkTodoDuplicatesForAgent(productStore: PlanBeeProductStore, input: { candidate?: { title?: string; description?: string; sourceRawText?: string; dueAt?: string; priority?: string; type?: string; links?: Array<{ title?: string; url?: string }> }; workspaceId?: string }): Promise<Record<string, unknown>> {
   const workspaceId = input.workspaceId ?? "default";
   const matches = await findTodoDuplicateMatchesWithSemanticFallback(productStore, input.candidate ?? {}, { threshold: readAgentBehaviorSettingsFromStore(productStore, workspaceId).dedupeThreshold, workspaceId });
-  return { matches };
+  return {
+    referenceMatches: matches,
+    matches,
+    agentInstruction: "这些是向量/规则查重召回的参考相似项，不是最终重复结论。PlanBeeAgent 必须综合标题、对象、交付物、时间和来源上下文判断 duplicate / not_duplicate / uncertain；只有判断重复或不确定时才展示重复提醒卡。",
+  };
 }
 
 export function createPendingActionPlanForAgent(productStore: PlanBeeProductStore, input: CreateActionPlanInput): AgentActionPlan {

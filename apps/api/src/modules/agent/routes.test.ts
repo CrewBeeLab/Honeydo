@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { createInMemoryProductStore } from "../../product-store/in-memory-product-store";
+import { extractTodoCandidatesFromMessageWithSemanticFallback, judgeDuplicateMatchesForCandidate } from "./todo-candidate-extraction";
 import { createReadOnlyTodoQueryResponse, extractTodoCandidatesFromMessage, isReadOnlyTodoQuery } from "./routes";
 
 const store = createInMemoryProductStore();
@@ -11,6 +12,14 @@ assert.equal(candidates[0].title, "整理客户会议纪要");
 assert.equal(candidates[0].status, "pending");
 assert.equal(candidates[1].status, "duplicate");
 assert.equal(candidates[1].duplicateMatches?.[0]?.existingTodoId, "todo_seed_1");
+
+const vectorReferenceOnlyMatches = judgeDuplicateMatchesForCandidate("给客户发送报价单", [{ existingTodoId: "todo_seed_1", existingTitle: "整理客户会议纪要", similarity: 0.93, reason: "pgvector semantic reference", matchedFields: ["semantic_embedding"], suggestedAction: "ask_user" }]);
+assert.equal(vectorReferenceOnlyMatches.length, 0, "vector-only similarity must not be treated as a duplicate without Agent judgement evidence");
+
+const semanticReferenceStore = createInMemoryProductStore();
+semanticReferenceStore.findSemanticTodoDuplicates = async () => [{ existingTodoId: "todo_seed_1", existingTitle: "整理客户会议纪要", similarity: 0.93, reason: "pgvector semantic reference", matchedFields: ["semantic_embedding"], suggestedAction: "ask_user" }];
+const semanticReferenceCandidates = await extractTodoCandidatesFromMessageWithSemanticFallback(semanticReferenceStore, "default", "给客户发送报价单");
+assert.equal(semanticReferenceCandidates[0]?.status, "pending", "Agent should allow creation when vector reference is judged not duplicate");
 
 const datedCandidates = extractTodoCandidatesFromMessage(store, "明天整理客户会议纪要");
 assert.match(datedCandidates[0].dueAt ?? "", /^\d{4}-\d{2}-\d{2}$/);

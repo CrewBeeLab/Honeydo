@@ -154,7 +154,9 @@ Per-run sandbox 禁止访问 PostgreSQL、Redis、MinIO admin、Kubernetes API�
 
 ## 13. Dedupe 与 Worker
 
-Dedupe 从 exact title match 升级为 Normalize → PostgreSQL FTS 初筛 + pgvector similarity → rule scoring → reason builder → DuplicateInlineCard。当前 scaffold 的 rule scoring 与代码保持一致：`max(titleScore, title/context/object fallback, weighted)`，其中 weighted 使用 0.35 title + 0.20 context + 0.15 object + 0.10 delivery + 0.10 dueAt + 0.10 type/priority + 0.05 source + 0.05 link；生产级 pgvector/FTS 可在该边界内替换候选召回，不得绕过 reason builder 和确认流程。查重失败时 Agent 不得默认继续写入。
+Dedupe 从 exact title match 升级为 Normalize → PostgreSQL FTS 初筛 + pgvector similarity → rule scoring → Agent duplicate judgement → reason builder → DuplicateInlineCard。当前 scaffold 的 rule scoring 与代码保持一致：`max(titleScore, title/context/object fallback, weighted)`，其中 weighted 使用 0.35 title + 0.20 context + 0.15 object + 0.10 delivery + 0.10 dueAt + 0.10 type/priority + 0.05 source + 0.05 link；生产级 pgvector/FTS 只负责召回相似候选，不得直接决定重复或绕过 Agent 判断、reason builder 和确认流程。
+
+向量查重结果只能作为 Agent 的参考证据：当 pgvector / FTS 召回高相似 Todo 后，必须交给 PlanBeeAgent 综合标题、对象、交付物、时间、来源上下文和用户意图作最终判断。Agent 判断重复时，向用户说明重复项并引导迭代已有 Todo、放弃本次添加、仍然创建或编辑候选；Agent 判断不重复时，候选才进入待确认创建 ActionPlan；Agent 判断不确定时，必须展示 DuplicateInlineCard 让用户裁决。查重失败时 Agent 不得默认继续写入。
 
 Worker 队列：`embedding.generate`、`dedupe.batch_check`、`doc.summarize`、`chat.to_markdown`、`agent_event.retry`、`audit.archive`、`object_export`。Worker 使用同一 RepositoryBundle，不接受公网请求，所有任务带 workspaceId，必须幂等，失败写 job error/audit，不执行未确认 ActionPlan 写入。
 
