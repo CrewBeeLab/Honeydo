@@ -58,11 +58,11 @@ interface DocEditorProps {
 
 export function DocEditor({ doc, markdown, onMarkdownChange, previewMode }: DocEditorProps) {
   if (!previewMode) {
-    return <textarea aria-label="Document markdown" value={markdown} onChange={(event) => onMarkdownChange(event.target.value)} className="h-[500px] w-full resize-y rounded-[var(--pb-radius-2xl)] border border-[var(--pb-border-subtle)] bg-transparent p-8 font-mono text-sm leading-relaxed text-[var(--pb-text-secondary)] shadow-[var(--pb-shadow-card)] focus:outline-none" />
+    return <textarea aria-label="Document markdown" value={markdown} onChange={(event) => onMarkdownChange(event.target.value)} className="h-[500px] w-full resize-y rounded-[var(--honeydo-radius-2xl)] border border-[var(--honeydo-border-subtle)] bg-transparent p-8 font-mono text-sm leading-relaxed text-[var(--honeydo-text-secondary)] shadow-[var(--honeydo-shadow-card)] focus:outline-none" />
   }
 
   return (
-    <div className="pb-doc-reader">
+    <div className="honeydo-doc-reader">
       <MarkdownPreview>
         {renderMarkdownPreview(markdown, doc.title)}
       </MarkdownPreview>

@@ -1,4 +1,4 @@
-import type { TodoItem } from "@planbee/shared";
+import type { TodoItem } from "@honeydo/shared";
 import type { DedupeCandidateInput } from "./dedupe.service";
 
 export const TODO_EMBEDDING_DIMENSIONS = 256;

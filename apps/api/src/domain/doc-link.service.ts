@@ -1,5 +1,5 @@
-import type { MarkdownDocument, TodoItem } from "@planbee/shared";
-import type { PlanBeeProductStore } from "../product-store/product-store";
+import type { MarkdownDocument, TodoItem } from "@honeydo/shared";
+import type { HoneydoProductStore } from "../product-store/product-store";
 import { nowIso } from "../shared/time";
 
 export type DocTodoLinkResult =
@@ -7,7 +7,7 @@ export type DocTodoLinkResult =
   | { status: "doc_not_found" }
   | { status: "todo_not_found" };
 
-export function linkDocToTodo(productStore: PlanBeeProductStore, workspaceId: string, docId: string, todoId: string, updatedAt = nowIso()): DocTodoLinkResult {
+export function linkDocToTodo(productStore: HoneydoProductStore, workspaceId: string, docId: string, todoId: string, updatedAt = nowIso()): DocTodoLinkResult {
   const doc = productStore.docs.get(docId);
   if (!doc || doc.deletedAt || doc.workspaceId !== workspaceId) return { status: "doc_not_found" };
 
@@ -31,7 +31,7 @@ export function linkDocToTodo(productStore: PlanBeeProductStore, workspaceId: st
   return { status: "linked", doc: updatedDoc, todo: updatedTodo };
 }
 
-export function unlinkDocFromTodo(productStore: PlanBeeProductStore, workspaceId: string, docId: string, todoId: string, updatedAt = nowIso()): DocTodoLinkResult {
+export function unlinkDocFromTodo(productStore: HoneydoProductStore, workspaceId: string, docId: string, todoId: string, updatedAt = nowIso()): DocTodoLinkResult {
   const doc = productStore.docs.get(docId);
   if (!doc || doc.deletedAt || doc.workspaceId !== workspaceId) return { status: "doc_not_found" };
 
@@ -55,7 +55,7 @@ export function unlinkDocFromTodo(productStore: PlanBeeProductStore, workspaceId
   return { status: "unlinked", doc: updatedDoc, todo: updatedTodo };
 }
 
-export function syncTodoDocLinks(productStore: PlanBeeProductStore, workspaceId: string, docId: string, linkedTodoIds: string[]): void {
+export function syncTodoDocLinks(productStore: HoneydoProductStore, workspaceId: string, docId: string, linkedTodoIds: string[]): void {
   const linked = new Set(linkedTodoIds);
   const updatedAt = nowIso();
   for (const todo of productStore.todos.values()) {

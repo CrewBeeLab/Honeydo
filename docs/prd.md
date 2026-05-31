@@ -1,8 +1,8 @@
-# PlanBee PRD / FRD Baseline
+# Honeydo PRD / FRD Baseline
 
 Version: v0.4 PRD baseline
 
-This repository uses the PRD as an engineering contract for the unified PlanBee framework. The goal is not to implement every behavior in the first scaffold, but every module, route family, data contract, and red line must have a clear owner and no framework decision may contradict the PRD or the v0.3 backend architecture.
+This repository uses the PRD as an engineering contract for the unified Honeydo framework. The goal is not to implement every behavior in the first scaffold, but every module, route family, data contract, and red line must have a clear owner and no framework decision may contradict the PRD or the v0.3 backend architecture.
 
 ## Product scope
 
@@ -25,8 +25,8 @@ Todos + Agent + Council + Docs
 
 | Object | Owner | Framework location |
 | --- | --- | --- |
-| TodoItem | PlanBee API | `packages/shared`, `apps/api/src/modules/todos`, `packages/db` |
-| TodoCandidate | Agent flow / cards | `packages/shared`, `packages/ui-contracts`, `agent/planbee-agent/cards` |
+| TodoItem | Honeydo API | `packages/shared`, `apps/api/src/modules/todos`, `packages/db` |
+| TodoCandidate | Agent flow / cards | `packages/shared`, `packages/ui-contracts`, `agent/honeydo-agent/cards` |
 | DuplicateMatch | Dedupe service | `packages/shared`, `apps/api/src/modules/dedupe`, internal Agent Tool API |
 | AgentActionPlan | Confirmation executor | `packages/shared`, `apps/api/src/modules/action-plans`, `apps/api/src/domain` |
 | ChatSession / ChatMessage | Agent and Council chat | `packages/shared`, Agent/Council API boundaries |
@@ -35,7 +35,7 @@ Todos + Agent + Council + Docs
 
 ## API route families
 
-The backend exposes canonical versioned routes only. Legacy `/api/*` compatibility aliases must not be reintroduced.
+The backend exposes canonical versioned routes only. Unversioned `/api/*` aliases must not be introduced.
 
 | PRD family | Canonical route | Purpose |
 | --- | --- | --- |

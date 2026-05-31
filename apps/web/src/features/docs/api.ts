@@ -1,4 +1,4 @@
-import type { MarkdownDocument as ApiMarkdownDocument } from "@planbee/shared"
+import type { MarkdownDocument as ApiMarkdownDocument } from "@honeydo/shared"
 import { apiClient } from "@/lib/api-client"
 import type { MarkdownDocument } from "./types"
 

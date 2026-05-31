@@ -1,4 +1,4 @@
-import type { AgentActionPlan, AgentActionPlanStatus } from "@planbee/shared";
+import type { AgentActionPlan, AgentActionPlanStatus } from "@honeydo/shared";
 import type { RepositoryListResult, RepositoryPage, RepositoryWriteContext, WorkspaceScope } from "./common";
 
 export interface ActionPlanListQuery extends WorkspaceScope, RepositoryPage {

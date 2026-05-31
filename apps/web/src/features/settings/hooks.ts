@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import type { PriorityConfig, TypeConfig } from "@planbee/shared"
+import type { PriorityConfig, TypeConfig } from "@honeydo/shared"
 import {
   createCouncilSkill,
   createType,

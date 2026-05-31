@@ -13,9 +13,9 @@ export function PageHeader({ title, description, eyebrow, actions, className }: 
   return (
     <header className={cn("flex min-h-16 items-center justify-between gap-6", className)}>
       <div className="min-w-0">
-        {eyebrow && <div className="mb-2 text-[11px] font-medium uppercase tracking-wider text-[var(--pb-text-subtle)]">{eyebrow}</div>}
-        <h1 className="pb-page-title truncate">{title}</h1>
-        {description && <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-[var(--pb-text-muted)]">{description}</p>}
+        {eyebrow && <div className="mb-2 text-[11px] font-medium uppercase tracking-wider text-[var(--honeydo-text-subtle)]">{eyebrow}</div>}
+        <h1 className="honeydo-page-title truncate">{title}</h1>
+        {description && <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-[var(--honeydo-text-muted)]">{description}</p>}
       </div>
       {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
     </header>

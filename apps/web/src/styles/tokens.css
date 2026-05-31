@@ -1,132 +1,132 @@
-﻿@layer base {
+@layer base {
   :root,
   :root[data-theme="dark"],
   [data-theme="dark"],
-  :root[data-theme="planbee-dark"],
-  [data-theme="planbee-dark"] {
+  :root[data-theme="honeydo-dark"],
+  [data-theme="honeydo-dark"] {
     color-scheme: dark;
 
     /* =========================================================
        1. Harmonized Neutral IDE Background (Icon Aligned)
        ========================================================= */
 
-    --pb-bg-root: #111215;
-    --pb-bg-app: #15161A;
-    --pb-bg-canvas: #15161A;
-    --pb-bg-sidebar: #111215;
-    --pb-bg-topbar: rgba(17, 18, 21, 0.85);
+    --honeydo-bg-root: #111215;
+    --honeydo-bg-app: #15161A;
+    --honeydo-bg-canvas: #15161A;
+    --honeydo-bg-sidebar: #111215;
+    --honeydo-bg-topbar: rgba(17, 18, 21, 0.85);
 
-    --pb-graphite-950: #0C0D0F;
-    --pb-graphite-925: #111215;
-    --pb-graphite-900: #15161A;
-    --pb-graphite-875: #191B20;
-    --pb-graphite-850: #1E2026;
-    --pb-graphite-800: #262931;
-    --pb-graphite-750: #2F333C;
-    --pb-graphite-700: #393E49;
+    --honeydo-graphite-950: #0C0D0F;
+    --honeydo-graphite-925: #111215;
+    --honeydo-graphite-900: #15161A;
+    --honeydo-graphite-875: #191B20;
+    --honeydo-graphite-850: #1E2026;
+    --honeydo-graphite-800: #262931;
+    --honeydo-graphite-750: #2F333C;
+    --honeydo-graphite-700: #393E49;
 
     /* Central Agent Core */
-    --pb-core-950: #0E0F12;
-    --pb-core-900: #131418;
-    --pb-core-850: #1A1C22;
+    --honeydo-core-950: #0E0F12;
+    --honeydo-core-900: #131418;
+    --honeydo-core-850: #1A1C22;
 
     /* =========================================================
        2. Champagne Gold & Amber (Restrained)
        ========================================================= */
 
-    --pb-honey-50: #FCF8F2;
-    --pb-honey-100: #F4E8D4;
-    --pb-honey-200: #EAD0A5;
-    --pb-honey-300: #DFB570;
-    --pb-honey-400: #D09A40;
-    --pb-honey-500: #B88028;
-    --pb-honey-600: #8E5F1C;
-    --pb-honey-700: #6B4513;
+    --honeydo-honey-50: #FCF8F2;
+    --honeydo-honey-100: #F4E8D4;
+    --honeydo-honey-200: #EAD0A5;
+    --honeydo-honey-300: #DFB570;
+    --honeydo-honey-400: #D09A40;
+    --honeydo-honey-500: #B88028;
+    --honeydo-honey-600: #8E5F1C;
+    --honeydo-honey-700: #6B4513;
 
-    --pb-honey-text: #D09A40;
-    --pb-honey-strong: #EAD0A5;
-    --pb-honey-soft: rgba(208, 154, 64, 0.1);
-    --pb-honey-softer: rgba(208, 154, 64, 0.05);
-    --pb-honey-border: rgba(208, 154, 64, 0.25);
-    --pb-honey-border-soft: rgba(208, 154, 64, 0.15);
-    --pb-honey-glow: rgba(210, 153, 34, 0.15);
+    --honeydo-honey-text: #D09A40;
+    --honeydo-honey-strong: #EAD0A5;
+    --honeydo-honey-soft: rgba(208, 154, 64, 0.1);
+    --honeydo-honey-softer: rgba(208, 154, 64, 0.05);
+    --honeydo-honey-border: rgba(208, 154, 64, 0.25);
+    --honeydo-honey-border-soft: rgba(208, 154, 64, 0.15);
+    --honeydo-honey-glow: rgba(210, 153, 34, 0.15);
 
     /* =========================================================
        3. Warm Ivory / Pearl
        ========================================================= */
 
-    --pb-ivory-50: #FFF8ED;
-    --pb-ivory-100: #F8EBD7;
-    --pb-ivory-200: #E5DAC9;
-    --pb-ivory-300: #D0C3AF;
+    --honeydo-ivory-50: #FFF8ED;
+    --honeydo-ivory-100: #F8EBD7;
+    --honeydo-ivory-200: #E5DAC9;
+    --honeydo-ivory-300: #D0C3AF;
 
-    --pb-ivory-soft: rgba(229, 218, 201, 0.08);
-    --pb-ivory-border: rgba(229, 218, 201, 0.12);
+    --honeydo-ivory-soft: rgba(229, 218, 201, 0.08);
+    --honeydo-ivory-border: rgba(229, 218, 201, 0.12);
 
     /* =========================================================
        4. Text
        ========================================================= */
 
-    --pb-text-primary: #E6EDF3;
-    --pb-text-secondary: #8B949E;
-    --pb-text-muted: #6E7681;
-    --pb-text-subtle: #484F58;
-    --pb-text-faint: #30363D;
-    --pb-text-inverse: #0D1117;
+    --honeydo-text-primary: #E6EDF3;
+    --honeydo-text-secondary: #8B949E;
+    --honeydo-text-muted: #6E7681;
+    --honeydo-text-subtle: #484F58;
+    --honeydo-text-faint: #30363D;
+    --honeydo-text-inverse: #0D1117;
 
     /* =========================================================
        5. Border
        ========================================================= */
 
-    --pb-border-hairline: rgba(255, 255, 255, 0.04);
-    --pb-border-subtle: rgba(255, 255, 255, 0.08);
-    --pb-border-default: rgba(255, 255, 255, 0.12);
-    --pb-border-strong: rgba(255, 255, 255, 0.20);
-    --pb-border-active: rgba(210, 153, 34, 0.25);
+    --honeydo-border-hairline: rgba(255, 255, 255, 0.04);
+    --honeydo-border-subtle: rgba(255, 255, 255, 0.08);
+    --honeydo-border-default: rgba(255, 255, 255, 0.12);
+    --honeydo-border-strong: rgba(255, 255, 255, 0.20);
+    --honeydo-border-active: rgba(210, 153, 34, 0.25);
 
     /* =========================================================
        6. Status
        ========================================================= */
 
-    --pb-success: #3FB950;
-    --pb-success-soft: rgba(63, 185, 80, 0.12);
+    --honeydo-success: #3FB950;
+    --honeydo-success-soft: rgba(63, 185, 80, 0.12);
 
-    --pb-warning: #D29922;
-    --pb-warning-soft: rgba(210, 153, 34, 0.12);
+    --honeydo-warning: #D29922;
+    --honeydo-warning-soft: rgba(210, 153, 34, 0.12);
 
-    --pb-danger: #F85149;
-    --pb-danger-soft: rgba(248, 81, 73, 0.12);
+    --honeydo-danger: #F85149;
+    --honeydo-danger-soft: rgba(248, 81, 73, 0.12);
 
-    --pb-info: #58A6FF;
-    --pb-info-soft: rgba(88, 166, 255, 0.12);
+    --honeydo-info: #58A6FF;
+    --honeydo-info-soft: rgba(88, 166, 255, 0.12);
 
     /* =========================================================
        7. Radius
        ========================================================= */
 
-    --pb-radius-xs: 4px;
-    --pb-radius-sm: 6px;
-    --pb-radius-md: 8px;
-    --pb-radius-lg: 12px;
-    --pb-radius-xl: 16px;
-    --pb-radius-2xl: 20px;
-    --pb-radius-organic: 24px;
-    --pb-radius-full: 999px;
+    --honeydo-radius-xs: 4px;
+    --honeydo-radius-sm: 6px;
+    --honeydo-radius-md: 8px;
+    --honeydo-radius-lg: 12px;
+    --honeydo-radius-xl: 16px;
+    --honeydo-radius-2xl: 20px;
+    --honeydo-radius-organic: 24px;
+    --honeydo-radius-full: 999px;
 
     /* =========================================================
        8. Shadow / Material (Flattened)
        ========================================================= */
 
-    --pb-shadow-subtle: 0 4px 12px rgba(0, 0, 0, 0.1);
-    --pb-shadow-card: 0 8px 24px rgba(0, 0, 0, 0.15);
-    --pb-shadow-panel: 0 16px 32px rgba(0, 0, 0, 0.2);
-    --pb-shadow-honey-soft: 0 0 0 1px rgba(210, 153, 34, 0.15);
+    --honeydo-shadow-subtle: 0 4px 12px rgba(0, 0, 0, 0.1);
+    --honeydo-shadow-card: 0 8px 24px rgba(0, 0, 0, 0.15);
+    --honeydo-shadow-panel: 0 16px 32px rgba(0, 0, 0, 0.2);
+    --honeydo-shadow-honey-soft: 0 0 0 1px rgba(210, 153, 34, 0.15);
 
     /* =========================================================
        9. Typography
        ========================================================= */
 
-    --pb-font-sans:
+    --honeydo-font-sans:
       Inter,
       ui-sans-serif,
       system-ui,
@@ -138,7 +138,7 @@
       "Microsoft YaHei",
       sans-serif;
 
-    --pb-font-mono:
+    --honeydo-font-mono:
       "JetBrains Mono",
       "SF Mono",
       ui-monospace,
@@ -147,13 +147,13 @@
       Consolas,
       monospace;
 
-    --pb-font-xs: 12px;
-    --pb-font-sm: 13px;
-    --pb-font-md: 14px;
-    --pb-font-lg: 16px;
-    --pb-font-xl: 20px;
-    --pb-font-2xl: 24px;
-    --pb-font-3xl: 32px;
+    --honeydo-font-xs: 12px;
+    --honeydo-font-sm: 13px;
+    --honeydo-font-md: 14px;
+    --honeydo-font-lg: 16px;
+    --honeydo-font-xl: 20px;
+    --honeydo-font-2xl: 24px;
+    --honeydo-font-3xl: 32px;
   }
 
   :root[data-theme="light"],
@@ -163,81 +163,81 @@
     /* =========================================================
        1. Light Industrial IDE Background
        ========================================================= */
-    --pb-bg-root: #F2F4F7;
-    --pb-bg-app: #F9FAFB;
-    --pb-bg-canvas: #F9FAFB;
-    --pb-bg-sidebar: #F2F4F7;
-    --pb-bg-topbar: rgba(249, 250, 251, 0.85);
+    --honeydo-bg-root: #F2F4F7;
+    --honeydo-bg-app: #F9FAFB;
+    --honeydo-bg-canvas: #F9FAFB;
+    --honeydo-bg-sidebar: #F2F4F7;
+    --honeydo-bg-topbar: rgba(249, 250, 251, 0.85);
 
     /* Light equivalents mapping directly to the "graphite" slots to fix index.css hardcoded vars */
     /* Dark mode 950 is deepest dark. Light mode 950 should be pure white. */
-    --pb-graphite-950: #FFFFFF;
-    --pb-graphite-925: #FFFFFF; 
-    --pb-graphite-900: #F9FAFB; 
-    --pb-graphite-875: #FFFFFF;
-    --pb-graphite-850: #F2F4F7;
-    --pb-graphite-800: #E5E7EB;
-    --pb-graphite-750: #D1D5DB;
-    --pb-graphite-700: #9CA3AF;
+    --honeydo-graphite-950: #FFFFFF;
+    --honeydo-graphite-925: #FFFFFF;
+    --honeydo-graphite-900: #F9FAFB;
+    --honeydo-graphite-875: #FFFFFF;
+    --honeydo-graphite-850: #F2F4F7;
+    --honeydo-graphite-800: #E5E7EB;
+    --honeydo-graphite-750: #D1D5DB;
+    --honeydo-graphite-700: #9CA3AF;
 
-    --pb-core-950: #FFFFFF;
-    --pb-core-900: #F9FAFB;
-    --pb-core-850: #F2F4F7;
+    --honeydo-core-950: #FFFFFF;
+    --honeydo-core-900: #F9FAFB;
+    --honeydo-core-850: #F2F4F7;
 
     /* Champagne Gold for Light Mode (A bit deeper for contrast) */
-    --pb-honey-50: #FFFDF8;
-    --pb-honey-100: #FBF4E6;
-    --pb-honey-200: #F0DFC2;
-    --pb-honey-300: #E0C190;
-    --pb-honey-400: #C79A52;
-    --pb-honey-500: #A87627;
-    --pb-honey-600: #85591A;
-    --pb-honey-700: #634010;
+    --honeydo-honey-50: #FFFDF8;
+    --honeydo-honey-100: #FBF4E6;
+    --honeydo-honey-200: #F0DFC2;
+    --honeydo-honey-300: #E0C190;
+    --honeydo-honey-400: #C79A52;
+    --honeydo-honey-500: #A87627;
+    --honeydo-honey-600: #85591A;
+    --honeydo-honey-700: #634010;
 
-    --pb-honey-text: #A87627;
-    --pb-honey-strong: #85591A;
-    --pb-honey-soft: rgba(168, 118, 39, 0.1);
-    --pb-honey-softer: rgba(168, 118, 39, 0.05);
-    --pb-honey-border: rgba(168, 118, 39, 0.3);
-    --pb-honey-border-soft: rgba(168, 118, 39, 0.15);
+    --honeydo-honey-text: #A87627;
+    --honeydo-honey-strong: #85591A;
+    --honeydo-honey-soft: rgba(168, 118, 39, 0.1);
+    --honeydo-honey-softer: rgba(168, 118, 39, 0.05);
+    --honeydo-honey-border: rgba(168, 118, 39, 0.3);
+    --honeydo-honey-border-soft: rgba(168, 118, 39, 0.15);
 
     /* Ivory/Cream */
-    --pb-ivory-50: #FFFFFF;
-    --pb-ivory-100: #F9FAFB;
-    --pb-ivory-200: #F3F4F6;
-    --pb-ivory-text: #4B5563;
-    --pb-ivory-soft: rgba(0, 0, 0, 0.03);
-    --pb-ivory-border: rgba(0, 0, 0, 0.06);
+    --honeydo-ivory-50: #FFFFFF;
+    --honeydo-ivory-100: #F9FAFB;
+    --honeydo-ivory-200: #F3F4F6;
+    --honeydo-ivory-text: #4B5563;
+    --honeydo-ivory-soft: rgba(0, 0, 0, 0.03);
+    --honeydo-ivory-border: rgba(0, 0, 0, 0.06);
 
     /* Text */
-    --pb-text-primary: #111827;
-    --pb-text-secondary: #4B5563;
-    --pb-text-muted: #6B7280;
-    --pb-text-subtle: #9CA3AF;
-    --pb-text-faint: #D1D5DB;
-    --pb-text-inverse: #FFFFFF;
+    --honeydo-text-primary: #111827;
+    --honeydo-text-secondary: #4B5563;
+    --honeydo-text-muted: #6B7280;
+    --honeydo-text-subtle: #9CA3AF;
+    --honeydo-text-faint: #D1D5DB;
+    --honeydo-text-inverse: #FFFFFF;
 
     /* Border */
-    --pb-border-hairline: rgba(0, 0, 0, 0.04);
-    --pb-border-subtle: rgba(0, 0, 0, 0.08);
-    --pb-border-default: rgba(0, 0, 0, 0.12);
-    --pb-border-strong: rgba(0, 0, 0, 0.20);
-    --pb-border-active: rgba(168, 118, 39, 0.4);
+    --honeydo-border-hairline: rgba(0, 0, 0, 0.04);
+    --honeydo-border-subtle: rgba(0, 0, 0, 0.08);
+    --honeydo-border-default: rgba(0, 0, 0, 0.12);
+    --honeydo-border-strong: rgba(0, 0, 0, 0.20);
+    --honeydo-border-active: rgba(168, 118, 39, 0.4);
 
     /* Status */
-    --pb-success: #16A34A;
-    --pb-success-soft: rgba(22, 163, 74, 0.12);
-    --pb-warning: #D97706;
-    --pb-warning-soft: rgba(217, 119, 6, 0.12);
-    --pb-danger: #DC2626;
-    --pb-danger-soft: rgba(220, 38, 38, 0.12);
-    --pb-info: #2563EB;
-    --pb-info-soft: rgba(37, 99, 235, 0.12);
+    --honeydo-success: #16A34A;
+    --honeydo-success-soft: rgba(22, 163, 74, 0.12);
+    --honeydo-warning: #D97706;
+    --honeydo-warning-soft: rgba(217, 119, 6, 0.12);
+    --honeydo-danger: #DC2626;
+    --honeydo-danger-soft: rgba(220, 38, 38, 0.12);
+    --honeydo-info: #2563EB;
+    --honeydo-info-soft: rgba(37, 99, 235, 0.12);
 
     /* Shadows */
-    --pb-shadow-subtle: 0 2px 8px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.02);
-    --pb-shadow-card: 0 4px 16px rgba(0, 0, 0, 0.06), 0 1px 3px rgba(0, 0, 0, 0.03);
-    --pb-shadow-panel: 0 8px 32px rgba(0, 0, 0, 0.08), 0 2px 6px rgba(0, 0, 0, 0.04);
-    --pb-shadow-honey-soft: 0 0 0 1px rgba(168, 118, 39, 0.25);
+    --honeydo-shadow-subtle: 0 2px 8px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.02);
+    --honeydo-shadow-card: 0 4px 16px rgba(0, 0, 0, 0.06), 0 1px 3px rgba(0, 0, 0, 0.03);
+    --honeydo-shadow-panel: 0 8px 32px rgba(0, 0, 0, 0.08), 0 2px 6px rgba(0, 0, 0, 0.04);
+    --honeydo-shadow-honey-soft: 0 0 0 1px rgba(168, 118, 39, 0.25);
   }
 }

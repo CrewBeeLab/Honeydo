@@ -1,29 +1,29 @@
-# PlanBee Backend Framework Design v0.3
+# Honeydo Backend Framework Design v0.3
 
 Version: v0.3 framework/document alignment  
-Scope: PlanBee repository only. Waggle is an external reusable Agent Harness repository and is not implemented in this project.
+Scope: Honeydo repository only. Waggle is an external reusable Agent Harness repository and is not implemented in this project.
 
 Canonical full V0.3 framework baseline: [`docs/backend-framework-v0.3.md`](./backend-framework-v0.3.md). This file is the compact backend/API/Harness boundary summary.
 
 ## 0. Final architecture
 
-PlanBee is an Agent-native Web App with a controlled product backend:
+Honeydo is an Agent-native Web App with a controlled product backend:
 
 ```text
-PlanBee Web
-  -> PlanBee Backend API
-  -> PlanBee Domain Services
+Honeydo Web
+  -> Honeydo Backend API
+  -> Honeydo Domain Services
   -> PostgreSQL / Redis / Object Storage
 
-PlanBee Backend API
+Honeydo Backend API
   -> external Waggle Agent Harness
   -> PI runtime adapter inside Waggle
-  -> PlanBee ProductIntegration + AgentPackages
-  -> PlanBee Internal Agent Tool API
-  -> PlanBee Domain Services
+  -> Honeydo ProductIntegration + AgentPackages
+  -> Honeydo Internal Agent Tool API
+  -> Honeydo Domain Services
 ```
 
-Core rule: **PlanBee Backend owns business data. Waggle runs agents. Agent writes only become product writes through ActionPlan confirmation and deterministic backend execution.**
+Core rule: **Honeydo Backend owns business data. Waggle runs agents. Agent writes only become product writes through ActionPlan confirmation and deterministic backend execution.**
 
 ## 1. Technology baseline
 
@@ -37,7 +37,7 @@ Core rule: **PlanBee Backend owns business data. Waggle runs agents. Agent write
 | Database target | PostgreSQL 18 + pgvector |
 | Queue/cache target | Redis 8 + BullMQ |
 | Object storage target | MinIO / S3-compatible |
-| Event stream | SSE from PlanBee API to Web |
+| Event stream | SSE from Honeydo API to Web |
 | Reverse proxy | Caddy |
 | Deployment baseline | K3s + Helm |
 | Agent runtime | Waggle external harness using PI adapter |
@@ -62,22 +62,22 @@ packages/db              Prisma/PostgreSQL schema boundary
 packages/api-client      Typed frontend API client boundary
 packages/ui-contracts    Persisted chat card contract boundary
 packages/policy-contracts Capability/policy contract boundary
-agent/product-integrations/planbee PlanBee ProductIntegration consumed by Waggle
-agent/packages/planbee.* CAP v0.2 AgentPackages consumed by Waggle
-agent/planbee-agent      Legacy migration reference and card schemas
-charts/planbee           PlanBee Helm chart skeleton
-infra                    Caddy/K3s deployment helpers for PlanBee
+agent/product-integrations/honeydo Honeydo ProductIntegration consumed by Waggle
+agent/packages/honeydo.* CAP v0.2 AgentPackages consumed by Waggle
+agent/honeydo-agent      Honeydo Agent card schemas and package-level resources
+charts/honeydo           Honeydo Helm chart skeleton
+infra                    Caddy/K3s deployment helpers for Honeydo
 docs                     Product, backend, API, security and deployment source of truth
 ```
 
-Waggle code must not be added to this repository. PlanBee may only define the expected Waggle API, callback contracts, ProductIntegration and AgentPackages.
+Waggle code must not be added to this repository. Honeydo may only define the expected Waggle API, callback contracts, ProductIntegration and AgentPackages.
 
 ## 3. API namespaces
 
 | Namespace | Caller | Exposure | Auth model | Purpose |
 | --- | --- | ---: | --- | --- |
-| `/api/v1/*` | PlanBee Web | public | user session | Product frontend APIs |
-| `/api/v1/agent/*` | PlanBee Web | public | user session | Agent chat BFF, ActionPlan confirmation, SSE |
+| `/api/v1/*` | Honeydo Web | public | user session | Product frontend APIs |
+| `/api/v1/agent/*` | Honeydo Web | public | user session | Agent chat BFF, ActionPlan confirmation, SSE |
 | `/internal/agent-tools/v1/*` | Waggle | cluster-internal only | service token + RunPermissionBoundary | Agent capabilities |
 | `/internal/waggle-callbacks/v1/*` | Waggle | cluster-internal only | signed callback / service token | Run events and tool events |
 | `/dev/api/v1/*` | Settings Developer Mode | restricted | user + developer flag | Redacted traces and package/tool status |
@@ -86,9 +86,9 @@ Rules:
 
 - Browser must not call `/internal/*`.
 - Waggle must not call frontend CRUD APIs.
-- Waggle and PlanBee AgentPackages must not connect to PlanBee DB, Redis, MinIO admin, file system, source tree or runtime config.
+- Waggle and Honeydo AgentPackages must not connect to Honeydo DB, Redis, MinIO admin, file system, source tree or runtime config.
 
-## 4. PlanBee Backend modules
+## 4. Honeydo Backend modules
 
 ```text
 apps/api/src/
@@ -168,7 +168,7 @@ Agent and Council message submission is intentionally session-scoped. Top-level 
 
 ## 6. Internal Agent Tool API
 
-PlanBee AgentPackage tools are capability-oriented, not CRUD endpoints:
+Honeydo AgentPackage tools are capability-oriented, not CRUD endpoints:
 
 ```http
 POST /internal/agent-tools/v1/todos.search
@@ -187,7 +187,7 @@ Required production context:
 ```http
 Authorization: Bearer <waggle-service-token>
 X-Waggle-Run-Permission-Boundary-Id: <run-permission-boundary-id>
-X-Waggle-Agent-Package-Id: planbee.todo-manager
+X-Waggle-Agent-Package-Id: honeydo.todo-manager
 X-Waggle-Run-Id: run_123
 X-Waggle-Workspace-Id: ws_1
 X-Waggle-Actor-User-Id: user_1
@@ -214,13 +214,13 @@ Implementation rules:
 
 1. Agent tools can only create `pending_confirmation` ActionPlans.
 2. User confirmation happens through `/api/v1/agent/action-plans/{planId}/confirm`.
-3. Final writes are performed by PlanBee Backend deterministic executor code.
+3. Final writes are performed by Honeydo Backend deterministic executor code.
 4. Delete, merge, overwrite and archive are medium/high risk and require explicit UI display; delete/merge/overwrite require second confirmation.
 5. Executed, cancelled or expired plans cannot execute again.
 
 ## 8. Data ownership
 
-Core product entities are PlanBee Backend-owned:
+Core product entities are Honeydo Backend-owned:
 
 - User
 - Workspace
@@ -241,9 +241,9 @@ Core product entities are PlanBee Backend-owned:
 
 `packages/db/prisma/schema.prisma` is the persistence boundary. Waggle may reference IDs only through API/tool contracts and callbacks.
 
-## 9. PlanBee ProductIntegration and AgentPackages
+## 9. Honeydo ProductIntegration and AgentPackages
 
-PlanBee uses CAP v0.2 source definitions:
+Honeydo uses CAP v0.2 source definitions:
 
 ```text
 ProductIntegration + Tool Provider + AgentPackage prompt + Policy + Tool Bindings + Context + Evals
@@ -253,14 +253,14 @@ Packages:
 
 | AgentPackage | Purpose | Write permission |
 | --- | --- | --- |
-| `planbee.todo-manager` | Todo extraction, search, dedupe and ActionPlan proposal | only pending ActionPlans |
-| `planbee.decision-council` | Advisory decision assistance | no Todo writes |
-| `planbee.docs-assistant` | Markdown draft and link suggestions | draft/propose only |
-| `planbee.chat-assistant` | Low-risk route-aware chat and read/draft help | no write proposals |
+| `honeydo.todo-manager` | Todo extraction, search, dedupe and ActionPlan proposal | only pending ActionPlans |
+| `honeydo.decision-council` | Advisory decision assistance | no Todo writes |
+| `honeydo.docs-assistant` | Markdown draft and link suggestions | draft/propose only |
+| `honeydo.chat-assistant` | Low-risk route-aware chat and read/draft help | no write proposals |
 
 ## 10. Worker boundary
 
-`apps/worker` is reserved for asynchronous PlanBee-owned jobs:
+`apps/worker` is reserved for asynchronous Honeydo-owned jobs:
 
 - `embedding.generate`
 - `dedupe.batch_check`
@@ -274,13 +274,13 @@ The worker may use Redis/BullMQ in production. It must not host Waggle runtime l
 
 ## 11. Deployment baseline
 
-The product deployment baseline is K3s + Helm from day one. This repository owns the PlanBee chart skeleton and Caddy routing rules. Waggle is installed from its own chart/repo and referenced through values.
+The product deployment baseline is K3s + Helm from day one. This repository owns the Honeydo chart skeleton and Caddy routing rules. Waggle is installed from its own chart/repo and referenced through values.
 
-PlanBee workloads:
+Honeydo workloads:
 
-- `planbee-web`
-- `planbee-api`
-- `planbee-worker`
+- `honeydo-web`
+- `honeydo-api`
+- `honeydo-worker`
 - `migration-job`
 - optional dependencies in customer/self-hosted installs: PostgreSQL, Redis, MinIO, Caddy
 
@@ -288,15 +288,15 @@ Ingress must block `/internal/*` from public access.
 
 ## 12. Acceptance checklist
 
-The PlanBee repo is aligned with v0.3 when:
+The Honeydo repo is aligned with v0.3 when:
 
 1. Web/API/Worker live in this repo; Waggle implementation does not.
 2. API shell is Fastify and canonical frontend calls use `/api/v1/*`.
 3. Internal Agent tools are separate and cannot execute confirmed writes.
-4. ProductIntegration and `planbee.*` AgentPackages declare tools, prompts, permissions, sandbox policy, cards, memory and evals.
-5. Docs explicitly state Waggle is external, PlanBee owns product data and ActionPlan gates writes.
+4. ProductIntegration and `honeydo.*` AgentPackages declare tools, prompts, permissions, sandbox policy, cards, memory and evals.
+5. Docs explicitly state Waggle is external, Honeydo owns product data and ActionPlan gates writes.
 6. K3s/Helm/Caddy deployment docs and skeleton exist without embedding Waggle code.
-7. Diagnostics, tests and build pass for the current PlanBee scaffold.
+7. Diagnostics, tests and build pass for the current Honeydo scaffold.
 
 ## 13. Current implementation state
 

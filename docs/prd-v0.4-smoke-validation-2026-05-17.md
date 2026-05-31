@@ -1,4 +1,4 @@
-# PlanBee PRD v0.4 Smoke Validation Report
+# Honeydo PRD v0.4 Smoke Validation Report
 
 Date: 2026-05-17
 
@@ -141,7 +141,7 @@ Observed:
 {
   "readCard": "todo_query_result",
   "readHasActionPlan": false,
-  "readReply": "找到 1 条匹配的 Todo。这是只读查询，未生成 ActionPlan，也没有写入数据库。\n1. [P1][active] 完成 PlanBee v0.2 框架搭建 · 开发"
+  "readReply": "找到 1 条匹配的 Todo。这是只读查询，未生成 ActionPlan，也没有写入数据库。\n1. [P1][active] 完成 Honeydo v0.2 框架搭建 · 开发"
 }
 ```
 

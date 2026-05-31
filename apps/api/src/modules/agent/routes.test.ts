@@ -37,11 +37,11 @@ process.env.NODE_ENV = "test";
 const { buildApp } = await import("../../main");
 const routeStore = createInMemoryProductStore();
 routeStore.todos.set("todo_route_honeydo_publish", { ...routeStore.todos.get("todo_seed_1")!, id: "todo_route_honeydo_publish", title: "准备 Honeydo 发布检查", priority: "P2", createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() });
-routeStore.agentRuns.set("agent_run_tool_test", { id: "agent_run_tool_test", workspaceId: "default", sessionId: "session_route_test", agentId: "planbee.todo-manager", mode: "agent-package", status: "running", actorUserId: "dev-user", input: { message: "tool test", packageRef: { id: "planbee.todo-manager", version: "0.3.0" } }, createdAt: new Date().toISOString(), startedAt: new Date().toISOString() });
+routeStore.agentRuns.set("agent_run_tool_test", { id: "agent_run_tool_test", workspaceId: "default", sessionId: "session_route_test", agentId: "honeydo.todo-manager", mode: "agent-package", status: "running", actorUserId: "dev-user", input: { message: "tool test", packageRef: { id: "honeydo.todo-manager", version: "0.3.0" } }, createdAt: new Date().toISOString(), startedAt: new Date().toISOString() });
 const app = buildApp(routeStore);
 await app.ready();
 
-const toolHeaders = { "x-waggle-agent-package-id": "planbee.todo-manager", "x-waggle-run-id": "agent_run_tool_test", "x-waggle-tool-call-id": "tool_call_test_1", "x-waggle-idempotency-key": "idem_tool_test_1", "x-waggle-workspace-id": "default", "x-waggle-run-permission-boundary-id": "rpb_tool_test_1" };
+const toolHeaders = { "x-waggle-agent-package-id": "honeydo.todo-manager", "x-waggle-run-id": "agent_run_tool_test", "x-waggle-tool-call-id": "tool_call_test_1", "x-waggle-idempotency-key": "idem_tool_test_1", "x-waggle-workspace-id": "default", "x-waggle-run-permission-boundary-id": "rpb_tool_test_1" };
 const toolResponse = await app.inject({ method: "POST", url: "/internal/agent-tools/v1/todos.search", headers: toolHeaders, payload: { query: "Honeydo" } });
 assert.equal(toolResponse.statusCode, 200);
 assert.equal(routeStore.idempotencyKeys.get("idem_tool_test_1")?.status, "completed", "successful internal tool call should complete idempotency key");
@@ -53,7 +53,7 @@ assert.equal(duplicateToolResponse.statusCode, 409, "duplicate internal tool ide
 
 const contextResponse = await app.inject({ method: "POST", url: "/api/v1/agent/context", payload: { productSessionId: "session_route_test", currentRoute: "/todos", visibleState: { filter: "today" } } });
 assert.equal(contextResponse.statusCode, 200);
-assert.equal(contextResponse.json<{ productId: string; data_boundary?: { businessDatabaseOwner?: string } }>().productId, "planbee", "Agent context provider should expose the compatibility product context id");
+assert.equal(contextResponse.json<{ productId: string; data_boundary?: { businessDatabaseOwner?: string } }>().productId, "honeydo", "Agent context provider should expose the Honeydo product context id");
 assert.equal(contextResponse.json<{ data_boundary?: { businessDatabaseOwner?: string } }>().data_boundary?.businessDatabaseOwner, "product_backend", "Agent context provider must preserve product-owned business boundary");
 
 const candidateResponse = await app.inject({
@@ -66,8 +66,8 @@ const understandingBody = candidateResponse.json() as { actionPlanId?: string; a
 assert.equal(understandingBody.actionPlanId, undefined, "Agent write flow should ask for understanding confirmation before creating an ActionPlan");
 assert.ok(understandingBody.agentRunId, "Agent message POST should create an AgentRun even in scaffold mode");
 assert.equal(routeStore.agentRuns.get(understandingBody.agentRunId!)?.status, "completed", "synchronous scaffold AgentRun should complete after responding");
-assert.equal(routeStore.agentRuns.get(understandingBody.agentRunId!)?.agentId, "planbee.todo-manager", "AgentRun should be routed by AgentPackage rather than legacy agent mode");
-assert.equal(routeStore.agentRuns.get(understandingBody.agentRunId!)?.mode, "agent-package", "AgentRun mode field should be a compatibility shim only");
+assert.equal(routeStore.agentRuns.get(understandingBody.agentRunId!)?.agentId, "honeydo.todo-manager", "AgentRun should be routed by AgentPackage id");
+assert.equal(routeStore.agentRuns.get(understandingBody.agentRunId!)?.mode, "agent-package", "AgentRun mode should identify package-based execution");
 assert.equal(routeStore.agentRuns.get(understandingBody.agentRunId!)?.context?.implementation, "agent-harness-adapter", "Agent message route should create runs through the Agent Harness adapter");
 assert.ok(Array.from(routeStore.agentRunEvents.values()).some((event) => event.agentRunId === understandingBody.agentRunId && event.eventType === "run.created"), "Agent Harness should persist run.created event");
 assert.ok(Array.from(routeStore.agentRunEvents.values()).some((event) => event.agentRunId === understandingBody.agentRunId && event.eventType === "run.succeeded"), "Agent Harness should persist terminal run event");

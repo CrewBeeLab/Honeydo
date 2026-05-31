@@ -1,11 +1,11 @@
-import type { TodoCandidate } from "@planbee/shared";
+import type { TodoCandidate } from "@honeydo/shared";
 import { findTodoDuplicateMatches, findTodoDuplicateMatchesWithSemanticFallback, textSimilarity } from "../../domain/dedupe.service";
-import type { PlanBeeProductStore } from "../../product-store/product-store";
+import type { HoneydoProductStore } from "../../product-store/product-store";
 import { createTimestampedId } from "../../shared/ids";
 import { readAgentBehaviorSettingsFromStore } from "../settings/settings-state";
 import { extractTodoDueDate } from "./todo-message-parsers";
 
-export function extractTodoCandidatesFromMessage(productStore: PlanBeeProductStore, workspaceIdOrText: string, maybeSourceRawText?: string): TodoCandidate[] {
+export function extractTodoCandidatesFromMessage(productStore: HoneydoProductStore, workspaceIdOrText: string, maybeSourceRawText?: string): TodoCandidate[] {
   const workspaceId = maybeSourceRawText === undefined ? "default" : workspaceIdOrText;
   const sourceRawText = maybeSourceRawText ?? workspaceIdOrText;
   const { lines, titles } = extractCandidateTitles(sourceRawText);
@@ -18,7 +18,7 @@ export function extractTodoCandidatesFromMessage(productStore: PlanBeeProductSto
   });
 }
 
-export async function extractTodoCandidatesFromMessageWithSemanticFallback(productStore: PlanBeeProductStore, workspaceId: string, sourceRawText: string): Promise<TodoCandidate[]> {
+export async function extractTodoCandidatesFromMessageWithSemanticFallback(productStore: HoneydoProductStore, workspaceId: string, sourceRawText: string): Promise<TodoCandidate[]> {
   const { lines, titles } = extractCandidateTitles(sourceRawText);
 
   return Promise.all(titles.slice(0, 8).map(async (title, index) => {

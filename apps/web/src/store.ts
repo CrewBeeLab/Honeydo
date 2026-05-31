@@ -21,7 +21,7 @@ interface AppState {
 
 const getInitialTheme = (): ThemeMode => {
   if (typeof window === 'undefined') return 'dark';
-  const stored = window.localStorage.getItem('honeydo-theme') ?? window.localStorage.getItem('planbee-theme');
+  const stored = window.localStorage.getItem('honeydo-theme');
   if (stored === 'light' || stored === 'dark' || stored === 'system') return stored;
   return 'system';
 };

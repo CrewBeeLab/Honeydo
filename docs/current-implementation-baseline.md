@@ -1,4 +1,4 @@
-# PlanBee 当前实现基线
+# Honeydo 当前实现基线
 
 > 生成日期：2026-05-16  
 > 范围：本文件只描述当前仓库中已经存在的实现、脚手架和规划边界，不把产品目标或架构愿景写成既成事实。
@@ -14,14 +14,14 @@
 | Docs | partially implemented | API 支持 MarkdownDocument CRUD、聊天草稿和 Todo 链接；Web 支持文档列表、创建手动笔记、编辑保存、轻量预览、复制 Markdown，以及在 Docs 页面内关联 / 解除关联 Todo。 |
 | Council | scaffold + API-backed UI | API 返回启用的 skill，并生成固定建议文本；Web 可向 session 发送消息并将对话保存为 `sourceType=decision_council` 的 Doc；Council 不写 Todo。 |
 | Settings | partially implemented | 后端维护内存态 priority/type/agent behavior/Council skill settings；Web Settings 已连接 Settings API，可编辑 taxonomy、Agent behavior 和 Council skill enablement；Developer Mode 仍是本地 UI gate。 |
-| Waggle 集成 | scaffold | `WaggleClient`、PlanBee ProductIntegration 和多 AgentPackage 文件存在；没有在主 API 流程中真正驱动外部 Waggle。 |
+| Waggle 集成 | scaffold | `WaggleClient`、Honeydo ProductIntegration 和多 AgentPackage 文件存在；没有在主 API 流程中真正驱动外部 Waggle。 |
 | Worker | scaffold | 只暴露计划队列名并打印 ready 日志，没有消费队列。 |
 | DB / 部署 | partially implemented | Prisma 7 schema、initial migration、PostgreSQL/pgvector 本地运行态已接入；Helm chart、Caddy/K3s helper 存在但仍不是完整 chart template。 |
 
 ## 2. 目录结构基线
 
 ```text
-PlanBee/
+Honeydo/
   apps/
     web/                         React + Vite + TypeScript 前端应用
       src/
@@ -39,7 +39,7 @@ PlanBee/
         integrations/            Waggle client scaffold
         internal-agent-tools/    内部 Agent Tool 路由、鉴权和工具实现
         modules/                 todos/docs/dedupe/agent/action-plans/council/settings/dev/waggle-callbacks
-        product-store/           `PlanBeeProductStore`、Prisma-backed adapter 与 dev/test fixtures
+        product-store/           `HoneydoProductStore`、Prisma-backed adapter 与 dev/test fixtures
         shared/                  errors、ids、idempotency、time
     worker/                      Worker 边界 scaffold
   packages/
@@ -49,10 +49,10 @@ PlanBee/
     repositories/                Repository interface boundary for V0.3 PostgreSQL migration
     policy-contracts/            Agent capability / permission type boundary
     ui-contracts/                Agent chat card contract README
-  agent/product-integrations/    PlanBee ProductIntegration Waggle v0.6 source
-  agent/packages/                planbee.* AgentPackage CAP v0.2 sources
-  agent/planbee-agent/           Legacy PlanBeeAgent package migration reference、card schemas
-  charts/planbee/                Helm chart skeleton / values
+  agent/product-integrations/    Honeydo ProductIntegration Waggle v0.6 source
+  agent/packages/                honeydo.* AgentPackage CAP v0.2 sources
+  agent/honeydo-agent/           HoneydoAgent card schemas and package-level resources
+  charts/honeydo/                Helm chart skeleton / values
   infra/                         Caddy / K3s helper skeleton
   docs/                          架构、产品和工程文档
 ```
@@ -63,7 +63,7 @@ PlanBee/
 
 `package.json` 当前定义：
 
-- `npm run dev:web`：启动 `@planbee/web`，Vite 端口 3000。
+- `npm run dev:web`：启动 `@honeydo/web`，Vite 端口 3000。
 - `npm run dev:api`：用 `tsx apps/api/src/main.ts` 启动 Fastify，默认端口 4000。
 - `npm run dev:worker`：启动 worker scaffold。
 - `npm run lint` / `npm run typecheck`：依次运行 web、api、worker 的 TypeScript 检查。
@@ -74,7 +74,7 @@ PlanBee/
 
 - Web：React 19、React Router、Vite 6、TypeScript、Tailwind Vite plugin、TanStack Query、Zustand、lucide-react。
 - API：Fastify 5、TypeScript、tsx。
-- Shared：workspace alias `@planbee/shared`。
+- Shared：workspace alias `@honeydo/shared`。
 - DB boundary：Prisma schema 指向 PostgreSQL，并声明 pgvector 字段；当前 API 默认使用 Prisma Client + PostgreSQL adapter。
 - Deployment boundary：K3s/Helm/Caddy 文件存在，当前不是可完整部署模板集合。
 
@@ -83,7 +83,7 @@ PlanBee/
 ### 4.1 App shell 与路由
 
 - `apps/web/src/main.tsx`
-  - 读取 `localStorage.planbee-theme` 或系统偏好，写入 `document.documentElement.dataset.theme`。
+  - 读取 `localStorage.honeydo-theme` 或系统偏好，写入 `document.documentElement.dataset.theme`。
   - 用 `AppQueryProvider` 包裹 `<App />`。
 - `apps/web/src/App.tsx`
   - 使用 `BrowserRouter`。
@@ -158,7 +158,7 @@ PlanBee/
 
 ### 5.2 Product store
 
-- `PlanBeeProductStore` interface：
+- `HoneydoProductStore` interface：
   - `todos: Map<string, TodoItem>`
   - `docs: Map<string, MarkdownDocument>`
   - `actionPlans: Map<string, AgentActionPlan>`
@@ -304,7 +304,7 @@ ActionPlan 路由现状：
 文件：
 
 - `apps/api/src/internal-agent-tools/routes.ts`
-- `apps/api/src/internal-agent-tools/planbee-agent-tools.ts`
+- `apps/api/src/internal-agent-tools/honeydo-agent-tools.ts`
 - `apps/api/src/internal-agent-tools/tool-request-guard.ts`
 - `apps/api/src/internal-agent-tools/auth.ts`
 - `apps/api/src/internal-agent-tools/tool-context.ts`
@@ -313,13 +313,13 @@ ActionPlan 路由现状：
 鉴权 / guard：
 
 - `requireAgentToolAuth(request, reply)`
-  - 如果没有设置 `PLANBEE_AGENT_TOOL_TOKEN`，当前直接放行。
+  - 如果没有设置 `HONEYDO_AGENT_TOOL_TOKEN`，当前直接放行。
   - 设置 token 后要求 `Authorization: Bearer <token>`。
 - `getAgentToolContext(request)`
   - 从 headers 读取 `x-waggle-workspace-id`、`x-waggle-actor-user-id`、`x-waggle-agent-package-id`、`x-waggle-run-id`、`x-waggle-session-id`、`x-waggle-idempotency-key`、`x-waggle-run-permission-boundary-id`。
-  - 默认 `workspaceId=default`、`actorUserId=dev-user`、`agentId=planbee.todo-manager`。
-- `assertPlanBeeAgent(context)`
-  - 只允许 `planbee.todo-manager`、`planbee.decision-council`、`planbee.docs-assistant`、`planbee.chat-assistant`。
+  - 默认 `workspaceId=default`、`actorUserId=dev-user`、`agentId=honeydo.todo-manager`。
+- `assertHoneydoAgent(context)`
+  - 只允许 `honeydo.todo-manager`、`honeydo.decision-council`、`honeydo.docs-assistant`、`honeydo.chat-assistant`。
 - `claimIdempotencyKey(key)`
   - 内存 Set 去重；缺失 key 时放行。
 
@@ -360,10 +360,10 @@ Waggle callbacks：`apps/api/src/modules/waggle-callbacks/routes.ts`
 
 Dev API：`apps/api/src/modules/dev/routes.ts`
 
-- `GET /dev/api/v1/product-integration/planbee`
+- `GET /dev/api/v1/product-integration/honeydo`
   - 返回 ProductIntegration path、AgentPackage paths、CAP schema version 和 Waggle manifest target。
 - `GET /dev/api/v1/agent-packages`
-  - 返回 `planbee.*` AgentPackage 列表和 package path。
+  - 返回 `honeydo.*` AgentPackage 列表和 package path。
 - `GET /dev/api/v1/tools`
   - 返回 CAP tool aliases 与内部 provider tool names。
 - `GET /dev/api/v1/runs`
@@ -386,7 +386,7 @@ Dev API：`apps/api/src/modules/dev/routes.ts`
 - Chat：`ChatMode`、`ChatRole`、`MessageType`、`ChatSession`、`ChatMessage`。
 - Docs：`MarkdownDocumentSourceType`、`MarkdownDocument`。
 - Council/settings：`AdvisorSkill`、`PriorityConfig`、`TypeConfig`。
-- Product boundary：`PLANBEE_PRODUCT_POSITIONING`。
+- Product boundary：`HONEYDO_PRODUCT_POSITIONING`。
 
 ### 6.2 `packages/api-client`
 
@@ -399,12 +399,12 @@ Dev API：`apps/api/src/modules/dev/routes.ts`
 ### 6.3 `packages/policy-contracts`
 
 - `PermissionDecision`
-- `PlanBeeAgentPackageId`
+- `HoneydoAgentPackageId`
 - `RunPermissionBoundaryClaims`
 - `ToolPermissionRule`
-- `PLANBEE_AGENT_DENIED_TOOL_PATTERNS`
+- `HONEYDO_AGENT_DENIED_TOOL_PATTERNS`
 
-说明：policy engine 本身不在 PlanBee 仓库实现；此包只是 PlanBee 侧命名和红线 contract。
+说明：policy engine 本身不在 Honeydo 仓库实现；此包只是 Honeydo 侧命名和红线 contract。
 
 ### 6.4 `packages/db`
 
@@ -431,7 +431,7 @@ Dev API：`apps/api/src/modules/dev/routes.ts`
 
 当前是 V0.3 Milestone 1 的 Repository interface boundary，定义 Todo、Doc、Chat、ActionPlan、AgentRun、Dedupe、Settings、Audit 和 Idempotency repository contracts。
 
-当前限制：Repository interface package 仍是边界约束；运行态先通过 Prisma-backed `PlanBeeProductStore` 适配现有 API。后续仍需把 routes/domain 从 Map adapter 进一步迁移到 `RepositoryBundle`。
+当前限制：Repository interface package 仍是边界约束；运行态先通过 Prisma-backed `HoneydoProductStore` 适配现有 API。后续仍需把 routes/domain 从 Map adapter 进一步迁移到 `RepositoryBundle`。
 
 ### 6.6 `packages/ui-contracts`
 
@@ -445,27 +445,27 @@ Dev API：`apps/api/src/modules/dev/routes.ts`
 - `doc_preview`
 - `skill_response`
 
-## 7. PlanBee ProductIntegration / AgentPackage 当前实现
+## 7. Honeydo ProductIntegration / AgentPackage 当前实现
 
 新 CAP v0.2 路径：
 
-- `agent/product-integrations/planbee/product-integration.yaml`
-- `agent/product-integrations/planbee/tools.yaml`
-- `agent/packages/planbee.todo-manager/*`
-- `agent/packages/planbee.decision-council/*`
-- `agent/packages/planbee.docs-assistant/*`
-- `agent/packages/planbee.chat-assistant/*`
+- `agent/product-integrations/honeydo/product-integration.yaml`
+- `agent/product-integrations/honeydo/tools.yaml`
+- `agent/packages/honeydo.todo-manager/*`
+- `agent/packages/honeydo.decision-council/*`
+- `agent/packages/honeydo.docs-assistant/*`
+- `agent/packages/honeydo.chat-assistant/*`
 
-旧 `agent/planbee-agent` 目录仍保留为 migration reference，并继续承载现有 card schemas；新接入不应使用其中的 mode-based manifest。
+`agent/honeydo-agent` 目录承载共享 card schemas；AgentPackage 接入应使用 `productIntegrationId + agentPackageId + packageRef`。
 
 当前 CAP 声明：
 
-- ProductIntegration：`id: planbee`。
-- AgentPackages：`planbee.todo-manager`、`planbee.decision-council`、`planbee.docs-assistant`、`planbee.chat-assistant`。
+- ProductIntegration：`id: honeydo`。
+- AgentPackages：`honeydo.todo-manager`、`honeydo.decision-council`、`honeydo.docs-assistant`、`honeydo.chat-assistant`。
 - runtime target：Waggle，built-in tools disabled。
 - CAP v0.2 source uses the standard authoring format (`schema: cap.v0.2`, structured `entrypoint`, `tools.uses`, `policy.ref`, `evals.ref`, model/runtime context split) and can be projected to Waggle v0.6 through `projection.waggle_v06` metadata.
 
-当前限制：PlanBee API 主流程没有真正调用 Waggle 或加载执行这些 packages；这些文件是 Agent package scaffold / contract。
+当前限制：Honeydo API 主流程没有真正调用 Waggle 或加载执行这些 packages；这些文件是 Agent package scaffold / contract。
 
 ## 8. Waggle 集成边界
 
@@ -499,7 +499,7 @@ Dev API：`apps/api/src/modules/dev/routes.ts`
 
 文件：`apps/worker/src/main.ts`
 
-- `PLANBEE_WORKER_QUEUE_NAMES`
+- `HONEYDO_WORKER_QUEUE_NAMES`
   - `embedding.generate`
   - `dedupe.batch_check`
   - `doc.summarize`
@@ -507,23 +507,23 @@ Dev API：`apps/api/src/modules/dev/routes.ts`
   - `agent_event.retry`
   - `audit.archive`
   - `object_export`
-- `PlanBeeWorkerQueueName`
+- `HoneydoWorkerQueueName`
 - `listPlannedQueues()`
-- 非 test 环境打印 `PlanBee worker scaffold ready`。
+- 非 test 环境打印 `Honeydo worker scaffold ready`。
 
 当前限制：没有 Redis、BullMQ、数据库、消费者或 job handler。
 
 ## 10. 部署与基础设施当前实现
 
-- `charts/planbee/values.yaml`
+- `charts/honeydo/values.yaml`
   - 声明 web/api/worker image、外部 Waggle、Postgres、Redis、MinIO、Caddy、安全开关。
   - 当前没有完整 template 实现。
-- `charts/planbee/README.md`
+- `charts/honeydo/README.md`
   - 明确这是 K3s/Helm skeleton，Waggle 不在这里实现。
 - `infra/caddy/Caddyfile`
   - `/internal/*` 返回 404。
-  - `/api/v1/*`、`/dev/api/v1/*` 反代到 `planbee-api:4000`。
-  - 其他路由反代到 `planbee-web:3000`。
+  - `/api/v1/*`、`/dev/api/v1/*` 反代到 `honeydo-api:4000`。
+  - 其他路由反代到 `honeydo-web:3000`。
 - `infra/k3s/README.md`
   - K3s + Helm private deployment baseline notes。
 
@@ -550,7 +550,7 @@ Dev API：`apps/api/src/modules/dev/routes.ts`
 
 1. Web 已开始通过 feature adapter 贯通真实 API；Agent 候选编辑、重复处理决策、Docs 高级搜索/导出和 Developer Mode 诊断入口仍是 scaffold / mock。
 2. ProductStore 已默认接入 Prisma/PostgreSQL，但 routes/domain 仍通过 adapter 而非 RepositoryBundle 直接工作。
-3. Agent route 没有真正调用 Waggle；PlanBee ProductIntegration / AgentPackages 还只是 contract/scaffold。
+3. Agent route 没有真正调用 Waggle；Honeydo ProductIntegration / AgentPackages 还只是 contract/scaffold。
 4. Dedupe 只有标题完全一致规则，没有 embedding/vector similarity。
 5. Worker 只有队列名称，没有异步任务系统。
 6. Internal Agent Tool guard 只有 token、agentId 和内存 idempotency；没有真实 RunPermissionBoundary 校验。

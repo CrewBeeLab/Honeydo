@@ -1,6 +1,6 @@
-import type { AgentActionPlan, CreateActionPlanInput, DuplicateMatch, TodoCandidate } from "@planbee/shared";
+import type { AgentActionPlan, CreateActionPlanInput, DuplicateMatch, TodoCandidate } from "@honeydo/shared";
 import { createActionPlan } from "../../domain/action-plan.service";
-import type { PlanBeeProductStore } from "../../product-store/product-store";
+import type { HoneydoProductStore } from "../../product-store/product-store";
 import { extractTodoCandidatesFromMessageWithSemanticFallback } from "./todo-candidate-extraction";
 
 export interface TodoCandidateActionPlanResponse {
@@ -19,7 +19,7 @@ export interface TodoCandidateActionPlanResponse {
 
 export type CreateActionPlanForAgent = (input: CreateActionPlanInput) => Promise<AgentActionPlan>;
 
-export async function createTodoCandidateActionPlanResponse(productStore: PlanBeeProductStore, workspaceId: string, sessionId: string, sourceRawText: string, agentRunId?: string, userMessageId?: string, createActionPlanForAgent?: CreateActionPlanForAgent): Promise<TodoCandidateActionPlanResponse> {
+export async function createTodoCandidateActionPlanResponse(productStore: HoneydoProductStore, workspaceId: string, sessionId: string, sourceRawText: string, agentRunId?: string, userMessageId?: string, createActionPlanForAgent?: CreateActionPlanForAgent): Promise<TodoCandidateActionPlanResponse> {
   const candidates = await extractTodoCandidatesFromMessageWithSemanticFallback(productStore, workspaceId, sourceRawText);
   const creatableCandidates = candidates.filter((candidate) => (candidate.duplicateMatches?.length ?? 0) === 0);
   const duplicateMatches = candidates.flatMap((candidate) => candidate.duplicateMatches ?? []);

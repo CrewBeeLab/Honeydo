@@ -1,4 +1,4 @@
-import type { AdvisorSkill, PriorityConfig, TypeConfig } from "@planbee/shared"
+import type { AdvisorSkill, PriorityConfig, TypeConfig } from "@honeydo/shared"
 import { apiClient } from "@/lib/api-client"
 import type { AgentBehaviorSettings, AgentBehaviorSettingsInput, CouncilSkillSettings, SettingsState } from "./types"
 

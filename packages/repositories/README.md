@@ -1,6 +1,6 @@
-# @planbee/repositories
+# @honeydo/repositories
 
-V0.3 repository boundary for migrating PlanBee from the current in-memory `PlanBeeProductStore` scaffold to PostgreSQL-backed repositories.
+V0.3 repository boundary for migrating Honeydo from the current in-memory `HoneydoProductStore` scaffold to PostgreSQL-backed repositories.
 
 This package intentionally defines interfaces first. It does **not** claim that Prisma/PostgreSQL is wired into the running API yet.
 

@@ -1,4 +1,4 @@
-import type { DuplicateMatch, TodoCandidate } from "@planbee/shared";
+import type { DuplicateMatch, TodoCandidate } from "@honeydo/shared";
 import type { RepositoryWriteContext, WorkspaceScope } from "./common";
 
 export interface DedupeCheckInput extends WorkspaceScope {

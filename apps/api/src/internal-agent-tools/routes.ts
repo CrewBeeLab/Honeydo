@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
-import type { CreateActionPlanInput } from "@planbee/shared";
-import type { PlanBeeProductStore } from "../product-store/product-store";
+import type { CreateActionPlanInput } from "@honeydo/shared";
+import type { HoneydoProductStore } from "../product-store/product-store";
 import { appendAuditEvent } from "../domain/audit.service";
 import { apiError } from "../shared/errors";
 import { createTimestampedId } from "../shared/ids";
@@ -19,7 +19,7 @@ import {
   getTodoForAgent,
   proposeTodoLinksForDocument,
   searchTodosForAgent,
-} from "./planbee-agent-tools";
+} from "./honeydo-agent-tools";
 
 interface ToolRequestState {
   context: AgentToolContext;
@@ -29,7 +29,7 @@ interface ToolRequestState {
 
 const toolRequestStates = new WeakMap<FastifyRequest, ToolRequestState>();
 
-export function registerInternalAgentToolsRoutes(app: FastifyInstance, productStore: PlanBeeProductStore): void {
+export function registerInternalAgentToolsRoutes(app: FastifyInstance, productStore: HoneydoProductStore): void {
   app.addHook("preHandler", async (request, reply) => {
     if (!authorizeAgentToolRequest(productStore, request, reply)) {
       return reply;
@@ -108,7 +108,7 @@ function getToolName(request: FastifyRequest): string {
   return path.split("/").filter(Boolean).at(-1) ?? "unknown";
 }
 
-function recordStartedToolCall(productStore: PlanBeeProductStore, context: AgentToolContext, toolName: string, toolCallId: string, input: unknown): void {
+function recordStartedToolCall(productStore: HoneydoProductStore, context: AgentToolContext, toolName: string, toolCallId: string, input: unknown): void {
   if (!context.agentRunId || !productStore.agentRuns.has(context.agentRunId)) return;
   productStore.agentToolCalls.set(toolCallId, {
     id: toolCallId,
@@ -123,7 +123,7 @@ function recordStartedToolCall(productStore: PlanBeeProductStore, context: Agent
   });
 }
 
-function updateFinishedToolCall(productStore: PlanBeeProductStore, state: ToolRequestState, succeeded: boolean, statusCode: number): void {
+function updateFinishedToolCall(productStore: HoneydoProductStore, state: ToolRequestState, succeeded: boolean, statusCode: number): void {
   const existing = productStore.agentToolCalls.get(state.toolCallId);
   if (!existing) return;
   productStore.agentToolCalls.set(state.toolCallId, { ...existing, status: succeeded ? "completed" : "failed", output: { statusCode }, completedAt: nowIso() });

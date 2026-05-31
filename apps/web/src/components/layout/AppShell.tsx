@@ -29,7 +29,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, [location.pathname, closeRightPanel]);
 
   return (
-    <div className="pb-app flex h-screen w-full overflow-hidden">
+    <div className="honeydo-app flex h-screen w-full overflow-hidden">
       <Sidebar />
       <div className="flex-1 flex flex-col min-w-0">
         <Topbar />
@@ -48,7 +48,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <div className="absolute right-0 top-0 bottom-0 z-30 w-full sm:w-[480px] lg:w-[520px] border-l border-[var(--border-default)] bg-[var(--surface-1)] flex flex-col shadow-[var(--shadow-side-panel)] transition-transform duration-300">
                 <div className="h-16 border-b border-[var(--border-default)] flex items-center justify-between px-6 shrink-0 bg-[var(--surface-1)]">
                   <h3 className="font-semibold text-sm flex items-center gap-2">
-                    {rightPanelContent === 'agent' && <span className="text-[var(--pb-honey-strong)] font-mono">{'>_'} Agent</span>}
+                    {rightPanelContent === 'agent' && <span className="text-[var(--honeydo-honey-strong)] font-mono">{'>_'} Agent</span>}
                     {rightPanelContent === 'detail' && 'Item Details'}
                     {rightPanelContent === 'review' && 'Duplicate Review'}
                   </h3>

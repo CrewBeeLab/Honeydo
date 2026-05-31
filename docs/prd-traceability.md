@@ -12,7 +12,7 @@ This matrix maps PRD P0/P1 requirements to current framework owners. The executa
 | Todos | Todo linked docs | `apps/api/src/modules/docs`, shared `linkedDocIds` | framework |
 | Agent | Chat messages and sessions | `apps/api/src/modules/agent` | framework/mock |
 | Agent | Canonical session-scoped message API | `POST /api/v1/agent/sessions/:sessionId/messages` | framework |
-| Agent | Understanding/candidate/duplicate/confirmation/result cards | `packages/ui-contracts`, `agent/planbee-agent/cards`, Web Agent components | framework/mock |
+| Agent | Understanding/candidate/duplicate/confirmation/result cards | `packages/ui-contracts`, `agent/honeydo-agent/cards`, Web Agent components | framework/mock |
 | Agent | Writes require confirmation | `apps/api/src/modules/action-plans`, `domain/action-plan.service.ts` | framework/tested |
 | Agent | Dedupe before write | `apps/api/src/modules/dedupe`, internal tool manifests, Agent prompt/policy | framework/mock |
 | Agent | Delete/merge/overwrite high risk | Agent confirmation policy | framework |

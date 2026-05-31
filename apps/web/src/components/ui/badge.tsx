@@ -8,9 +8,9 @@ const badgeVariants = cva(
     variants: {
       variant: {
         neutral: "border-[var(--border-subtle)] bg-[var(--surface-hover)] text-[var(--text-secondary)]",
-        accent: "border-[var(--pb-honey-border)] bg-[var(--pb-honey-soft)] text-[var(--pb-honey-strong)]",
-        signal: "border-[var(--pb-honey-border)] bg-[var(--pb-honey-soft)] text-[var(--pb-honey-strong)]",
-        cream: "border-[var(--pb-ivory-border)] bg-[var(--pb-ivory-soft)] text-[var(--pb-text-secondary)]",
+        accent: "border-[var(--honeydo-honey-border)] bg-[var(--honeydo-honey-soft)] text-[var(--honeydo-honey-strong)]",
+        signal: "border-[var(--honeydo-honey-border)] bg-[var(--honeydo-honey-soft)] text-[var(--honeydo-honey-strong)]",
+        cream: "border-[var(--honeydo-ivory-border)] bg-[var(--honeydo-ivory-soft)] text-[var(--honeydo-text-secondary)]",
         success: "border-[var(--success-border)] bg-[var(--success-soft)] text-[var(--success)]",
         warning: "border-[var(--warning-border)] bg-[var(--warning-soft)] text-[var(--warning)]",
         danger: "border-[var(--danger-border)] bg-[var(--danger-soft)] text-[var(--danger)]",

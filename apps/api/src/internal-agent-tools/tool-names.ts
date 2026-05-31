@@ -1,6 +1,6 @@
-import type { PlanBeeAgentPackageId } from "@planbee/policy-contracts";
+import type { HoneydoAgentPackageId } from "@honeydo/policy-contracts";
 
-export const PLANBEE_AGENT_TOOL_NAMES = [
+export const HONEYDO_AGENT_TOOL_NAMES = [
   "todos.search",
   "todos.get",
   "settings.get_taxonomy",
@@ -12,27 +12,27 @@ export const PLANBEE_AGENT_TOOL_NAMES = [
   "docs.propose_link_todos",
 ] as const;
 
-export type PlanBeeAgentToolName = (typeof PLANBEE_AGENT_TOOL_NAMES)[number];
+export type HoneydoAgentToolName = (typeof HONEYDO_AGENT_TOOL_NAMES)[number];
 
-export const PLANBEE_AGENT_PACKAGE_IDS = [
-  "planbee.todo-manager",
-  "planbee.decision-council",
-  "planbee.docs-assistant",
-  "planbee.chat-assistant",
-] as const satisfies readonly PlanBeeAgentPackageId[];
+export const HONEYDO_AGENT_PACKAGE_IDS = [
+  "honeydo.todo-manager",
+  "honeydo.decision-council",
+  "honeydo.docs-assistant",
+  "honeydo.chat-assistant",
+] as const satisfies readonly HoneydoAgentPackageId[];
 
-export type { PlanBeeAgentPackageId };
+export type { HoneydoAgentPackageId };
 
-export const PLANBEE_CAP_TOOL_ALIASES = [
-  "planbee.todos.search",
-  "planbee.todos.get",
-  "planbee.settings.get_taxonomy",
-  "planbee.todos.build_candidate",
-  "planbee.dedupe.check",
-  "planbee.action_plans.create",
-  "planbee.docs.draft_from_chat",
-  "planbee.docs.draft_decision_note",
-  "planbee.docs.propose_link_todos",
+export const HONEYDO_CAP_TOOL_ALIASES = [
+  "honeydo.todos.search",
+  "honeydo.todos.get",
+  "honeydo.settings.get_taxonomy",
+  "honeydo.todos.build_candidate",
+  "honeydo.dedupe.check",
+  "honeydo.action_plans.create",
+  "honeydo.docs.draft_from_chat",
+  "honeydo.docs.draft_decision_note",
+  "honeydo.docs.propose_link_todos",
 ] as const;
 
-export type PlanBeeCapToolAlias = (typeof PLANBEE_CAP_TOOL_ALIASES)[number];
+export type HoneydoCapToolAlias = (typeof HONEYDO_CAP_TOOL_ALIASES)[number];

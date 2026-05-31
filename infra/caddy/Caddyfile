@@ -1,4 +1,4 @@
-{$PLANBEE_DOMAIN} {
+{$HONEYDO_DOMAIN} {
   encode zstd gzip
 
   route /internal/* {
@@ -6,14 +6,14 @@
   }
 
   route /api/v1/* {
-    reverse_proxy planbee-api:4000
+    reverse_proxy honeydo-api:4000
   }
 
   route /dev/api/v1/* {
-    reverse_proxy planbee-api:4000
+    reverse_proxy honeydo-api:4000
   }
 
   route /* {
-    reverse_proxy planbee-web:3000
+    reverse_proxy honeydo-web:3000
   }
 }

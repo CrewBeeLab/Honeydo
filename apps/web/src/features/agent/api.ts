@@ -1,4 +1,4 @@
-import type { AgentActionPlan as ApiAgentActionPlan, AgentAction as ApiAgentAction, ChatMessage as ApiChatMessage, ChatSession as ApiChatSession, DedupeDecisionRecord, DuplicateMatch as ApiDuplicateMatch, TodoCandidate as ApiTodoCandidate, TodoItem as ApiTodoItem } from "@planbee/shared"
+import type { AgentActionPlan as ApiAgentActionPlan, AgentAction as ApiAgentAction, ChatMessage as ApiChatMessage, ChatSession as ApiChatSession, DedupeDecisionRecord, DuplicateMatch as ApiDuplicateMatch, TodoCandidate as ApiTodoCandidate, TodoItem as ApiTodoItem } from "@honeydo/shared"
 import { apiClient } from "@/lib/api-client"
 import type { WorkItem } from "@/types"
 import type { AgentActionPlan, AgentChatMessage, AgentDocPreview, AgentPlannedAction, AgentTargetSelection, AgentUnderstandingPrompt, DuplicateMatch, ExtractionCandidate } from "./types"

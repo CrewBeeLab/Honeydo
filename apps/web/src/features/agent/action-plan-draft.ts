@@ -1,4 +1,4 @@
-import type { DedupeDecisionRecord } from "@planbee/shared";
+import type { DedupeDecisionRecord } from "@honeydo/shared";
 import type { AgentPlannedAction, DuplicateMatch, ExtractionCandidate } from "./types";
 import type { CandidateDraftPatch } from "@/components/product/agent/TodoCandidateCard";
 

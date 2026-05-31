@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react"
-import type { AdvisorSkill, PriorityConfig, TypeConfig } from "@planbee/shared"
+import type { AdvisorSkill, PriorityConfig, TypeConfig } from "@honeydo/shared"
 import { Card } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Button } from "@/components/ui/button"

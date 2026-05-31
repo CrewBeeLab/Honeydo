@@ -1,14 +1,14 @@
-# PlanBee API Contracts v0.3
+# Honeydo API Contracts v0.3
 
-This document defines PlanBee-owned APIs. Waggle APIs are external and documented only as integration expectations.
+This document defines Honeydo-owned APIs. Waggle APIs are external and documented only as integration expectations.
 
 ## 1. API classes
 
 | API | Caller | Route prefix | Public? | Purpose |
 | --- | --- | --- | ---: | --- |
-| Frontend API | PlanBee Web | `/api/v1/*` | yes | Business resources and UI cards |
-| Agent BFF API | PlanBee Web | `/api/v1/agent/*` | yes | Agent sessions, messages, events, ActionPlan confirmation |
-| Internal Agent Tool API | Waggle | `/internal/agent-tools/v1/*` | no | Product capabilities for PlanBee AgentPackages |
+| Frontend API | Honeydo Web | `/api/v1/*` | yes | Business resources and UI cards |
+| Agent BFF API | Honeydo Web | `/api/v1/agent/*` | yes | Agent sessions, messages, events, ActionPlan confirmation |
+| Internal Agent Tool API | Waggle | `/internal/agent-tools/v1/*` | no | Product capabilities for Honeydo AgentPackages |
 | Waggle Callback API | Waggle | `/internal/waggle-callbacks/v1/*` | no | Run/tool/card event ingestion |
 | Developer API | Developer Mode UI | `/dev/api/v1/*` | restricted | Redacted package/tool/run diagnostics |
 
@@ -59,7 +59,7 @@ POST   /api/v1/agent/action-plans/{planId}/cancel
 POST   /api/v1/agent/action-plans/{planId}/revise
 ```
 
-Only PlanBee Backend executes confirmed ActionPlans. Agent Tool API cannot execute final writes.
+Only Honeydo Backend executes confirmed ActionPlans. Agent Tool API cannot execute final writes.
 
 `POST /api/v1/agent/sessions/{sessionId}/messages` is the canonical Agent message entry. Top-level `/api/v1/agent/messages` aliases are not part of the framework contract.
 
@@ -107,7 +107,7 @@ Required production headers:
 ```http
 Authorization: Bearer <waggle-service-token>
 X-Waggle-Run-Permission-Boundary-Id: <run-permission-boundary-id>
-X-Waggle-Agent-Package-Id: planbee.todo-manager
+X-Waggle-Agent-Package-Id: honeydo.todo-manager
 X-Waggle-Run-Id: run_123
 X-Waggle-Workspace-Id: ws_1
 X-Waggle-Actor-User-Id: user_1
@@ -166,7 +166,7 @@ Callbacks must be signed or service-token protected in production.
 ## 5. Developer APIs
 
 ```http
-GET /dev/api/v1/product-integration/planbee
+GET /dev/api/v1/product-integration/honeydo
 GET /dev/api/v1/agent-packages
 GET /dev/api/v1/tools
 GET /dev/api/v1/runs

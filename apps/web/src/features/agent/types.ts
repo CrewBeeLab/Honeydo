@@ -1,4 +1,4 @@
-import type { DuplicateMatch as SharedDuplicateMatch } from "@planbee/shared"
+import type { DuplicateMatch as SharedDuplicateMatch } from "@honeydo/shared"
 
 export type { AgentActionPlan, AgentPlannedAction as AgentAction, AgentPlannedAction, ExtractionCandidate, ExtractionCandidate as TodoCandidate } from "@/types"
 

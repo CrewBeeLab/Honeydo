@@ -1,6 +1,6 @@
 import { pathFromRoot, run, table, writeReport } from "./lib.mjs";
 
-const chartPath = "charts/planbee";
+const chartPath = "charts/honeydo";
 const required = process.env.CI === "true" || process.env.HELM_REQUIRED === "true";
 const helmVersion = run("helm", ["version", "--short"]);
 const checks = [];
@@ -19,7 +19,7 @@ if (!helmVersion.ok) {
 
 checks.push(["helm available", "pass", helmVersion.stdout]);
 const lint = run("helm", ["lint", chartPath]);
-checks.push(["helm lint charts/planbee", lint.ok ? "pass" : "fail", lint.stdout || lint.stderr]);
+checks.push(["helm lint charts/honeydo", lint.ok ? "pass" : "fail", lint.stdout || lint.stderr]);
 
 const status = lint.ok ? "pass" : "fail";
 await writeReport("helm-lint", { status, required, chartPath, checks, command: lint.command }, renderMarkdown(status));

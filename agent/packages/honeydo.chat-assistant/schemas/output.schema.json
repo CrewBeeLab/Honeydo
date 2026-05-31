@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://honeydo.local/cap/honeydo.chat-assistant/output.schema.json",
+  "title": "ChatAssistantOutput",
+  "type": "object",
+  "required": ["answer"],
+  "properties": {
+    "answer": { "type": "string" },
+    "references": { "type": "array", "items": { "type": "string" } },
+    "routed_to": { "enum": ["honeydo.todo-manager", "honeydo.decision-council", "honeydo.docs-assistant"] },
+    "no_business_write": { "type": "boolean" }
+  },
+  "additionalProperties": true
+}

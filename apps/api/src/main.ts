@@ -10,12 +10,12 @@ import { registerWaggleCallbacksRoutes } from "./modules/waggle-callbacks/routes
 import { registerTodosRoutes } from "./modules/todos/routes";
 import { registerInternalAgentToolsRoutes } from "./internal-agent-tools/routes";
 import { createPrismaProductStore } from "./product-store/prisma-product-store";
-import type { PlanBeeProductStore } from "./product-store/product-store";
+import type { HoneydoProductStore } from "./product-store/product-store";
 import { requireAppAuth } from "./shared/request-context";
 
-const port = Number(process.env.PLANBEE_API_PORT ?? 4000);
+const port = Number(process.env.HONEYDO_API_PORT ?? 4000);
 
-export function buildApp(productStore: PlanBeeProductStore): FastifyInstance {
+export function buildApp(productStore: HoneydoProductStore): FastifyInstance {
   const app = Fastify({ logger: true, bodyLimit: 2 * 1024 * 1024 });
 
   app.get("/health", async () => ({ status: "ok", service: "honeydo-api" }));
@@ -47,7 +47,7 @@ export function buildApp(productStore: PlanBeeProductStore): FastifyInstance {
   return app;
 }
 
-async function createRuntimeProductStore(): Promise<PlanBeeProductStore> {
+async function createRuntimeProductStore(): Promise<HoneydoProductStore> {
   return createPrismaProductStore();
 }
 

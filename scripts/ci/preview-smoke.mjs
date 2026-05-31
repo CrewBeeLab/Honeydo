@@ -1,7 +1,7 @@
 import { pathFromRoot, table, writeReport } from "./lib.mjs";
 
-const webBaseUrl = process.env.PLANBEE_WEB_URL ?? "http://localhost:3000";
-const apiBaseUrl = process.env.PLANBEE_API_URL ?? "http://localhost:4000";
+const webBaseUrl = process.env.HONEYDO_WEB_URL ?? "http://localhost:3000";
+const apiBaseUrl = process.env.HONEYDO_API_URL ?? "http://localhost:4000";
 const allowedRoutes = ["/", "/todos", "/agent", "/council", "/docs", "/settings"];
 const forbiddenRoutes = ["/dashboard", "/candidates", "/reviews", "/harness", "/packages", "/ideas"];
 const checks = [];

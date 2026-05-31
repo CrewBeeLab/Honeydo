@@ -1,4 +1,4 @@
-# PlanBee CI Framework
+# Honeydo CI Framework
 
 This repository uses an in-repo CI framework for local iteration, fast preview, product guards, Agent safety guards, and implementation reporting.
 
@@ -31,11 +31,11 @@ npm run preview:report  # regenerate implementation report
 - Web: `apps/web` (React + Vite).
 - API: `apps/api` (Fastify).
 - Worker: `apps/worker` scaffold.
-- ProductIntegration: `agent/product-integrations/planbee`.
-- Agent packages: `agent/packages/planbee.*`.
+- ProductIntegration: `agent/product-integrations/honeydo`.
+- Agent packages: `agent/packages/honeydo.*`.
 - DB boundary: `packages/db/prisma/schema.prisma`.
 - Local dependency preview: `docker-compose.yml` for Postgres/Redis.
-- Helm boundary: `charts/planbee` skeleton.
+- Helm boundary: `charts/honeydo` skeleton.
 
 ## Hard guards
 

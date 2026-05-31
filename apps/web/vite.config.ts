@@ -9,7 +9,7 @@ export default defineConfig(() => {
     resolve: {
       alias: {
         '@': path.resolve(__dirname, './src'),
-        '@planbee/shared': path.resolve(__dirname, '../../packages/shared/src/index.ts'),
+        '@honeydo/shared': path.resolve(__dirname, '../../packages/shared/src/index.ts'),
       },
     },
     server: {

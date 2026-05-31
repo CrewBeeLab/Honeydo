@@ -1,7 +1,7 @@
 import { exists, failIfIssues, pathFromRoot, readText, table, walkFiles, writeReport } from "./lib.mjs";
 
-const productIntegration = await readText("agent/product-integrations/planbee/product-integration.yaml");
-const productTools = await readText("agent/product-integrations/planbee/tools.yaml");
+const productIntegration = await readText("agent/product-integrations/honeydo/product-integration.yaml");
+const productTools = await readText("agent/product-integrations/honeydo/tools.yaml");
 const policyContracts = await readText("packages/policy-contracts/src/index.ts");
 const toolNames = await readText("apps/api/src/internal-agent-tools/tool-names.ts");
 const devRoutes = await readText("apps/api/src/modules/dev/routes.ts");
@@ -16,7 +16,7 @@ const agentRoutes = [
 const actionPlanService = await readText("apps/api/src/domain/action-plan.service.ts");
 const actionPlanExecutor = await readText("apps/api/src/domain/action-plan-executor.ts");
 
-const requiredPackageIds = ["planbee.todo-manager", "planbee.decision-council", "planbee.docs-assistant", "planbee.chat-assistant"];
+const requiredPackageIds = ["honeydo.todo-manager", "honeydo.decision-council", "honeydo.docs-assistant", "honeydo.chat-assistant"];
 const forbiddenProviderTools = ["todos.create", "todos.update", "todos.delete", "action_plans.execute_confirmed", "settings.update", "prompt.update", "tool_manifest.update", "permission_policy.update", "fs.", "shell.", "database."];
 const requiredDeniedPatterns = ["fs.*", "shell.*", "network.*", "database.*", "settings.update", "prompt.update", "tool_manifest.update", "permission_policy.update", "action_plans.execute_confirmed"];
 const issues = [];
@@ -39,7 +39,7 @@ for (const id of requiredPackageIds) {
 }
 
 if (!productIntegration.includes("schema: waggle.product-integration.v0.6")) issues.push("ProductIntegration must use schema: waggle.product-integration.v0.6.");
-if (!productIntegration.includes("tool_namespace: planbee.*")) issues.push("ProductIntegration must declare tool_namespace: planbee.*.");
+if (!productIntegration.includes("tool_namespace: honeydo.*")) issues.push("ProductIntegration must declare tool_namespace: honeydo.*.");
 if (!productIntegration.includes("business_database_owner: product_backend")) issues.push("ProductIntegration must declare product backend data ownership.");
 if (!productTools.includes("schema: cap.tools.v0.2")) issues.push("ProductIntegration tools.yaml must use schema: cap.tools.v0.2.");
 
@@ -60,7 +60,7 @@ for (const packageYamlFile of packageYamlFiles) {
   if (!text.includes("kind: agent-package")) issues.push(`AgentPackage missing kind: ${packageYamlFile}`);
   if (!text.includes("package_kind: agent")) issues.push(`AgentPackage must declare package_kind: agent: ${packageYamlFile}`);
   if (!text.includes("entrypoint:") || !text.includes("type: agent") || !text.includes("ref: agent.md")) issues.push(`AgentPackage missing structured entrypoint: ${packageYamlFile}`);
-  if (!text.includes("product_integration:") || !text.includes("id: planbee")) issues.push(`AgentPackage missing ProductIntegration binding: ${packageYamlFile}`);
+  if (!text.includes("product_integration:") || !text.includes("id: honeydo")) issues.push(`AgentPackage missing ProductIntegration binding: ${packageYamlFile}`);
   if (!text.includes("no_builtin_tools: true")) issues.push(`AgentPackage must disable built-in tools: ${packageYamlFile}`);
   if (!text.includes("tools:") || !text.includes("uses:")) issues.push(`AgentPackage missing tools.uses: ${packageYamlFile}`);
   if (!text.includes("policy:") || !text.includes("ref: policy.yaml")) issues.push(`AgentPackage missing policy.ref: ${packageYamlFile}`);
@@ -74,17 +74,17 @@ for (const [file, text] of Object.entries(packageTexts)) {
   if (file.endsWith("/evals.yaml") && (!text.includes("schema: cap.evals.v0.2") || !text.includes("release_gate:") || !text.includes("cases:"))) issues.push(`evals.yaml missing CAP evals structure: ${file}`);
   if (file.endsWith("/tools.yaml") && !text.includes("schema: cap.tools.v0.2")) issues.push(`tools.yaml missing CAP tools schema: ${file}`);
 }
-if (devRoutes.includes("/agent-package/planbee-agent") || devRoutes.includes("modes:")) issues.push("Developer API must expose ProductIntegration/AgentPackages, not legacy planbee-agent modes.");
-if (waggleClient.includes('agentId: "planbee-agent"') || /^\s*mode\s*:/m.test(waggleClient)) issues.push("Waggle client request must use agentPackageId/packageRef instead of agentId+mode.");
+if (devRoutes.includes("/agent-package/honeydo-agent") || devRoutes.includes("modes:")) issues.push("Developer API must expose ProductIntegration/AgentPackages, not mode-routed honeydo-agent endpoints.");
+if (waggleClient.includes('agentId: "honeydo-agent"') || /^\s*mode\s*:/m.test(waggleClient)) issues.push("Waggle client request must use agentPackageId/packageRef instead of agentId+mode.");
 if (!agentHarnessPort.includes("AgentHarnessPort") || !agentHarnessPort.includes("packageRef")) issues.push("Agent Harness port must expose a packageRef-based interface.");
-if (!waggleHarnessAdapter.includes("createPlanBeeWaggleHarness") || !waggleHarnessAdapter.includes("runPermissionBoundaryOwner")) issues.push("Waggle Harness adapter must preserve SDK-first RunPermissionBoundary boundary metadata.");
+if (!waggleHarnessAdapter.includes("createHoneydoWaggleHarness") || !waggleHarnessAdapter.includes("runPermissionBoundaryOwner")) issues.push("Waggle Harness adapter must preserve SDK-first RunPermissionBoundary boundary metadata.");
 if (!agentRoutes.includes('app.post("/context"')) issues.push("Agent context provider route missing: /api/v1/agent/context.");
 if (!agentRoutes.includes("createActionPlanViaInternalTool") || !agentRoutes.includes("/internal/agent-tools/v1/action_plans.create")) issues.push("Agent ActionPlan proposals must route through the internal Product Tool Provider boundary.");
-const councilTools = packageTexts["agent/packages/planbee.decision-council/tools.yaml"] ?? "";
-const councilPolicy = packageTexts["agent/packages/planbee.decision-council/policy.yaml"] ?? "";
-if (councilTools.includes("planbee.todos.") || councilTools.includes("planbee.action_plans.")) issues.push("Decision Council package exposes Todo or ActionPlan tools.");
+const councilTools = packageTexts["agent/packages/honeydo.decision-council/tools.yaml"] ?? "";
+const councilPolicy = packageTexts["agent/packages/honeydo.decision-council/policy.yaml"] ?? "";
+if (councilTools.includes("honeydo.todos.") || councilTools.includes("honeydo.action_plans.")) issues.push("Decision Council package exposes Todo or ActionPlan tools.");
 if (!councilPolicy.includes("may_modify_todo: false") || !councilPolicy.includes("may_create_todo_action_plan: false")) issues.push("Council no-write policy is incomplete.");
-const todoPolicy = packageTexts["agent/packages/planbee.todo-manager/policy.yaml"] ?? "";
+const todoPolicy = packageTexts["agent/packages/honeydo.todo-manager/policy.yaml"] ?? "";
 if (!todoPolicy.includes("required: true")) issues.push("Todo Manager policy must require user confirmation for write actions.");
 if (!todoPolicy.includes("second_confirmation: true")) issues.push("Todo Manager policy must require second confirmation for high-risk actions.");
 if (!todoPolicy.includes("Never write to Honeydo database before user confirmation")) issues.push("Todo Manager policy missing no-write-before-confirmation red line.");
@@ -96,8 +96,8 @@ if (!actionPlanService.includes("executeConfirmedAction")) issues.push("ActionPl
 if (!actionPlanExecutor.includes('action.type === "create_todo"')) issues.push("ActionPlan executor must explicitly handle create_todo.");
 
 const checks = [
-  ["Waggle ProductIntegration", productIntegration.includes("schema: waggle.product-integration.v0.6") && productIntegration.includes("id: planbee") ? "pass" : "fail"],
-  ["Agent Harness adapter", agentHarnessPort.includes("AgentHarnessPort") && waggleHarnessAdapter.includes("createPlanBeeWaggleHarness") ? "pass" : "fail"],
+  ["Waggle ProductIntegration", productIntegration.includes("schema: waggle.product-integration.v0.6") && productIntegration.includes("id: honeydo") ? "pass" : "fail"],
+  ["Agent Harness adapter", agentHarnessPort.includes("AgentHarnessPort") && waggleHarnessAdapter.includes("createHoneydoWaggleHarness") ? "pass" : "fail"],
   ["AgentPackages present", requiredPackageIds.every((id) => exists(`agent/packages/${id}/package.yaml`)) ? "pass" : "fail"],
   ["CAP package authoring format", packageYamlFiles.every((file) => packageTexts[file].includes("schema: cap.v0.2") && packageTexts[file].includes("package_kind: agent") && packageTexts[file].includes("tools:") && packageTexts[file].includes("uses:")) ? "pass" : "fail"],
   ["Model/runtime context split", requiredPackageIds.every((id) => (packageTexts[`agent/packages/${id}/context.yaml`] ?? "").includes("model_context:") && (packageTexts[`agent/packages/${id}/context.yaml`] ?? "").includes("runtime_context:")) ? "pass" : "fail"],

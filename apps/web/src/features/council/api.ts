@@ -1,4 +1,4 @@
-import type { AdvisorSkill, ChatMessage as ApiChatMessage, ChatSession as ApiChatSession } from "@planbee/shared"
+import type { AdvisorSkill, ChatMessage as ApiChatMessage, ChatSession as ApiChatSession } from "@honeydo/shared"
 import { apiClient } from "@/lib/api-client"
 import type { CouncilMessage, CouncilSkill } from "./types"
 

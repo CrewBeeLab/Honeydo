@@ -8,8 +8,8 @@ interface DocumentLayoutProps {
 
 export function DocumentLayout({ sidebar, toolbar, children }: DocumentLayoutProps) {
   return (
-    <div className="pb-docs-layout">
-      <aside className="pb-doc-list flex h-full w-full shrink-0 flex-col overflow-y-auto">
+    <div className="honeydo-docs-layout">
+      <aside className="honeydo-doc-list flex h-full w-full shrink-0 flex-col overflow-y-auto">
         {sidebar}
       </aside>
       <section className="flex h-full min-w-0 flex-1 flex-col bg-transparent">

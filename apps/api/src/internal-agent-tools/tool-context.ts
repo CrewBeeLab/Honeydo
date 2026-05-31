@@ -1,5 +1,5 @@
 import type { FastifyRequest } from "fastify";
-import { PLANBEE_AGENT_PACKAGE_IDS } from "./tool-names";
+import { HONEYDO_AGENT_PACKAGE_IDS } from "./tool-names";
 
 export interface AgentToolContext {
   workspaceId: string;
@@ -15,7 +15,7 @@ export function getAgentToolContext(request: FastifyRequest): AgentToolContext {
   return {
     workspaceId: getHeader(request, "x-waggle-workspace-id") ?? "default",
     actorUserId: getHeader(request, "x-waggle-actor-user-id") ?? "dev-user",
-    agentPackageId: getHeader(request, "x-waggle-agent-package-id") ?? "planbee.todo-manager",
+    agentPackageId: getHeader(request, "x-waggle-agent-package-id") ?? "honeydo.todo-manager",
     agentRunId: getHeader(request, "x-waggle-run-id") ?? undefined,
     sessionId: getHeader(request, "x-waggle-session-id") ?? undefined,
     idempotencyKey: getHeader(request, "x-waggle-idempotency-key") ?? undefined,
@@ -28,8 +28,8 @@ function getHeader(request: FastifyRequest, headerName: string): string | undefi
   return Array.isArray(value) ? value[0] : value;
 }
 
-export function assertPlanBeeAgent(context: AgentToolContext): void {
-  if (!PLANBEE_AGENT_PACKAGE_IDS.includes(context.agentPackageId as (typeof PLANBEE_AGENT_PACKAGE_IDS)[number])) {
+export function assertHoneydoAgent(context: AgentToolContext): void {
+  if (!HONEYDO_AGENT_PACKAGE_IDS.includes(context.agentPackageId as (typeof HONEYDO_AGENT_PACKAGE_IDS)[number])) {
     throw new Error(`Unsupported agent package: ${context.agentPackageId}`);
   }
 }

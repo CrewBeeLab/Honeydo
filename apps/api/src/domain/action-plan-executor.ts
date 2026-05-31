@@ -1,5 +1,5 @@
-import type { AgentAction, MarkdownDocument, MarkdownDocumentSourceType, TodoItem, TodoPriority, TodoStatus } from "@planbee/shared";
-import type { PlanBeeProductStore } from "../product-store/product-store";
+import type { AgentAction, MarkdownDocument, MarkdownDocumentSourceType, TodoItem, TodoPriority, TodoStatus } from "@honeydo/shared";
+import type { HoneydoProductStore } from "../product-store/product-store";
 import { createDocId, createTodoId } from "../shared/ids";
 import { appendAuditEvent } from "./audit.service";
 import { linkDocToTodo, unlinkDocFromTodo } from "./doc-link.service";
@@ -7,7 +7,7 @@ import { linkDocToTodo, unlinkDocFromTodo } from "./doc-link.service";
 const TODO_PRIORITIES: readonly TodoPriority[] = ["P1", "P2", "P3", "P4"];
 const TODO_STATUSES: readonly TodoStatus[] = ["active", "in_progress", "waiting", "done", "archived"];
 
-export function executeConfirmedAction(productStore: PlanBeeProductStore, workspaceId: string, action: AgentAction, executedAt: string): AgentAction {
+export function executeConfirmedAction(productStore: HoneydoProductStore, workspaceId: string, action: AgentAction, executedAt: string): AgentAction {
   if (action.status === "executed") {
     return action;
   }
@@ -39,7 +39,7 @@ export function executeConfirmedAction(productStore: PlanBeeProductStore, worksp
   return { ...action, status: "failed", error: `Unsupported action type: ${action.type}`, executedAt };
 }
 
-function executeCreateTodoAction(productStore: PlanBeeProductStore, workspaceId: string, action: AgentAction, executedAt: string): AgentAction {
+function executeCreateTodoAction(productStore: HoneydoProductStore, workspaceId: string, action: AgentAction, executedAt: string): AgentAction {
   const payload = action.payload;
   if (typeof payload.title !== "string" || !payload.title.trim()) {
     return { ...action, status: "failed", error: "create_todo payload.title is required", executedAt };
@@ -70,7 +70,7 @@ function executeCreateTodoAction(productStore: PlanBeeProductStore, workspaceId:
   return { ...action, status: "executed", result: { todoId: todo.id }, executedAt };
 }
 
-function executeCreateDocAction(productStore: PlanBeeProductStore, workspaceId: string, action: AgentAction, executedAt: string): AgentAction {
+function executeCreateDocAction(productStore: HoneydoProductStore, workspaceId: string, action: AgentAction, executedAt: string): AgentAction {
   const payload = action.payload;
   const title = typeof payload.title === "string" ? payload.title.trim() : "Honeydo Agent Document";
   const content = typeof payload.content === "string" ? payload.content : typeof payload.markdown === "string" ? payload.markdown : "";
@@ -96,7 +96,7 @@ function executeCreateDocAction(productStore: PlanBeeProductStore, workspaceId: 
   return { ...action, status: "executed", result: { docId: doc.id }, executedAt };
 }
 
-function executeDocLinkAction(productStore: PlanBeeProductStore, workspaceId: string, action: AgentAction, shouldLink: boolean, executedAt: string): AgentAction {
+function executeDocLinkAction(productStore: HoneydoProductStore, workspaceId: string, action: AgentAction, shouldLink: boolean, executedAt: string): AgentAction {
   const docId = typeof action.payload.docId === "string" ? action.payload.docId : undefined;
   const todoId = typeof action.payload.todoId === "string" ? action.payload.todoId : action.targetId;
   if (!docId || !todoId) return { ...action, status: "failed", error: `${action.type} requires docId and todoId`, executedAt };
@@ -109,7 +109,7 @@ function executeDocLinkAction(productStore: PlanBeeProductStore, workspaceId: st
   return { ...action, status: "executed", result: { docId: result.doc.id, todoId: result.todo.id, linked: shouldLink }, executedAt };
 }
 
-function executeUpdateTodoAction(productStore: PlanBeeProductStore, workspaceId: string, action: AgentAction, executedAt: string): AgentAction {
+function executeUpdateTodoAction(productStore: HoneydoProductStore, workspaceId: string, action: AgentAction, executedAt: string): AgentAction {
   const todo = findTargetTodo(productStore, workspaceId, action);
   if (!todo) {
     return { ...action, status: "failed", error: "update_todo target Todo not found", executedAt };
@@ -142,7 +142,7 @@ function executeUpdateTodoAction(productStore: PlanBeeProductStore, workspaceId:
   return { ...action, status: "executed", result: { todoId: updated.id }, executedAt };
 }
 
-function executeTodoStatusAction(productStore: PlanBeeProductStore, workspaceId: string, action: AgentAction, status: TodoStatus, executedAt: string): AgentAction {
+function executeTodoStatusAction(productStore: HoneydoProductStore, workspaceId: string, action: AgentAction, status: TodoStatus, executedAt: string): AgentAction {
   const todo = findTargetTodo(productStore, workspaceId, action);
   if (!todo) {
     return { ...action, status: "failed", error: `${action.type} target Todo not found`, executedAt };
@@ -160,7 +160,7 @@ function executeTodoStatusAction(productStore: PlanBeeProductStore, workspaceId:
   return { ...action, status: "executed", result: { todoId: updated.id, status }, executedAt };
 }
 
-function findTargetTodo(productStore: PlanBeeProductStore, workspaceId: string, action: AgentAction): TodoItem | undefined {
+function findTargetTodo(productStore: HoneydoProductStore, workspaceId: string, action: AgentAction): TodoItem | undefined {
   const targetId = action.targetId ?? (typeof action.payload.todoId === "string" ? action.payload.todoId : undefined);
   if (!targetId) return undefined;
   const todo = productStore.todos.get(targetId);
@@ -168,7 +168,7 @@ function findTargetTodo(productStore: PlanBeeProductStore, workspaceId: string, 
   return todo;
 }
 
-function resolveConfiguredType(productStore: PlanBeeProductStore, value: unknown): string {
+function resolveConfiguredType(productStore: HoneydoProductStore, value: unknown): string {
   const requested = typeof value === "string" && value.trim() ? value.trim() : "整理";
   const configuredTypes = Array.from(productStore.types.values());
   if (configuredTypes.length === 0) return requested;

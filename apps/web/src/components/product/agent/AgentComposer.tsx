@@ -48,7 +48,7 @@ export function AgentComposer({ value, onChange, placeholder = "Tell Honeydo Age
         </div>
       )}
       <form
-        className="pb-composer"
+        className="honeydo-composer"
         data-disabled={disabled ? "true" : undefined}
         data-busy={isBusy ? "true" : undefined}
         data-invalid={error ? "true" : undefined}
@@ -82,16 +82,16 @@ export function AgentComposer({ value, onChange, placeholder = "Tell Honeydo Age
             aria-describedby={error ? errorId : hintId}
             rows={1}
             wrap="soft"
-            className="pb-composer-input min-h-[32px] resize-none overflow-y-auto rounded-none border-none bg-transparent p-0 text-sm text-[var(--pb-text-primary)] outline-none ring-0 placeholder:text-[var(--pb-text-muted)] focus-visible:border-none focus-visible:ring-0 disabled:opacity-100"
+            className="honeydo-composer-input min-h-[32px] resize-none overflow-y-auto rounded-none border-none bg-transparent p-0 text-sm text-[var(--honeydo-text-primary)] outline-none ring-0 placeholder:text-[var(--honeydo-text-muted)] focus-visible:border-none focus-visible:ring-0 disabled:opacity-100"
           />
         </div>
-        <div className="pb-composer-footer">
-          <div id={error ? errorId : hintId} className={cn("pb-composer-status", error && "pb-composer-status-error")} role={error ? "alert" : "status"} aria-live="polite">
+        <div className="honeydo-composer-footer">
+          <div id={error ? errorId : hintId} className={cn("honeydo-composer-status", error && "honeydo-composer-status-error")} role={error ? "alert" : "status"} aria-live="polite">
             {error ? <>{error}</> : isBusy ? <><Loader2 size={12} className="animate-spin" aria-hidden="true" /> {busyLabel}</> : <>{helperText}</>}
           </div>
-          <div className="pb-composer-actions">
+          <div className="honeydo-composer-actions">
             {showAttach && (
-              <button type="button" className="pb-composer-icon-button" disabled={disabled || isBusy} title="Attachments are reserved for a later PRD slice" aria-label="Attach context">
+              <button type="button" className="honeydo-composer-icon-button" disabled={disabled || isBusy} title="Attachments are reserved for a later PRD slice" aria-label="Attach context">
                 <Paperclip size={18} aria-hidden="true" />
               </button>
             )}
@@ -101,15 +101,15 @@ export function AgentComposer({ value, onChange, placeholder = "Tell Honeydo Age
               </button>
             )}
             {isBusy && onStop ? (
-              <button type="button" onClick={onStop} className="pb-send-button flex items-center justify-center" aria-label="Stop response">
+              <button type="button" onClick={onStop} className="honeydo-send-button flex items-center justify-center" aria-label="Stop response">
                 <Square size={12} aria-hidden="true" />
               </button>
             ) : isBusy ? (
-              <button type="submit" disabled className="pb-send-button flex items-center justify-center" aria-label="Sending message">
+              <button type="submit" disabled className="honeydo-send-button flex items-center justify-center" aria-label="Sending message">
                 <Loader2 size={14} className="animate-spin" aria-hidden="true" />
               </button>
             ) : (
-              <button type="submit" disabled={!canSubmit} className="pb-send-button flex items-center justify-center disabled:opacity-50" aria-label="Send message">
+              <button type="submit" disabled={!canSubmit} className="honeydo-send-button flex items-center justify-center disabled:opacity-50" aria-label="Send message">
                 <Send size={14} className="ml-0.5" aria-hidden="true" />
               </button>
             )}

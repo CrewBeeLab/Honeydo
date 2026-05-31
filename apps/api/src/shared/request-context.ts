@@ -10,7 +10,7 @@ export function getWorkspaceId(request: FastifyRequest): string {
 }
 
 export function requireAppAuth(request: FastifyRequest, reply: FastifyReply): boolean {
-  const expectedToken = process.env.PLANBEE_APP_TOKEN;
+  const expectedToken = process.env.HONEYDO_APP_TOKEN;
   if (!expectedToken) return true;
 
   const authorizationHeader = request.headers.authorization;

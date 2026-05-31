@@ -1,0 +1,74 @@
+schema: cap.v0.2
+kind: agent-package
+
+id: honeydo.decision-council
+version: 0.3.0
+package_kind: agent
+status: draft
+
+name: Honeydo Decision Council
+description: >
+  Provides method-oriented decision assistance and drafts Markdown Decision Notes.
+  Use when users want structured judgment, risks, and next-step options without direct Todo modification.
+
+owner:
+  organization: crewbeelab
+  product: honeydo
+  maintainers:
+    - honeydo-core
+
+entrypoint:
+  type: agent
+  ref: agent.md
+  exposure: user_selectable
+
+product_integration:
+  id: honeydo
+  required: true
+
+runtime:
+  adapter: pi-core
+  worker_profile: product_api
+  environment: product_api
+  sandbox_profile: product_api_default
+  no_builtin_tools: true
+  supported_adapters:
+    - waggle
+    - pi-core
+    - openai-agents
+    - mock
+
+tools:
+  uses:
+    - honeydo.docs.draft_decision_note
+
+contracts:
+  input:
+    schema_ref: schemas/input.schema.json
+  output:
+    schema_ref: schemas/output.schema.json
+
+policy:
+  ref: policy.yaml
+
+context:
+  ref: context.yaml
+  required_product_context:
+    - current_route
+    - selected_resource
+    - visible_state
+
+evals:
+  ref: evals.yaml
+
+projection:
+  targets:
+    - waggle
+    - openai-agents
+    - mcp
+  waggle_v06:
+    manifest_schema: waggle.agent-manifest/v0.6
+    package_ref:
+      source: honeydo-repo
+      path: agent/packages/honeydo.decision-council
+      version: 0.3.0

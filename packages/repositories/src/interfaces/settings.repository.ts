@@ -1,4 +1,4 @@
-import type { AdvisorSkill, PriorityConfig, TypeConfig } from "@planbee/shared";
+import type { AdvisorSkill, PriorityConfig, TypeConfig } from "@honeydo/shared";
 import type { RepositoryWriteContext, WorkspaceScope } from "./common";
 
 export interface AgentBehaviorConfig {

@@ -1,13 +1,13 @@
-# PlanBee Security and Permission Model v0.3
+# Honeydo Security and Permission Model v0.3
 
 ## 1. Red lines
 
 Agent and Waggle must not directly access:
 
-- PlanBee PostgreSQL database
+- Honeydo PostgreSQL database
 - Redis
-- MinIO admin/API except through PlanBee backend-owned object APIs
-- PlanBee source tree
+- MinIO admin/API except through Honeydo backend-owned object APIs
+- Honeydo source tree
 - `.env`, service tokens, model provider keys or runtime config
 - shell, arbitrary filesystem tools or arbitrary network fetch tools
 - frontend CRUD APIs
@@ -38,7 +38,7 @@ Every internal tool call must be checked against:
 9. Confirmation policy.
 10. Audit logging.
 
-The current scaffold validates service token when `PLANBEE_AGENT_TOOL_TOKEN` is set, agent id and idempotency. Production work must enforce the full list above.
+The current scaffold validates service token when `HONEYDO_AGENT_TOOL_TOKEN` is set, agent id and idempotency. Production work must enforce the full list above.
 
 ## 4. Confirmation policy
 
@@ -69,8 +69,8 @@ Developer APIs under `/dev/api/v1/*` require Settings Developer Mode and must re
 
 The framework scaffold currently enforces these safety boundaries in code:
 
-- Internal Agent tools validate service token when `PLANBEE_AGENT_TOOL_TOKEN` is configured.
-- Internal Agent tools reject callers outside the `planbee.*` AgentPackage allowlist and duplicate idempotency keys.
+- Internal Agent tools validate service token when `HONEYDO_AGENT_TOOL_TOKEN` is configured.
+- Internal Agent tools reject callers outside the `honeydo.*` AgentPackage allowlist and duplicate idempotency keys.
 - Agent tools do not expose direct product-write tools or `action_plans.execute_confirmed`.
 - Settings Agent behavior updates keep `writeConfirmationRequired=true` and clamp unsafe dedupe thresholds.
 - Council skill settings only toggle skill enablement in the scaffold and do not grant Todo mutation capability.

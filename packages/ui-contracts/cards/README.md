@@ -1,4 +1,4 @@
-# PlanBee UI Card Contracts
+# Honeydo UI Card Contracts
 
 Agent-facing cards are persisted in `ChatMessage.payload` and rendered inline in the Agent/Council chat surfaces.
 

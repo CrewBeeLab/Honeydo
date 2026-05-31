@@ -3,12 +3,12 @@ import type { AgentRunRecord } from "../../product-store/product-store";
 export type AgentHarnessProvider = "waggle" | "mock";
 
 export interface AgentPackageRef {
-  id: "planbee.todo-manager" | "planbee.decision-council" | "planbee.docs-assistant" | "planbee.chat-assistant";
+  id: "honeydo.todo-manager" | "honeydo.decision-council" | "honeydo.docs-assistant" | "honeydo.chat-assistant";
   version: string;
 }
 
 export interface ProductAgentSessionRef {
-  productId: "planbee";
+  productId: "honeydo";
   productSessionId: string;
   workspaceId: string;
   actorUserId: string;
@@ -17,7 +17,7 @@ export interface ProductAgentSessionRef {
 }
 
 export interface CreateAgentRunInput {
-  productId: "planbee";
+  productId: "honeydo";
   productSessionId: string;
   workspaceId: string;
   actorUserId: string;

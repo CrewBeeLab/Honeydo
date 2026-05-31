@@ -22,13 +22,13 @@ export function AgentMessage({ role, children, timestamp, className }: AgentMess
           className={cn(
             "whitespace-pre-wrap text-[15px] leading-relaxed",
             isUser
-              ? "max-w-[min(680px,88%)] rounded-[var(--pb-radius-xl)] rounded-tr-sm border border-[var(--border-subtle)] bg-[var(--message-user-bg)] px-4 py-3 text-[var(--text-primary)] shadow-[var(--shadow-soft)]"
-              : "max-w-[720px] rounded-[var(--pb-radius-xl)] rounded-tl-sm border border-[var(--border-subtle)] bg-[var(--surface-1)] px-4 py-3 text-[var(--pb-text-secondary)] shadow-sm"
+              ? "max-w-[min(680px,88%)] rounded-[var(--honeydo-radius-xl)] rounded-tr-sm border border-[var(--border-subtle)] bg-[var(--message-user-bg)] px-4 py-3 text-[var(--text-primary)] shadow-[var(--shadow-soft)]"
+              : "max-w-[720px] rounded-[var(--honeydo-radius-xl)] rounded-tl-sm border border-[var(--border-subtle)] bg-[var(--surface-1)] px-4 py-3 text-[var(--honeydo-text-secondary)] shadow-sm"
           )}
         >
           {children}
         </div>
-        {timestamp && <span className="px-2 text-[11px] text-[var(--pb-text-muted)]">{timestamp}</span>}
+        {timestamp && <span className="px-2 text-[11px] text-[var(--honeydo-text-muted)]">{timestamp}</span>}
       </div>
       {isUser && <Avatar tone="user" />}
     </div>
@@ -38,7 +38,7 @@ export function AgentMessage({ role, children, timestamp, className }: AgentMess
 function Avatar({ tone }: { tone: "agent" | "user" }) {
   const Icon = tone === "agent" ? Bot : User
   return (
-    <div className={cn("mt-5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border", tone === "agent" ? "border-[var(--pb-border-subtle)] bg-[var(--surface-1)] text-[var(--pb-honey-text)]" : "border-[var(--border-subtle)] bg-[var(--surface-2)] text-[var(--text-secondary)]")}>
+    <div className={cn("mt-5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border", tone === "agent" ? "border-[var(--honeydo-border-subtle)] bg-[var(--surface-1)] text-[var(--honeydo-honey-text)]" : "border-[var(--border-subtle)] bg-[var(--surface-2)] text-[var(--text-secondary)]")}>
       <Icon size={15} />
     </div>
   )

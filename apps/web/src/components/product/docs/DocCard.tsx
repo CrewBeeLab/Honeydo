@@ -14,11 +14,11 @@ export function DocCard({ doc, selected, onSelect }: DocCardProps) {
   return (
     <div
       onClick={onSelect}
-      className={cn("pb-doc-item cursor-pointer", selected && "active")}
+      className={cn("honeydo-doc-item cursor-pointer", selected && "active")}
       data-active={selected}
     >
-      <div className={cn("font-medium text-sm mb-2 line-clamp-1", selected ? "text-[var(--pb-text-primary)]" : "text-[var(--pb-text-secondary)]")}>{doc.title}</div>
-      <div className="flex items-center gap-2 text-[10px] text-[var(--pb-text-muted)] uppercase tracking-wider">
+      <div className={cn("font-medium text-sm mb-2 line-clamp-1", selected ? "text-[var(--honeydo-text-primary)]" : "text-[var(--honeydo-text-secondary)]")}>{doc.title}</div>
+      <div className="flex items-center gap-2 text-[10px] text-[var(--honeydo-text-muted)] uppercase tracking-wider">
         <span className="truncate max-w-[80px]">{doc.source}</span>
         <span>•</span>
         <span>{doc.date}</span>

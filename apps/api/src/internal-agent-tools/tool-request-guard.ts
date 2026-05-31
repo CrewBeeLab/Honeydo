@@ -1,18 +1,18 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
-import type { PlanBeeProductStore } from "../product-store/product-store";
+import type { HoneydoProductStore } from "../product-store/product-store";
 import { apiError } from "../shared/errors";
 import { claimIdempotencyKey } from "../shared/idempotency";
 import { requireAgentToolAuth } from "./auth";
-import { assertPlanBeeAgent, getAgentToolContext } from "./tool-context";
+import { assertHoneydoAgent, getAgentToolContext } from "./tool-context";
 
-export function authorizeAgentToolRequest(productStore: PlanBeeProductStore, request: FastifyRequest, reply: FastifyReply): boolean {
+export function authorizeAgentToolRequest(productStore: HoneydoProductStore, request: FastifyRequest, reply: FastifyReply): boolean {
   if (!requireAgentToolAuth(request, reply)) {
     return false;
   }
 
   try {
     const context = getAgentToolContext(request);
-    assertPlanBeeAgent(context);
+    assertHoneydoAgent(context);
     if (!claimIdempotencyKey(productStore, context.idempotencyKey, { workspaceId: context.workspaceId, agentRunId: context.agentRunId, toolCallId: getToolCallId(request), actionPlanId: undefined })) {
       reply.status(409).send(apiError("IDEMPOTENCY_CONFLICT", "Duplicate idempotency key"));
       return false;

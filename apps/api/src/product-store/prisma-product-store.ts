@@ -1,23 +1,23 @@
 import { PrismaPg } from "@prisma/adapter-pg";
-import { Prisma, PrismaClient } from "@planbee/db";
-import type { AgentAction, AgentActionPlan, AgentActionPlanStatus, AdvisorSkill, ChatMessage, ChatRole, ChatSession, DuplicateMatch, MarkdownDocument, MarkdownDocumentSourceType, MessageType, TodoCreatedVia, TodoItem, TodoPriority, TodoStatus, AgentBehaviorConfig, PriorityConfig, TypeConfig } from "@planbee/shared";
+import { Prisma, PrismaClient } from "@honeydo/db";
+import type { AgentAction, AgentActionPlan, AgentActionPlanStatus, AdvisorSkill, ChatMessage, ChatRole, ChatSession, DuplicateMatch, MarkdownDocument, MarkdownDocumentSourceType, MessageType, TodoCreatedVia, TodoItem, TodoPriority, TodoStatus, AgentBehaviorConfig, PriorityConfig, TypeConfig } from "@honeydo/shared";
 import type { DedupeCandidateInput, DedupeOptions } from "../domain/dedupe.service";
 import { buildTodoEmbeddingText, generateTodoEmbedding, toPgVectorLiteral } from "../domain/embedding.service";
 import { createDefaultAgentBehavior, createDefaultCouncilSkills, createDefaultPriorities, createDefaultTypes } from "../modules/settings/settings-state";
-import type { AgentRunEventRecord, AgentRunRecord, AgentToolCallRecord, AuditEventRecord, DedupeFeedbackRecord, IdempotencyKeyRecord, PlanBeeProductStore } from "./product-store";
+import type { AgentRunEventRecord, AgentRunRecord, AgentToolCallRecord, AuditEventRecord, DedupeFeedbackRecord, IdempotencyKeyRecord, HoneydoProductStore } from "./product-store";
 
-const DEFAULT_DATABASE_URL = "postgresql://planbee:planbee@localhost:15432/planbee";
+const DEFAULT_DATABASE_URL = "postgresql://honeydo:honeydo@localhost:15432/honeydo";
 
 type PrismaWriter = Pick<PrismaClient, "$executeRawUnsafe" | "$queryRawUnsafe" | "advisorSkill" | "agentAction" | "agentActionPlan" | "agentBehaviorConfig" | "agentRun" | "agentRunEvent" | "agentToolCall" | "auditLog" | "chatMessage" | "chatSession" | "dedupeMatch" | "documentTodoLink" | "idempotencyKey" | "markdownDocument" | "priorityConfig" | "todoItem" | "typeConfig">;
 type PersistKind = "todo" | "doc" | "actionPlan" | "chatSession" | "chatMessage" | "skill" | "priority" | "type" | "agentBehavior" | "auditLog" | "dedupeFeedback" | "agentRun" | "agentRunEvent" | "agentToolCall" | "idempotencyKey";
 
-interface PrismaBackedStore extends PlanBeeProductStore {
+interface PrismaBackedStore extends HoneydoProductStore {
   flush: () => Promise<void>;
   transaction: <T>(work: () => T | Promise<T>) => Promise<T>;
   close: () => Promise<void>;
 }
 
-export async function createPrismaProductStore(databaseUrl = requireDatabaseUrl()): Promise<PlanBeeProductStore> {
+export async function createPrismaProductStore(databaseUrl = requireDatabaseUrl()): Promise<HoneydoProductStore> {
   const adapter = new PrismaPg(databaseUrl);
   const prisma = new PrismaClient({ adapter });
   await seedPrismaDefaults(prisma);
@@ -512,7 +512,7 @@ interface SemanticDuplicateRow {
   similarity: number | string | Prisma.Decimal;
 }
 
-async function findSemanticTodoDuplicates(writer: PrismaWriter, store: PlanBeeProductStore, candidate: DedupeCandidateInput, options: DedupeOptions = {}): Promise<DuplicateMatch[]> {
+async function findSemanticTodoDuplicates(writer: PrismaWriter, store: HoneydoProductStore, candidate: DedupeCandidateInput, options: DedupeOptions = {}): Promise<DuplicateMatch[]> {
   const embeddingText = buildTodoEmbeddingText(candidate).trim();
   if (!embeddingText) return [];
 

@@ -1,4 +1,4 @@
-import type { ChatMessage, ChatSession } from "@planbee/shared";
+import type { ChatMessage, ChatSession } from "@honeydo/shared";
 import type { RepositoryListResult, RepositoryPage, RepositoryWriteContext, WorkspaceScope } from "./common";
 
 export interface ChatSessionQuery extends WorkspaceScope, RepositoryPage {

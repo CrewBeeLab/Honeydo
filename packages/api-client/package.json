@@ -1,5 +1,5 @@
 {
-  "name": "@planbee/api-client",
+  "name": "@honeydo/api-client",
   "private": true,
   "type": "module",
   "main": "src/index.ts",

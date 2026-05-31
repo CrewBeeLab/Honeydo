@@ -1,14 +1,14 @@
 import type { FastifyInstance, FastifyReply } from "fastify";
-import type { TodoItem, TodoPriority, TodoStatus } from "@planbee/shared";
+import type { TodoItem, TodoPriority, TodoStatus } from "@honeydo/shared";
 import { appendAuditEvent } from "../../domain/audit.service";
 import { linkDocToTodo, unlinkDocFromTodo } from "../../domain/doc-link.service";
-import type { PlanBeeProductStore } from "../../product-store/product-store";
+import type { HoneydoProductStore } from "../../product-store/product-store";
 import { apiError } from "../../shared/errors";
 import { createTodoId } from "../../shared/ids";
 import { getWorkspaceId } from "../../shared/request-context";
 import { nowIso } from "../../shared/time";
 
-export function registerTodosRoutes(app: FastifyInstance, productStore: PlanBeeProductStore): void {
+export function registerTodosRoutes(app: FastifyInstance, productStore: HoneydoProductStore): void {
   app.get("/", async (request) => {
     const query = request.query as { search?: string; status?: string; priority?: string; type?: string; createdVia?: string; dueFrom?: string; dueTo?: string; limit?: string; cursor?: string; sort?: string; order?: string };
     const workspaceId = getWorkspaceId(request);
@@ -203,7 +203,7 @@ function paginate<T extends { id: string }>(items: T[], limitValue: string | und
   return { items: pageItems, nextCursor: nextItem?.id };
 }
 
-function updateTodoStatus(productStore: PlanBeeProductStore, workspaceId: string, todoId: string, status: TodoStatus, reply: FastifyReply): TodoItem | undefined {
+function updateTodoStatus(productStore: HoneydoProductStore, workspaceId: string, todoId: string, status: TodoStatus, reply: FastifyReply): TodoItem | undefined {
   const todo = productStore.todos.get(todoId);
   if (!todo || todo.deletedAt || todo.workspaceId !== workspaceId) {
     reply.status(404).send(apiError("TODO_NOT_FOUND", "Todo not found"));

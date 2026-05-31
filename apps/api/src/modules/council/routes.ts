@@ -1,10 +1,10 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
-import type { AdvisorSkill } from "@planbee/shared";
-import type { PlanBeeProductStore } from "../../product-store/product-store";
+import type { AdvisorSkill } from "@honeydo/shared";
+import type { HoneydoProductStore } from "../../product-store/product-store";
 import { getWorkspaceId } from "../../shared/request-context";
 import { appendChatMessage, createChatSession, ensureChatSession, listChatSessionMessages } from "../chat/chat-session-store";
 
-export function registerCouncilRoutes(app: FastifyInstance, productStore: PlanBeeProductStore): void {
+export function registerCouncilRoutes(app: FastifyInstance, productStore: HoneydoProductStore): void {
   app.get("/skills", async () => {
     return { items: Array.from(productStore.skills.values()).filter((skill) => skill.enabled) };
   });
@@ -32,7 +32,7 @@ export function registerCouncilRoutes(app: FastifyInstance, productStore: PlanBe
   });
 }
 
-function createCouncilSkillResponse(productStore: PlanBeeProductStore, workspaceId: string, sessionId: string, request: FastifyRequest): Record<string, unknown> {
+function createCouncilSkillResponse(productStore: HoneydoProductStore, workspaceId: string, sessionId: string, request: FastifyRequest): Record<string, unknown> {
   const body = request.body as { message?: string; skillId?: string };
   const skill = body.skillId ? productStore.skills.get(body.skillId) : undefined;
   const message = body.message?.trim() ?? "";

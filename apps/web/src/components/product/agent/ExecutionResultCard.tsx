@@ -23,15 +23,15 @@ export function ExecutionResultCard({ plan, skippedDuplicates = [], onViewTodos,
   const hasFailures = failedActions.length > 0 || plan.status === "failed"
 
   return (
-    <div className="pb-agent-card w-full max-w-[var(--content-max-sm)] p-5">
-      <div className="pb-agent-kicker mb-4">
-        <div className="pb-agent-core-icon" />
+    <div className="honeydo-agent-card w-full max-w-[var(--content-max-sm)] p-5">
+      <div className="honeydo-agent-kicker mb-4">
+        <div className="honeydo-agent-core-icon" />
         <span>Execution Result</span>
       </div>
 
       <div className="mb-4 flex items-start justify-between gap-4">
         <div>
-          <h3 className="pb-title text-base">{hasFailures ? "执行完成，但存在失败项" : "已完成执行"}</h3>
+          <h3 className="honeydo-title text-base">{hasFailures ? "执行完成，但存在失败项" : "已完成执行"}</h3>
           <p className="mt-1 text-xs text-[var(--text-muted)]">成功、跳过和失败项分开展示；所有写入均发生在确认之后。</p>
         </div>
         <Badge variant={hasFailures ? "warning" : "success"}>{plan.status}</Badge>
@@ -61,7 +61,7 @@ export function ExecutionResultCard({ plan, skippedDuplicates = [], onViewTodos,
         )}
       </div>
 
-      <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-[var(--pb-border-subtle)] pt-4">
+      <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-[var(--honeydo-border-subtle)] pt-4">
         <Button variant="secondary" size="sm" onClick={onViewTodos}><ListTodo size={14} /> 查看 Todo List</Button>
         <Button variant="ghost" size="sm" disabled={!onSaveToDoc || isSavingDoc || Boolean(savedDocTitle)} onClick={onSaveToDoc}><FileText size={14} /> {isSavingDoc ? "Saving" : savedDocTitle ? "Saved to Docs" : "Save Agent Summary"}</Button>
         {hasFailures && <Button variant="ghost" size="sm" disabled={!onRetry} onClick={onRetry}>Retry from original request</Button>}

@@ -1,4 +1,4 @@
-import type { MarkdownDocument } from "@planbee/shared";
+import type { MarkdownDocument } from "@honeydo/shared";
 import type { RepositoryListResult, RepositoryPage, RepositoryWriteContext, WorkspaceScope } from "./common";
 
 export interface DocListQuery extends WorkspaceScope, RepositoryPage {

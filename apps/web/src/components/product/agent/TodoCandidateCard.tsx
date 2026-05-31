@@ -26,9 +26,9 @@ export function TodoCandidateCard({ candidates, duplicates, isApplying = false, 
   if (candidates.length === 0) return null
 
   return (
-    <div className="pb-agent-card w-full max-w-[var(--content-max-sm)] p-5">
-      <div className="pb-agent-kicker mb-4">
-        <div className="pb-agent-core-icon" />
+    <div className="honeydo-agent-card w-full max-w-[var(--content-max-sm)] p-5">
+      <div className="honeydo-agent-kicker mb-4">
+        <div className="honeydo-agent-core-icon" />
         <span>Candidate Todos</span>
       </div>
       <div className="space-y-3">
@@ -50,7 +50,7 @@ export function TodoCandidateCard({ candidates, duplicates, isApplying = false, 
                 </label>
                 <label className="space-y-1">
                   <span className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-tertiary)]">Priority</span>
-                  <select value={toPriorityValue(candidate.priorityGuess?.code)} onChange={(event) => onCandidateChange?.(candidate.id, { priorityCode: event.target.value as CandidateDraftPatch["priorityCode"] })} disabled={!onCandidateChange || isApplying} className="pb-filter-select h-9">
+                  <select value={toPriorityValue(candidate.priorityGuess?.code)} onChange={(event) => onCandidateChange?.(candidate.id, { priorityCode: event.target.value as CandidateDraftPatch["priorityCode"] })} disabled={!onCandidateChange || isApplying} className="honeydo-filter-select h-9">
                     <option value="P1">P1</option>
                     <option value="P2">P2</option>
                     <option value="P3">P3</option>

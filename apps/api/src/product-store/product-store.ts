@@ -1,4 +1,4 @@
-import type { AgentActionPlan, AdvisorSkill, ChatMessage, ChatSession, MarkdownDocument, TodoItem, PriorityConfig, TypeConfig, AgentBehaviorConfig, DuplicateMatch } from "@planbee/shared";
+import type { AgentActionPlan, AdvisorSkill, ChatMessage, ChatSession, MarkdownDocument, TodoItem, PriorityConfig, TypeConfig, AgentBehaviorConfig, DuplicateMatch } from "@honeydo/shared";
 import type { DedupeCandidateInput, DedupeOptions } from "../domain/dedupe.service";
 
 export interface AuditEventRecord {
@@ -85,7 +85,7 @@ export interface IdempotencyKeyRecord {
   expiresAt?: string;
 }
 
-export interface PlanBeeProductStore {
+export interface HoneydoProductStore {
   todos: Map<string, TodoItem>;
   docs: Map<string, MarkdownDocument>;
   actionPlans: Map<string, AgentActionPlan>;

@@ -1,4 +1,4 @@
-import type { TodoItem, TodoStatus } from "@planbee/shared";
+import type { TodoItem, TodoStatus } from "@honeydo/shared";
 import type { RepositoryListResult, RepositoryPage, RepositoryWriteContext, WorkspaceScope } from "./common";
 
 export interface TodoListQuery extends WorkspaceScope, RepositoryPage {

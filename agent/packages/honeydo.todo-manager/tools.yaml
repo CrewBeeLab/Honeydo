@@ -1,0 +1,54 @@
+schema: cap.tools.v0.2
+
+tools:
+  - name: honeydo.todos.search
+    title: Search Todos
+    description: Search existing Todo items in the current workspace.
+    source: product_integration
+    operation: read
+    risk: low
+    effect: read
+  - name: honeydo.todos.get
+    title: Get Todo
+    description: Read one existing Todo item by id.
+    source: product_integration
+    operation: read
+    risk: low
+    effect: read
+  - name: honeydo.settings.get_taxonomy
+    title: Get Taxonomy
+    description: Read workspace priority/type taxonomy and Agent behavior settings.
+    source: product_integration
+    operation: read
+    risk: low
+    effect: read
+  - name: honeydo.todos.build_candidate
+    title: Build Todo Candidate
+    description: Convert user text into an editable Todo candidate.
+    source: product_integration
+    operation: propose
+    risk: low
+    effect: propose
+  - name: honeydo.dedupe.check
+    title: Check Duplicates
+    description: Check Todo candidate similarity before write proposals.
+    source: product_integration
+    operation: read
+    risk: low
+    effect: read
+  - name: honeydo.action_plans.create
+    title: Create Action Plan
+    description: Create a pending BusinessEffectProposal for user confirmation.
+    source: product_integration
+    operation: write
+    risk: medium
+    effect: business_effect_proposal
+    requires_confirmation: true
+    idempotency_required: true
+  - name: honeydo.docs.draft_from_chat
+    title: Draft Markdown From Chat
+    description: Draft non-persisted Markdown from chat context.
+    source: product_integration
+    operation: draft
+    risk: low
+    effect: draft

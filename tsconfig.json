@@ -13,28 +13,28 @@
     "moduleDetection": "force",
     "allowJs": false,
     "paths": {
-      "@planbee/shared": [
+      "@honeydo/shared": [
         "./packages/shared/src/index.ts"
       ],
-      "@planbee/shared/*": [
+      "@honeydo/shared/*": [
         "./packages/shared/src/*"
       ],
-      "@planbee/policy-contracts": [
+      "@honeydo/policy-contracts": [
         "./packages/policy-contracts/src/index.ts"
       ],
-      "@planbee/policy-contracts/*": [
+      "@honeydo/policy-contracts/*": [
         "./packages/policy-contracts/src/*"
       ],
-      "@planbee/repositories": [
+      "@honeydo/repositories": [
         "./packages/repositories/src/index.ts"
       ],
-      "@planbee/repositories/*": [
+      "@honeydo/repositories/*": [
         "./packages/repositories/src/*"
       ],
-      "@planbee/db": [
+      "@honeydo/db": [
         "./packages/db/src/index.ts"
       ],
-      "@planbee/db/*": [
+      "@honeydo/db/*": [
         "./packages/db/src/*"
       ]
     },

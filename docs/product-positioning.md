@@ -20,10 +20,6 @@ Names and UI forms are treated as instruments. Candidates, duplicate reviews, co
 
 把事情变成要做、能做、会完成的事。
 
-## Implementation compatibility note
-
-The product-facing brand is **Honeydo**. During the rename window, internal compatibility identifiers may still use the legacy `planbee` namespace: npm package scope `@planbee/*`, CAP ids such as `planbee.todo-manager`, environment variables like `PLANBEE_AGENT_TOOL_TOKEN`, chart paths, and default local database names. These are protocol/compatibility ids, not user-facing product positioning.
-
 ## Product category
 
 - Agent Todo Workbench

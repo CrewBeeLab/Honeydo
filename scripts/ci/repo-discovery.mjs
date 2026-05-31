@@ -26,7 +26,7 @@ const discovery = {
     worker: exists("apps/worker") ? "apps/worker" : null,
   },
   packages: packagePackages.map((file) => file.replace(/\/package\.json$/, "")),
-  productIntegration: exists("agent/product-integrations/planbee/product-integration.yaml") ? "agent/product-integrations/planbee" : null,
+  productIntegration: exists("agent/product-integrations/honeydo/product-integration.yaml") ? "agent/product-integrations/honeydo" : null,
   agentPackages: await walkFiles("agent/packages", (filePath) => filePath.endsWith("package.yaml")),
   db: {
     tool: exists("packages/db/prisma/schema.prisma") ? "prisma" : "none-detected",
@@ -38,7 +38,7 @@ const discovery = {
   },
   deployment: {
     dockerCompose: exists("docker-compose.yml") ? "docker-compose.yml" : null,
-    helmChart: exists("charts/planbee/Chart.yaml") ? "charts/planbee" : null,
+    helmChart: exists("charts/honeydo/Chart.yaml") ? "charts/honeydo" : null,
     dockerfiles: await walkFiles(".", (filePath) => filePath.endsWith("Dockerfile") || filePath.includes("Dockerfile.")),
   },
   existingScripts: rootPackage.scripts ?? {},

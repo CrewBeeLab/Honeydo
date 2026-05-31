@@ -2,13 +2,13 @@ services:
   postgres:
     image: pgvector/pgvector:pg18
     environment:
-      POSTGRES_USER: planbee
-      POSTGRES_PASSWORD: planbee
-      POSTGRES_DB: planbee
+      POSTGRES_USER: honeydo
+      POSTGRES_PASSWORD: honeydo
+      POSTGRES_DB: honeydo
     ports:
       - "15432:5432"
     volumes:
-      - planbee_postgres:/var/lib/postgresql
+      - honeydo_postgres:/var/lib/postgresql
 
   redis:
     image: redis:8
@@ -16,4 +16,4 @@ services:
       - "6379:6379"
 
 volumes:
-  planbee_postgres:
+  honeydo_postgres:

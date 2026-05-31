@@ -1,5 +1,5 @@
-import type { AdvisorSkill, AgentBehaviorConfig, PriorityConfig, TodoItem, TypeConfig } from "@planbee/shared";
-import type { PlanBeeProductStore } from "../../product-store/product-store";
+import type { AdvisorSkill, AgentBehaviorConfig, PriorityConfig, TodoItem, TypeConfig } from "@honeydo/shared";
+import type { HoneydoProductStore } from "../../product-store/product-store";
 import { createTimestampedId } from "../../shared/ids";
 
 export type AgentBehaviorSettings = AgentBehaviorConfig;
@@ -106,13 +106,13 @@ let agentBehavior: AgentBehaviorSettings = {
   deleteSecondConfirm: true,
 };
 
-export function seedDefaultSettings(store: PlanBeeProductStore, workspaceId = "default"): void {
+export function seedDefaultSettings(store: HoneydoProductStore, workspaceId = "default"): void {
   if (store.priorities.size === 0) for (const priority of createDefaultPriorities()) store.priorities.set(priority.code, priority);
   if (store.types.size === 0) for (const type of createDefaultTypes()) store.types.set(type.id, type);
   if (!store.agentBehavior.has(workspaceId)) store.agentBehavior.set(workspaceId, createDefaultAgentBehavior(workspaceId));
 }
 
-export function readSettingsStateFromStore(store: PlanBeeProductStore, workspaceId = "default"): { priorities: PriorityConfig[]; types: TypeConfig[]; agentBehavior: AgentBehaviorSettings } {
+export function readSettingsStateFromStore(store: HoneydoProductStore, workspaceId = "default"): { priorities: PriorityConfig[]; types: TypeConfig[]; agentBehavior: AgentBehaviorSettings } {
   seedDefaultSettings(store, workspaceId);
   return {
     priorities: Array.from(store.priorities.values()).sort((a, b) => a.rank - b.rank),
@@ -121,7 +121,7 @@ export function readSettingsStateFromStore(store: PlanBeeProductStore, workspace
   };
 }
 
-export function replacePrioritiesInStore(store: PlanBeeProductStore, nextPriorities: PriorityConfig[] | undefined): PriorityConfig[] {
+export function replacePrioritiesInStore(store: HoneydoProductStore, nextPriorities: PriorityConfig[] | undefined): PriorityConfig[] {
   seedDefaultSettings(store);
   if (Array.isArray(nextPriorities) && nextPriorities.length > 0) {
     store.priorities.clear();
@@ -130,14 +130,14 @@ export function replacePrioritiesInStore(store: PlanBeeProductStore, nextPriorit
   return Array.from(store.priorities.values()).sort((a, b) => a.rank - b.rank);
 }
 
-export function createTypeConfigInStore(store: PlanBeeProductStore, input: Partial<TypeConfig>): TypeConfig {
+export function createTypeConfigInStore(store: HoneydoProductStore, input: Partial<TypeConfig>): TypeConfig {
   seedDefaultSettings(store);
   const type: TypeConfig = { id: input.id ?? createTimestampedId("type"), name: input.name?.trim() ?? "", sortOrder: input.sortOrder ?? store.types.size + 1, description: input.description };
   store.types.set(type.id, type);
   return type;
 }
 
-export function updateTypeConfigInStore(store: PlanBeeProductStore, typeId: string, input: Partial<TypeConfig>): TypeConfig | undefined {
+export function updateTypeConfigInStore(store: HoneydoProductStore, typeId: string, input: Partial<TypeConfig>): TypeConfig | undefined {
   seedDefaultSettings(store);
   const type = store.types.get(typeId);
   if (!type) return undefined;
@@ -146,7 +146,7 @@ export function updateTypeConfigInStore(store: PlanBeeProductStore, typeId: stri
   return updated;
 }
 
-export function deleteUnusedTypeConfigInStore(store: PlanBeeProductStore, typeId: string, todos: Iterable<TodoItem>): { status: "deleted"; type: TypeConfig } | { status: "not_found" } | { status: "in_use" } {
+export function deleteUnusedTypeConfigInStore(store: HoneydoProductStore, typeId: string, todos: Iterable<TodoItem>): { status: "deleted"; type: TypeConfig } | { status: "not_found" } | { status: "in_use" } {
   seedDefaultSettings(store);
   const type = store.types.get(typeId);
   if (!type) return { status: "not_found" };
@@ -156,12 +156,12 @@ export function deleteUnusedTypeConfigInStore(store: PlanBeeProductStore, typeId
   return { status: "deleted", type };
 }
 
-export function readAgentBehaviorSettingsFromStore(store: PlanBeeProductStore, workspaceId = "default"): AgentBehaviorSettings {
+export function readAgentBehaviorSettingsFromStore(store: HoneydoProductStore, workspaceId = "default"): AgentBehaviorSettings {
   seedDefaultSettings(store, workspaceId);
   return store.agentBehavior.get(workspaceId) ?? createDefaultAgentBehavior(workspaceId);
 }
 
-export function updateAgentBehaviorSettingsInStore(store: PlanBeeProductStore, input: AgentBehaviorSettingsInput, workspaceId = "default"): AgentBehaviorSettings {
+export function updateAgentBehaviorSettingsInStore(store: HoneydoProductStore, input: AgentBehaviorSettingsInput, workspaceId = "default"): AgentBehaviorSettings {
   const current = readAgentBehaviorSettingsFromStore(store, workspaceId);
   const updated = mergeAgentBehaviorSettings(input, current);
   store.agentBehavior.set(workspaceId, updated);

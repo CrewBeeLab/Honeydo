@@ -1,17 +1,17 @@
 import type { FastifyInstance } from "fastify";
-import { PLANBEE_AGENT_PACKAGE_IDS, PLANBEE_AGENT_TOOL_NAMES, PLANBEE_CAP_TOOL_ALIASES } from "../../internal-agent-tools/tool-names";
+import { HONEYDO_AGENT_PACKAGE_IDS, HONEYDO_AGENT_TOOL_NAMES, HONEYDO_CAP_TOOL_ALIASES } from "../../internal-agent-tools/tool-names";
 import { listReceivedWaggleEvents } from "../waggle-callbacks/routes";
-import type { PlanBeeProductStore } from "../../product-store/product-store";
+import type { HoneydoProductStore } from "../../product-store/product-store";
 import { apiError } from "../../shared/errors";
 
-export function registerDevRoutes(app: FastifyInstance, productStore: PlanBeeProductStore): void {
+export function registerDevRoutes(app: FastifyInstance, productStore: HoneydoProductStore): void {
   app.addHook("preHandler", async (request, reply) => {
-    if (process.env.NODE_ENV === "production" && process.env.PLANBEE_DEV_MODE !== "true") {
+    if (process.env.NODE_ENV === "production" && process.env.HONEYDO_DEV_MODE !== "true") {
       reply.status(404).send(apiError("DEV_MODE_DISABLED", "Developer API is disabled"));
       return reply;
     }
 
-    const expectedToken = process.env.PLANBEE_DEV_TOKEN;
+    const expectedToken = process.env.HONEYDO_DEV_TOKEN;
     if (!expectedToken) return;
     const authorizationHeader = request.headers.authorization;
     const authorization = Array.isArray(authorizationHeader) ? authorizationHeader[0] : authorizationHeader ?? "";
@@ -22,11 +22,11 @@ export function registerDevRoutes(app: FastifyInstance, productStore: PlanBeePro
     }
   });
 
-  app.get("/product-integration/planbee", async () => {
+  app.get("/product-integration/honeydo", async () => {
     return {
-      id: "planbee",
-      packagePaths: PLANBEE_AGENT_PACKAGE_IDS.map((id) => `agent/packages/${id}/package.yaml`),
-      productIntegrationPath: "agent/product-integrations/planbee/product-integration.yaml",
+      id: "honeydo",
+      packagePaths: HONEYDO_AGENT_PACKAGE_IDS.map((id) => `agent/packages/${id}/package.yaml`),
+      productIntegrationPath: "agent/product-integrations/honeydo/product-integration.yaml",
       capSchemaVersion: "0.2",
       waggleManifestTarget: "waggle.agent-manifest/v0.6",
       promptVisibility: "redacted",
@@ -35,17 +35,17 @@ export function registerDevRoutes(app: FastifyInstance, productStore: PlanBeePro
 
   app.get("/agent-packages", async () => {
     return {
-      items: PLANBEE_AGENT_PACKAGE_IDS.map((id) => ({
+      items: HONEYDO_AGENT_PACKAGE_IDS.map((id) => ({
         id,
         packagePath: `agent/packages/${id}/package.yaml`,
-        productIntegrationId: "planbee",
+        productIntegrationId: "honeydo",
         promptVisibility: "redacted",
       })),
     };
   });
 
   app.get("/tools", async () => {
-    return { items: PLANBEE_CAP_TOOL_ALIASES, providerTools: PLANBEE_AGENT_TOOL_NAMES };
+    return { items: HONEYDO_CAP_TOOL_ALIASES, providerTools: HONEYDO_AGENT_TOOL_NAMES };
   });
 
   app.get("/runs", async () => {

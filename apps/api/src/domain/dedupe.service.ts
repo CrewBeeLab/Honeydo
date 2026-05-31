@@ -1,5 +1,5 @@
-import type { DuplicateMatch } from "@planbee/shared";
-import type { PlanBeeProductStore } from "../product-store/product-store";
+import type { DuplicateMatch } from "@honeydo/shared";
+import type { HoneydoProductStore } from "../product-store/product-store";
 
 export interface DedupeCandidateInput {
   title?: string;
@@ -27,7 +27,7 @@ const TYPE_PRIORITY_WEIGHT = 0.1;
 const SOURCE_WEIGHT = 0.05;
 const LINK_WEIGHT = 0.05;
 
-export function findTodoDuplicateMatches(productStore: PlanBeeProductStore, candidate: DedupeCandidateInput, options: DedupeOptions = {}): DuplicateMatch[] {
+export function findTodoDuplicateMatches(productStore: HoneydoProductStore, candidate: DedupeCandidateInput, options: DedupeOptions = {}): DuplicateMatch[] {
   const title = candidate.title?.trim() ?? "";
   if (!title) return [];
 
@@ -54,7 +54,7 @@ export function findTodoDuplicateMatches(productStore: PlanBeeProductStore, cand
     }));
 }
 
-export async function findTodoDuplicateMatchesWithSemanticFallback(productStore: PlanBeeProductStore, candidate: DedupeCandidateInput, options: DedupeOptions = {}): Promise<DuplicateMatch[]> {
+export async function findTodoDuplicateMatchesWithSemanticFallback(productStore: HoneydoProductStore, candidate: DedupeCandidateInput, options: DedupeOptions = {}): Promise<DuplicateMatch[]> {
   if (!productStore.findSemanticTodoDuplicates) return findTodoDuplicateMatches(productStore, candidate, options);
 
   try {

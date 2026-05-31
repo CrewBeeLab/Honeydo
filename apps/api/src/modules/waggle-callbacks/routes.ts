@@ -1,11 +1,11 @@
 import type { FastifyInstance } from "fastify";
-import type { PlanBeeProductStore } from "../../product-store/product-store";
+import type { HoneydoProductStore } from "../../product-store/product-store";
 import { createTimestampedId } from "../../shared/ids";
 import { nowIso } from "../../shared/time";
 
 const receivedWaggleEvents: Array<Record<string, unknown>> = [];
 
-export function registerWaggleCallbacksRoutes(app: FastifyInstance, productStore: PlanBeeProductStore): void {
+export function registerWaggleCallbacksRoutes(app: FastifyInstance, productStore: HoneydoProductStore): void {
   app.post("/runs/:runId/events", async (request, reply) => {
     const { runId } = request.params as { runId: string };
     const event = {
@@ -36,7 +36,7 @@ export function listReceivedWaggleEvents(): Array<Record<string, unknown>> {
   return [...receivedWaggleEvents];
 }
 
-function persistWaggleEvent(productStore: PlanBeeProductStore, runId: string, event: Record<string, unknown>): void {
+function persistWaggleEvent(productStore: HoneydoProductStore, runId: string, event: Record<string, unknown>): void {
   const run = findAgentRun(productStore, runId);
   if (!run) return;
   const eventType = typeof event.type === "string" ? event.type : typeof event.eventType === "string" ? event.eventType : "waggle.event";
@@ -53,7 +53,7 @@ function persistWaggleEvent(productStore: PlanBeeProductStore, runId: string, ev
   if (status) productStore.agentRuns.set(run.id, { ...run, status, completedAt: status === "completed" || status === "failed" || status === "cancelled" ? nowIso() : run.completedAt, error: getError(event.payload) ?? run.error });
 }
 
-function findAgentRun(productStore: PlanBeeProductStore, runId: string) {
+function findAgentRun(productStore: HoneydoProductStore, runId: string) {
   return Array.from(productStore.agentRuns.values()).find((run) => run.id === runId || run.waggleRunId === runId);
 }
 

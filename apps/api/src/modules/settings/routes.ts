@@ -1,12 +1,12 @@
 import type { FastifyInstance } from "fastify";
-import type { AdvisorSkill, PriorityConfig, TypeConfig } from "@planbee/shared";
-import type { PlanBeeProductStore } from "../../product-store/product-store";
+import type { AdvisorSkill, PriorityConfig, TypeConfig } from "@honeydo/shared";
+import type { HoneydoProductStore } from "../../product-store/product-store";
 import { apiError } from "../../shared/errors";
 import { createTimestampedId } from "../../shared/ids";
 import { createTypeConfigInStore, deleteUnusedTypeConfigInStore, readAgentBehaviorSettingsFromStore, readSettingsStateFromStore, replacePrioritiesInStore, updateAgentBehaviorSettingsInStore, updateTypeConfigInStore, type AgentBehaviorSettingsInput } from "./settings-state";
 import { getWorkspaceId } from "../../shared/request-context";
 
-export function registerSettingsRoutes(app: FastifyInstance, productStore: PlanBeeProductStore): void {
+export function registerSettingsRoutes(app: FastifyInstance, productStore: HoneydoProductStore): void {
   app.get("/", async (request) => {
     return readSettingsStateFromStore(productStore, getWorkspaceId(request));
   });

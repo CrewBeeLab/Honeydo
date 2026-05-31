@@ -1,4 +1,4 @@
-const PLANBEE_WORKER_QUEUE_NAMES = [
+const HONEYDO_WORKER_QUEUE_NAMES = [
   "embedding.generate",
   "dedupe.batch_check",
   "doc.summarize",
@@ -8,12 +8,12 @@ const PLANBEE_WORKER_QUEUE_NAMES = [
   "object_export",
 ] as const;
 
-export type PlanBeeWorkerQueueName = (typeof PLANBEE_WORKER_QUEUE_NAMES)[number];
+export type HoneydoWorkerQueueName = (typeof HONEYDO_WORKER_QUEUE_NAMES)[number];
 
-export function listPlannedQueues(): readonly PlanBeeWorkerQueueName[] {
-  return PLANBEE_WORKER_QUEUE_NAMES;
+export function listPlannedQueues(): readonly HoneydoWorkerQueueName[] {
+  return HONEYDO_WORKER_QUEUE_NAMES;
 }
 
 if (process.env.NODE_ENV !== "test") {
-  console.log("PlanBee worker scaffold ready", { plannedQueues: PLANBEE_WORKER_QUEUE_NAMES });
+  console.log("Honeydo worker scaffold ready", { plannedQueues: HONEYDO_WORKER_QUEUE_NAMES });
 }

@@ -7,8 +7,8 @@
     "noEmit": true,
     "paths": {
       "@/*": ["./src/*"],
-      "@planbee/shared": ["../../packages/shared/src/index.ts"],
-      "@planbee/shared/*": ["../../packages/shared/src/*"]
+      "@honeydo/shared": ["../../packages/shared/src/index.ts"],
+      "@honeydo/shared/*": ["../../packages/shared/src/*"]
     }
   },
   "include": ["src", "vite.config.ts"]

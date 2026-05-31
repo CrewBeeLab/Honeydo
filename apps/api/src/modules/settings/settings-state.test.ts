@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import type { TodoItem } from "@planbee/shared";
+import type { TodoItem } from "@honeydo/shared";
 import { createInMemoryProductStore } from "../../product-store/in-memory-product-store";
 import { deleteUnusedTypeConfig, deleteUnusedTypeConfigInStore, readAgentBehaviorSettings, readAgentBehaviorSettingsFromStore, readSettingsState, readSettingsStateFromStore, replacePriorities, replacePrioritiesInStore, updateAgentBehaviorSettings, updateAgentBehaviorSettingsInStore } from "./settings-state";
 

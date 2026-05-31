@@ -1,5 +1,5 @@
 // Public contract barrel. Domain files hold the conceptual boundaries; this
-// file keeps the package surface stable for existing @planbee/shared imports.
+// file keeps the @honeydo/shared package surface explicit.
 export * from "./todo";
 export * from "./todo-intake";
 export * from "./agent-action-plan";

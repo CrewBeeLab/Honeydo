@@ -1,8 +1,8 @@
-import type { TodoItem, TodoPriority, TodoStatus } from "@planbee/shared";
-import type { PlanBeeProductStore } from "../../product-store/product-store";
+import type { TodoItem, TodoPriority, TodoStatus } from "@honeydo/shared";
+import type { HoneydoProductStore } from "../../product-store/product-store";
 import { extractTodoPriority } from "./todo-message-parsers";
 
-export function createReadOnlyTodoQueryResponse(productStore: PlanBeeProductStore, workspaceIdOrMessage: string, maybeMessage?: string): { reply: string; todos: TodoItem[] } | undefined {
+export function createReadOnlyTodoQueryResponse(productStore: HoneydoProductStore, workspaceIdOrMessage: string, maybeMessage?: string): { reply: string; todos: TodoItem[] } | undefined {
   const workspaceId = maybeMessage === undefined ? "default" : workspaceIdOrMessage;
   const message = maybeMessage ?? workspaceIdOrMessage;
   if (!isReadOnlyTodoQuery(message)) return undefined;

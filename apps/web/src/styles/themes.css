@@ -1,108 +1,108 @@
-﻿@layer base {
+@layer base {
   :root,
   :root[data-theme="dark"],
   [data-theme="dark"],
-  :root[data-theme="planbee-dark"],
-  [data-theme="planbee-dark"] {
+  :root[data-theme="honeydo-dark"],
+  [data-theme="honeydo-dark"] {
     color-scheme: dark;
 
     /* App foundation */
-    --bg-app: var(--pb-bg-app);
-    --bg-sidebar: var(--pb-bg-sidebar);
-    --bg-topbar: var(--pb-bg-topbar);
-    --bg-workbench: var(--pb-bg-canvas);
+    --bg-app: var(--honeydo-bg-app);
+    --bg-sidebar: var(--honeydo-bg-sidebar);
+    --bg-topbar: var(--honeydo-bg-topbar);
+    --bg-workbench: var(--honeydo-bg-canvas);
 
     /* Panels */
-    --panel-sidebar: var(--pb-bg-sidebar);
+    --panel-sidebar: var(--honeydo-bg-sidebar);
     --panel-docs-list: rgba(0, 0, 0, 0.2);
-    --panel-topbar: var(--pb-bg-topbar);
-    --panel-bottom: var(--pb-bg-app);
+    --panel-topbar: var(--honeydo-bg-topbar);
+    --panel-bottom: var(--honeydo-bg-app);
 
     /* Surfaces */
-    --surface-0: var(--pb-bg-app);
-    --surface-1: var(--pb-graphite-875);
-    --surface-2: var(--pb-graphite-850);
-    --surface-3: var(--pb-graphite-800);
-    --surface-raised: var(--pb-graphite-750);
+    --surface-0: var(--honeydo-bg-app);
+    --surface-1: var(--honeydo-graphite-875);
+    --surface-2: var(--honeydo-graphite-850);
+    --surface-3: var(--honeydo-graphite-800);
+    --surface-raised: var(--honeydo-graphite-750);
     --surface-selected: rgba(210, 153, 34, 0.08);
     --surface-hover: rgba(255, 255, 255, 0.04);
 
     /* Borders */
-    --border-hairline: var(--pb-border-hairline);
-    --border-subtle: var(--pb-border-subtle);
-    --border-default: var(--pb-border-default);
-    --border-strong: var(--pb-border-strong);
+    --border-hairline: var(--honeydo-border-hairline);
+    --border-subtle: var(--honeydo-border-subtle);
+    --border-default: var(--honeydo-border-default);
+    --border-strong: var(--honeydo-border-strong);
 
     /* Text */
-    --text-primary: var(--pb-text-primary);
-    --text-secondary: var(--pb-text-secondary);
-    --text-tertiary: var(--pb-text-subtle);
-    --text-muted: var(--pb-text-muted);
-    --text-inverse: var(--pb-text-inverse);
+    --text-primary: var(--honeydo-text-primary);
+    --text-secondary: var(--honeydo-text-secondary);
+    --text-tertiary: var(--honeydo-text-subtle);
+    --text-muted: var(--honeydo-text-muted);
+    --text-inverse: var(--honeydo-text-inverse);
 
     /* Honey signal */
-    --accent: var(--pb-honey-500);
-    --accent-hover: var(--pb-honey-400);
-    --accent-strong: var(--pb-honey-300);
-    --accent-soft: var(--pb-honey-soft);
-    --accent-border: var(--pb-honey-border);
-    --accent-glow: var(--pb-honey-glow);
-    --accent-muted: var(--pb-honey-600);
+    --accent: var(--honeydo-honey-500);
+    --accent-hover: var(--honeydo-honey-400);
+    --accent-strong: var(--honeydo-honey-300);
+    --accent-soft: var(--honeydo-honey-soft);
+    --accent-border: var(--honeydo-honey-border);
+    --accent-glow: var(--honeydo-honey-glow);
+    --accent-muted: var(--honeydo-honey-600);
 
     /* Cream */
-    --cream: var(--pb-ivory-200);
-    --cream-soft: var(--pb-ivory-soft);
-    --cream-border: var(--pb-ivory-border);
+    --cream: var(--honeydo-ivory-200);
+    --cream-soft: var(--honeydo-ivory-soft);
+    --cream-border: var(--honeydo-ivory-border);
 
     /* States */
-    --success: var(--pb-success);
-    --success-soft: var(--pb-success-soft);
+    --success: var(--honeydo-success);
+    --success-soft: var(--honeydo-success-soft);
     --success-border: rgba(127, 207, 154, 0.20);
 
-    --warning: var(--pb-warning);
-    --warning-soft: var(--pb-warning-soft);
+    --warning: var(--honeydo-warning);
+    --warning-soft: var(--honeydo-warning-soft);
     --warning-border: rgba(255, 178, 31, 0.20);
 
-    --danger: var(--pb-danger);
-    --danger-soft: var(--pb-danger-soft);
+    --danger: var(--honeydo-danger);
+    --danger-soft: var(--honeydo-danger-soft);
     --danger-border: rgba(224, 106, 95, 0.22);
 
-    --info: var(--pb-info);
-    --info-soft: var(--pb-info-soft);
+    --info: var(--honeydo-info);
+    --info-soft: var(--honeydo-info-soft);
     --info-border: rgba(138, 167, 200, 0.20);
 
     /* Shadows */
-    --shadow-soft: var(--pb-shadow-subtle);
-    --shadow-card: var(--pb-shadow-card);
-    --shadow-panel: var(--pb-shadow-panel);
-    --shadow-elevated: var(--pb-shadow-panel);
-    --shadow-agent: var(--pb-shadow-card);
+    --shadow-soft: var(--honeydo-shadow-subtle);
+    --shadow-card: var(--honeydo-shadow-card);
+    --shadow-panel: var(--honeydo-shadow-panel);
+    --shadow-elevated: var(--honeydo-shadow-panel);
+    --shadow-agent: var(--honeydo-shadow-card);
     --shadow-side-panel: -8px 0 32px rgba(0, 0, 0, 0.42);
 
     /* Radius */
-    --radius-xs: var(--pb-radius-xs);
-    --radius-sm: var(--pb-radius-sm);
-    --radius-md: var(--pb-radius-md);
-    --radius-lg: var(--pb-radius-lg);
-    --radius-xl: var(--pb-radius-xl);
-    --radius-2xl: var(--pb-radius-2xl);
-    --radius-pill: var(--pb-radius-full);
-    --radius-control: var(--pb-radius-md);
-    --radius-card: var(--pb-radius-xl);
-    --radius-panel: var(--pb-radius-xl);
-    --radius-page: var(--pb-radius-2xl);
+    --radius-xs: var(--honeydo-radius-xs);
+    --radius-sm: var(--honeydo-radius-sm);
+    --radius-md: var(--honeydo-radius-md);
+    --radius-lg: var(--honeydo-radius-lg);
+    --radius-xl: var(--honeydo-radius-xl);
+    --radius-2xl: var(--honeydo-radius-2xl);
+    --radius-pill: var(--honeydo-radius-full);
+    --radius-control: var(--honeydo-radius-md);
+    --radius-card: var(--honeydo-radius-xl);
+    --radius-panel: var(--honeydo-radius-xl);
+    --radius-page: var(--honeydo-radius-2xl);
 
     /* Component semantic tokens */
     --card-bg: var(--surface-1);
     --card-elevated-bg: var(--surface-2);
-    --input-bg: var(--pb-graphite-925);
+    --input-bg: var(--honeydo-graphite-925);
     --search-bg: var(--input-bg);
     --composer-bg: var(--surface-1);
     --message-user-bg: var(--surface-2);
     --message-agent-bg: var(--surface-1);
     --document-reader-bg: var(--surface-1);
     --document-list-bg: var(--panel-docs-list);
-    --code-bg: var(--pb-graphite-925);
+    --code-bg: var(--honeydo-graphite-925);
     --agent-card-bg: var(--surface-1);
     --agent-card-border: var(--border-subtle);
     --agent-card-shadow: var(--shadow-card);
@@ -120,7 +120,7 @@
     --ambient-amethyst-border: var(--ambient-violet-border);
     --ambient-amethyst-glow: var(--ambient-violet-glow);
 
-    /* Backward-compatible */
+    /* Semantic aliases */
     --accent-honey: var(--accent);
     --accent-honey-hover: var(--accent-hover);
     --accent-honey-strong: var(--accent-strong);

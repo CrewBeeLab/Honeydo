@@ -1,4 +1,4 @@
-import type { TodoItem as ApiTodoItem, TodoPriority, TodoStatus } from "@planbee/shared"
+import type { TodoItem as ApiTodoItem, TodoPriority, TodoStatus } from "@honeydo/shared"
 import { apiClient } from "@/lib/api-client"
 import type { Priority, WorkItem } from "@/types"
 

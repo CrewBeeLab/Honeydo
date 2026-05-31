@@ -12,7 +12,7 @@ import { TodoGroup } from "@/components/product/todo/TodoGroup"
 import { useCompleteTodoMutation, useCreateTodoMutation, useTodosQuery } from "@/features/todos/hooks"
 import { useSettingsQuery } from "@/features/settings/hooks"
 import type { TodoItem } from "@/features/todos/types"
-import type { TodoPriority } from "@planbee/shared"
+import type { TodoPriority } from "@honeydo/shared"
 
 type TodoViewMode = "priority" | "type"
 
@@ -116,13 +116,13 @@ export default function Todos() {
       toolbar={(
         <div className="flex shrink-0 flex-wrap items-center gap-3">
           <div className="relative max-w-sm flex-1">
-            <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--pb-text-muted)]" />
+            <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--honeydo-text-muted)]" />
             <input
               type="text"
               value={search}
               onChange={(event) => handleSearchChange(event.target.value)}
               placeholder="Filter todos..."
-              className="pb-filter-input w-full pl-9 pr-3 outline-none"
+              className="honeydo-filter-input w-full pl-9 pr-3 outline-none"
             />
           </div>
           <Button variant="secondary" size="sm" onClick={() => setFiltersOpen((open) => !open)}><Filter size={14} /> Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}</Button>
@@ -156,7 +156,7 @@ export default function Todos() {
         {completeTodoMutation.isPending && <div className="text-xs text-[var(--text-muted)]">Saving Todo status...</div>}
         {todosQuery.isError && <div className="text-sm text-[var(--danger)]">Todo list failed to load. Check the API service and retry.</div>}
         {!todosQuery.isLoading && !todosQuery.isError && todos.length === 0 && (
-          <div className="rounded-[var(--pb-radius-2xl)] border border-[var(--pb-border-subtle)] bg-[var(--surface-1)] p-8 text-sm text-[var(--text-muted)] shadow-[var(--pb-shadow-card)]">
+          <div className="rounded-[var(--honeydo-radius-2xl)] border border-[var(--honeydo-border-subtle)] bg-[var(--surface-1)] p-8 text-sm text-[var(--text-muted)] shadow-[var(--honeydo-shadow-card)]">
             还没有待办。你可以手动添加，也可以到 Agent 页面让 Honeydo Agent 帮你整理。
           </div>
         )}
@@ -175,7 +175,7 @@ function TodoListSkeleton() {
         <div key={group} className="space-y-3">
           <div className="h-4 w-24 animate-pulse rounded bg-[var(--surface-2)]" />
           {[0, 1].map((item) => (
-            <div key={item} className="rounded-[var(--pb-radius-xl)] border border-[var(--pb-border-subtle)] bg-[var(--surface-1)] p-4 shadow-[var(--pb-shadow-card)]">
+            <div key={item} className="rounded-[var(--honeydo-radius-xl)] border border-[var(--honeydo-border-subtle)] bg-[var(--surface-1)] p-4 shadow-[var(--honeydo-shadow-card)]">
               <div className="h-4 w-2/3 animate-pulse rounded bg-[var(--surface-2)]" />
               <div className="mt-3 h-3 w-1/2 animate-pulse rounded bg-[var(--surface-2)]" />
               <div className="mt-4 flex gap-2">

@@ -1,8 +1,8 @@
-export type PlanBeeWaggleAgentPackageId = "planbee.todo-manager" | "planbee.decision-council" | "planbee.docs-assistant" | "planbee.chat-assistant";
+export type HoneydoWaggleAgentPackageId = "honeydo.todo-manager" | "honeydo.decision-council" | "honeydo.docs-assistant" | "honeydo.chat-assistant";
 
 export interface WaggleRunRequest {
-  productIntegrationId: "planbee";
-  agentPackageId: PlanBeeWaggleAgentPackageId;
+  productIntegrationId: "honeydo";
+  agentPackageId: HoneydoWaggleAgentPackageId;
   sessionId: string;
   workspaceId: string;
   actorUserId: string;
@@ -11,8 +11,8 @@ export interface WaggleRunRequest {
   stream?: boolean;
   callbackUrl?: string;
   packageRef?: {
-    source: "planbee-repo";
-    path: `agent/packages/${PlanBeeWaggleAgentPackageId}`;
+    source: "honeydo-repo";
+    path: `agent/packages/${HoneydoWaggleAgentPackageId}`;
     version: string;
   };
 }

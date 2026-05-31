@@ -1,5 +1,5 @@
-import type { AgentActionPlan, AgentActionPlanStatus, CreateActionPlanInput } from "@planbee/shared";
-import type { PlanBeeProductStore } from "../product-store/product-store";
+import type { AgentActionPlan, AgentActionPlanStatus, CreateActionPlanInput } from "@honeydo/shared";
+import type { HoneydoProductStore } from "../product-store/product-store";
 import { createActionId, createPlanId } from "../shared/ids";
 import { nowIso } from "../shared/time";
 import { executeConfirmedAction } from "./action-plan-executor";
@@ -13,7 +13,7 @@ export class ActionPlanStateError extends Error {
   }
 }
 
-export function createActionPlan(productStore: PlanBeeProductStore, input: CreateActionPlanInput): AgentActionPlan {
+export function createActionPlan(productStore: HoneydoProductStore, input: CreateActionPlanInput): AgentActionPlan {
   const now = nowIso();
   const expiresAt = new Date(new Date(now).getTime() + DEFAULT_ACTION_PLAN_TTL_MS).toISOString();
   const plan: AgentActionPlan = {
@@ -42,12 +42,12 @@ export function createActionPlan(productStore: PlanBeeProductStore, input: Creat
   return plan;
 }
 
-export async function confirmAndExecuteActionPlan(productStore: PlanBeeProductStore, planId: string): Promise<AgentActionPlan> {
+export async function confirmAndExecuteActionPlan(productStore: HoneydoProductStore, planId: string): Promise<AgentActionPlan> {
   const execute = () => confirmAndExecuteActionPlanUnsafe(productStore, planId);
   return productStore.transaction ? productStore.transaction(execute) : execute();
 }
 
-function confirmAndExecuteActionPlanUnsafe(productStore: PlanBeeProductStore, planId: string): AgentActionPlan {
+function confirmAndExecuteActionPlanUnsafe(productStore: HoneydoProductStore, planId: string): AgentActionPlan {
   const plan = productStore.actionPlans.get(planId);
   if (!plan) {
     throw new ActionPlanStateError("ActionPlan not found.");

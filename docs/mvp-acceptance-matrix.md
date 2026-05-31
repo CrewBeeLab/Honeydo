@@ -53,7 +53,7 @@ npm run ci:contracts
 npm run test:e2e
 ```
 
-E2E and local preview require a reachable PostgreSQL/pgvector database. The default local URL is `postgresql://planbee:planbee@localhost:15432/planbee` from `docker-compose.yml`.
+E2E and local preview require a reachable PostgreSQL/pgvector database. The default local URL is `postgresql://honeydo:honeydo@localhost:15432/honeydo` from `docker-compose.yml`.
 
 If Playwright browsers are not installed on the machine, run once:
 

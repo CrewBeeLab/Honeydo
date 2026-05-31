@@ -1,7 +1,7 @@
-import type { ChatMessage, TodoCandidate } from "@planbee/shared";
-import type { PlanBeeProductStore } from "../../product-store/product-store";
+import type { ChatMessage, TodoCandidate } from "@honeydo/shared";
+import type { HoneydoProductStore } from "../../product-store/product-store";
 
-export function buildAgentSessionReplayState(productStore: PlanBeeProductStore, sessionId: string, messages: ChatMessage[]): Record<string, unknown> {
+export function buildAgentSessionReplayState(productStore: HoneydoProductStore, sessionId: string, messages: ChatMessage[]): Record<string, unknown> {
   const latestPlan = Array.from(productStore.actionPlans.values())
     .filter((plan) => plan.sessionId === sessionId)
     .sort((left, right) => new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime())[0];

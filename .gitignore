@@ -10,8 +10,8 @@ test-results/
 docs/project-view/
 .DS_Store
 *.log
-.planbee-preview/
-.planbee-data/
+.honeydo-preview/
+.honeydo-data/
 packages/db/src/generated/prisma/
 .env*
 !.env.example

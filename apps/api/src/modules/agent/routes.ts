@@ -1,8 +1,8 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import type { AgentActionPlan, ChatMessage, CreateActionPlanInput } from "@planbee/shared";
-import type { PlanBeeProductStore } from "../../product-store/product-store";
+import type { AgentActionPlan, ChatMessage, CreateActionPlanInput } from "@honeydo/shared";
+import type { HoneydoProductStore } from "../../product-store/product-store";
 import type { AgentHarnessPort } from "../../agent-harness";
-import { createPlanBeeWaggleHarness, PLANBEE_DEFAULT_AGENT_PACKAGE_REF } from "../../agent-harness";
+import { createHoneydoWaggleHarness, HONEYDO_DEFAULT_AGENT_PACKAGE_REF } from "../../agent-harness";
 import { getWorkspaceId } from "../../shared/request-context";
 import { appendChatMessage, createChatSession, ensureChatSession, listChatSessionMessages } from "../chat/chat-session-store";
 import { createDocPreviewResponse } from "./doc-preview-response";
@@ -11,13 +11,13 @@ import { createTodoCandidateActionPlanResponse } from "./todo-candidate-action-p
 import { extractTodoCandidatesFromMessage } from "./todo-candidate-extraction";
 import { createReadOnlyTodoQueryResponse } from "./todo-query-response";
 import { createTodoWriteActionPlanResponse } from "./todo-write-action-plan";
-import { getAgentReadableTaxonomy } from "../../internal-agent-tools/planbee-agent-tools";
+import { getAgentReadableTaxonomy } from "../../internal-agent-tools/honeydo-agent-tools";
 
 export { extractTodoCandidatesFromMessage } from "./todo-candidate-extraction";
 export { createReadOnlyTodoQueryResponse, isReadOnlyTodoQuery } from "./todo-query-response";
 
-export function registerAgentRoutes(app: FastifyInstance, productStore: PlanBeeProductStore): void {
-  const agentHarness = createPlanBeeWaggleHarness(productStore);
+export function registerAgentRoutes(app: FastifyInstance, productStore: HoneydoProductStore): void {
+  const agentHarness = createHoneydoWaggleHarness(productStore);
 
   app.get("/sessions", async (request) => {
     const workspaceId = getWorkspaceId(request);
@@ -33,7 +33,7 @@ export function registerAgentRoutes(app: FastifyInstance, productStore: PlanBeeP
     const workspaceId = getWorkspaceId(request);
     const body = request.body as { productSessionId?: string; currentRoute?: string; selectedResource?: unknown; visibleState?: unknown } | undefined;
     return {
-      productId: "planbee",
+      productId: "honeydo",
       workspaceId,
       productSessionId: body?.productSessionId,
       current_route: body?.currentRoute ?? "/agent",
@@ -81,20 +81,20 @@ export function registerAgentRoutes(app: FastifyInstance, productStore: PlanBeeP
   });
 }
 
-async function createPendingTodoPlanFromAgentMessage(app: FastifyInstance, productStore: PlanBeeProductStore, agentHarness: AgentHarnessPort, sessionId: string, request: FastifyRequest, reply: FastifyReply): Promise<void> {
+async function createPendingTodoPlanFromAgentMessage(app: FastifyInstance, productStore: HoneydoProductStore, agentHarness: AgentHarnessPort, sessionId: string, request: FastifyRequest, reply: FastifyReply): Promise<void> {
   const body = request.body as { message?: string; confirmedUnderstanding?: boolean };
   const workspaceId = getWorkspaceId(request);
   const sourceRawText = body.message?.trim() || "未命名待办";
   ensureChatSession(productStore, { workspaceId, id: sessionId, mode: "todo-agent", title: "Honeydo Agent Chat", idPrefix: "session" });
   const userMessage = appendUserMessageUnlessAlreadyPending(productStore, sessionId, sourceRawText, Boolean(body.confirmedUnderstanding));
   const actorUserId = getActorUserId(request);
-  await agentHarness.getOrCreateSession({ productId: "planbee", productSessionId: sessionId, workspaceId, actorUserId, packageRef: PLANBEE_DEFAULT_AGENT_PACKAGE_REF, waggleSessionId: sessionId });
+  await agentHarness.getOrCreateSession({ productId: "honeydo", productSessionId: sessionId, workspaceId, actorUserId, packageRef: HONEYDO_DEFAULT_AGENT_PACKAGE_REF, waggleSessionId: sessionId });
   const agentRun = await agentHarness.createRun({
-    productId: "planbee",
+    productId: "honeydo",
     productSessionId: sessionId,
     workspaceId,
     actorUserId,
-    packageRef: PLANBEE_DEFAULT_AGENT_PACKAGE_REF,
+    packageRef: HONEYDO_DEFAULT_AGENT_PACKAGE_REF,
     input: { type: "user_message", message: sourceRawText, userMessageId: userMessage.id },
     context: { route: request.url, implementation: "agent-harness-adapter" },
     idempotencyKey: `${sessionId}:${userMessage.id}`,
@@ -148,7 +148,7 @@ async function createPendingTodoPlanFromAgentMessage(app: FastifyInstance, produ
   reply.send({ ...candidatePlan.response, agentRunId: agentRun.id });
 }
 
-function appendUserMessageUnlessAlreadyPending(productStore: PlanBeeProductStore, sessionId: string, sourceRawText: string, confirmedUnderstanding: boolean): ChatMessage {
+function appendUserMessageUnlessAlreadyPending(productStore: HoneydoProductStore, sessionId: string, sourceRawText: string, confirmedUnderstanding: boolean): ChatMessage {
   if (confirmedUnderstanding) {
     const messages = listChatSessionMessages(productStore, sessionId);
     const lastUserMessage = [...messages].reverse().find((message) => message.role === "user");
@@ -159,7 +159,7 @@ function appendUserMessageUnlessAlreadyPending(productStore: PlanBeeProductStore
 
 async function createActionPlanViaInternalTool(app: FastifyInstance, agentRunId: string, workspaceId: string, actorUserId: string, input: CreateActionPlanInput): Promise<AgentActionPlan> {
   const headers: Record<string, string> = {
-    "x-waggle-agent-package-id": PLANBEE_DEFAULT_AGENT_PACKAGE_REF.id,
+    "x-waggle-agent-package-id": HONEYDO_DEFAULT_AGENT_PACKAGE_REF.id,
     "x-waggle-run-id": agentRunId,
     "x-waggle-session-id": input.sessionId ?? "",
     "x-waggle-tool-call-id": `${agentRunId}:action_plans.create`,
@@ -168,7 +168,7 @@ async function createActionPlanViaInternalTool(app: FastifyInstance, agentRunId:
     "x-waggle-actor-user-id": actorUserId,
     "x-waggle-run-permission-boundary-id": `${agentRunId}:local-rpb`,
   };
-  if (process.env.PLANBEE_AGENT_TOOL_TOKEN) headers.authorization = `Bearer ${process.env.PLANBEE_AGENT_TOOL_TOKEN}`;
+  if (process.env.HONEYDO_AGENT_TOOL_TOKEN) headers.authorization = `Bearer ${process.env.HONEYDO_AGENT_TOOL_TOKEN}`;
 
   const response = await app.inject({
     method: "POST",

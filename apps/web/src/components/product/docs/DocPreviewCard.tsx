@@ -16,14 +16,14 @@ interface DocPreviewCardProps {
 
 export function DocPreviewCard({ sourceLabel, title, markdown, isSaving = false, error, onTitleChange, onMarkdownChange, onSave, onCancel }: DocPreviewCardProps) {
   return (
-    <section className="pb-agent-card w-full max-w-[var(--content-max-sm)] p-5">
-      <div className="pb-agent-kicker mb-4">
+    <section className="honeydo-agent-card w-full max-w-[var(--content-max-sm)] p-5">
+      <div className="honeydo-agent-kicker mb-4">
         <FileText size={13} />
         <span>Markdown Draft · {sourceLabel}</span>
       </div>
 
       <div className="mb-4">
-        <h3 className="pb-title text-base">Review before saving to Docs</h3>
+        <h3 className="honeydo-title text-base">Review before saving to Docs</h3>
         <p className="mt-1 text-xs leading-5 text-[var(--text-muted)]">This draft has not been saved yet. Review the title and Markdown content, then save it to Docs.</p>
       </div>
 
@@ -45,7 +45,7 @@ export function DocPreviewCard({ sourceLabel, title, markdown, isSaving = false,
 
       {error && <div className="mt-3 text-xs text-[var(--danger)]" role="alert">{error}</div>}
 
-      <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-[var(--pb-border-subtle)] pt-4">
+      <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-[var(--honeydo-border-subtle)] pt-4">
         <Button type="button" variant="secondary" size="sm" disabled={isSaving || !title.trim()} onClick={onSave}><Save size={14} /> {isSaving ? "Saving" : "Save to Docs"}</Button>
         <Button type="button" variant="ghost" size="sm" disabled={isSaving} onClick={onCancel}><X size={14} /> Cancel draft</Button>
       </div>

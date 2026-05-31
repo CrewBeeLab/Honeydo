@@ -1,4 +1,4 @@
-import type { AgentRunEventRecord, AgentRunRecord, PlanBeeProductStore } from "../../product-store/product-store";
+import type { AgentRunEventRecord, AgentRunRecord, HoneydoProductStore } from "../../product-store/product-store";
 import { WaggleClient } from "../../integrations/waggle.client";
 import { createTimestampedId } from "../../shared/ids";
 import { nowIso } from "../../shared/time";
@@ -16,9 +16,9 @@ export class WaggleHarnessAdapter implements AgentHarnessPort {
   private readonly waggleClient: WaggleClient;
   private readonly startRemoteRun: boolean;
 
-  constructor(private readonly productStore: PlanBeeProductStore, options: WaggleHarnessAdapterOptions = {}) {
+  constructor(private readonly productStore: HoneydoProductStore, options: WaggleHarnessAdapterOptions = {}) {
     this.waggleClient = options.waggleClient ?? new WaggleClient();
-    this.startRemoteRun = options.startRemoteRun ?? process.env.PLANBEE_WAGGLE_CREATE_RUN === "true";
+    this.startRemoteRun = options.startRemoteRun ?? process.env.HONEYDO_WAGGLE_CREATE_RUN === "true";
   }
 
   async getOrCreateSession(input: ProductAgentSessionRef): Promise<ProductAgentSessionRef> {
@@ -60,7 +60,7 @@ export class WaggleHarnessAdapter implements AgentHarnessPort {
     if (this.startRemoteRun) {
       try {
         const remote = await this.waggleClient.createRun({
-          productIntegrationId: "planbee",
+          productIntegrationId: "honeydo",
           agentPackageId: input.packageRef.id,
           sessionId: input.productSessionId,
           workspaceId: input.workspaceId,
@@ -68,7 +68,7 @@ export class WaggleHarnessAdapter implements AgentHarnessPort {
           input: input.input,
           context: run.context,
           stream: true,
-          packageRef: { source: "planbee-repo", path: `agent/packages/${input.packageRef.id}`, version: input.packageRef.version },
+          packageRef: { source: "honeydo-repo", path: `agent/packages/${input.packageRef.id}`, version: input.packageRef.version },
         });
         const updated = { ...run, waggleRunId: remote.runId, status: remote.status === "queued" ? "queued" as const : "running" as const };
         this.productStore.agentRuns.set(run.id, updated);
@@ -147,11 +147,11 @@ export class WaggleHarnessAdapter implements AgentHarnessPort {
   }
 }
 
-export function createPlanBeeWaggleHarness(productStore: PlanBeeProductStore, options: WaggleHarnessAdapterOptions = {}): WaggleHarnessAdapter {
+export function createHoneydoWaggleHarness(productStore: HoneydoProductStore, options: WaggleHarnessAdapterOptions = {}): WaggleHarnessAdapter {
   return new WaggleHarnessAdapter(productStore, options);
 }
 
-export const PLANBEE_DEFAULT_AGENT_PACKAGE_REF = {
-  id: "planbee.todo-manager",
+export const HONEYDO_DEFAULT_AGENT_PACKAGE_REF = {
+  id: "honeydo.todo-manager",
   version: DEFAULT_PACKAGE_VERSION,
 } as const;

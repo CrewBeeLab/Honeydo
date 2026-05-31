@@ -1,5 +1,5 @@
 {
-  "name": "@planbee/db",
+  "name": "@honeydo/db",
   "private": true,
   "type": "module",
   "scripts": {

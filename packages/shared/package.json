@@ -1,5 +1,5 @@
 {
-  "name": "@planbee/shared",
+  "name": "@honeydo/shared",
   "private": true,
   "type": "module",
   "main": "src/index.ts",

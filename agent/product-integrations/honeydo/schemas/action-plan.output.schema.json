@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://honeydo.local/cap/product-integrations/honeydo/action-plan.output.schema.json",
+  "title": "HoneydoActionPlanCreateOutput",
+  "type": "object",
+  "required": ["id", "status", "requiresConfirmation"],
+  "properties": {
+    "id": { "type": "string" },
+    "status": { "const": "pending_confirmation" },
+    "requiresConfirmation": { "const": true },
+    "actions": { "type": "array", "items": { "type": "object" } }
+  },
+  "additionalProperties": true
+}

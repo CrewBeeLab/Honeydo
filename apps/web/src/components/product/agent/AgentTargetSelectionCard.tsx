@@ -12,12 +12,12 @@ export function AgentTargetSelectionCard({ todos, isSelecting = false, onSelect 
   if (todos.length === 0) return null
 
   return (
-    <div className="pb-agent-card w-full max-w-[var(--content-max-sm)] p-5">
-      <div className="pb-agent-kicker mb-4">
-        <div className="pb-agent-core-icon" />
+    <div className="honeydo-agent-card w-full max-w-[var(--content-max-sm)] p-5">
+      <div className="honeydo-agent-kicker mb-4">
+        <div className="honeydo-agent-core-icon" />
         <span>Choose target Todo</span>
       </div>
-      <p className="mb-4 text-[13px] text-[var(--pb-text-secondary)]">我找到多个可能目标。请选择一个后，我会基于该 Todo 重新生成待确认 ActionPlan。</p>
+      <p className="mb-4 text-[13px] text-[var(--honeydo-text-secondary)]">我找到多个可能目标。请选择一个后，我会基于该 Todo 重新生成待确认 ActionPlan。</p>
       <div className="space-y-2">
         {todos.map((todo) => (
           <div key={todo.id} className="flex items-center gap-3 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-hover)] p-3">

@@ -1,4 +1,4 @@
-import type { TodoPriority } from "@planbee/shared";
+import type { TodoPriority } from "@honeydo/shared";
 
 export function extractTodoPriority(normalized: string): TodoPriority | undefined {
   const priorityMatch = normalized.match(/p([1-4])/i);

@@ -1,0 +1,20 @@
+name: todos.search
+description: Search Honeydo Todos by query and filters. Read-only.
+method: POST
+path: /internal/agent-tools/v1/todos.search
+input:
+  type: object
+  properties:
+    query:
+      type: string
+    limit:
+      type: number
+    filters:
+      type: object
+output:
+  type: object
+  properties:
+    items:
+      type: array
+      items:
+        type: object

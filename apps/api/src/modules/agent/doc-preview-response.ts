@@ -1,6 +1,6 @@
-import type { PlanBeeProductStore } from "../../product-store/product-store";
+import type { HoneydoProductStore } from "../../product-store/product-store";
 
-export function createDocPreviewResponse(productStore: PlanBeeProductStore, sessionId: string, message: string): { sessionId: string; reply: string; cards: Array<{ type: string; payload: unknown }> } | undefined {
+export function createDocPreviewResponse(productStore: HoneydoProductStore, sessionId: string, message: string): { sessionId: string; reply: string; cards: Array<{ type: string; payload: unknown }> } | undefined {
   if (!/总结|整理.*文档|生成.*文档|markdown|summary|summarize/i.test(message)) return undefined;
   const messages = Array.from(productStore.chatMessages.values()).filter((chatMessage) => chatMessage.sessionId === sessionId);
   const title = `Agent Summary - ${new Date().toISOString().slice(0, 10)}`;

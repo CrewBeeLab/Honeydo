@@ -33,10 +33,10 @@ packages/db              Prisma/PostgreSQL schema boundary
 packages/api-client      Typed API client boundary
 packages/ui-contracts    Agent chat card contract boundary
 packages/policy-contracts Capability/policy contract boundary
-agent/product-integrations/planbee Honeydo ProductIntegration CAP source (legacy `planbee` protocol id)
-agent/packages/planbee.* CAP v0.2 AgentPackages (legacy `planbee.*` ids)
-agent/planbee-agent      Legacy Agent package migration reference and card schemas
-charts/planbee           Honeydo Helm chart skeleton (legacy chart path)
+agent/product-integrations/honeydo Honeydo ProductIntegration CAP source
+agent/packages/honeydo.* CAP v0.2 AgentPackages
+agent/honeydo-agent      Honeydo Agent package card schemas and package-level resources
+charts/honeydo           Honeydo Helm chart skeleton
 infra                    Caddy/K3s deployment helpers
 docs                     Architecture notes
 ```
@@ -62,11 +62,11 @@ Important docs:
 
 **Prerequisites:** Node.js 24 LTS and PostgreSQL with pgvector for the default API runtime.
 
-Honeydo API runtime uses Prisma/PostgreSQL only. For local development, start PostgreSQL via Docker Compose and use the current compatibility database defaults:
+Honeydo API runtime uses Prisma/PostgreSQL only. For local development, start PostgreSQL via Docker Compose and use the current Honeydo database defaults:
 
 ```bash
 docker compose up -d postgres
-DATABASE_URL=postgresql://planbee:planbee@localhost:15432/planbee
+DATABASE_URL=postgresql://honeydo:honeydo@localhost:15432/honeydo
 npm run prisma:migrate:deploy
 npm run prisma:generate
 ```

@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
-import type { DedupeDecisionRecord } from "@planbee/shared";
-import type { DedupeFeedbackRecord, PlanBeeProductStore } from "../product-store/product-store";
+import type { DedupeDecisionRecord } from "@honeydo/shared";
+import type { DedupeFeedbackRecord, HoneydoProductStore } from "../product-store/product-store";
 import { nowIso } from "../shared/time";
 
-export function recordDedupeDecisions(productStore: PlanBeeProductStore, workspaceId: string, decisions: DedupeDecisionRecord[]): DedupeFeedbackRecord[] {
+export function recordDedupeDecisions(productStore: HoneydoProductStore, workspaceId: string, decisions: DedupeDecisionRecord[]): DedupeFeedbackRecord[] {
   return decisions.map((decision) => {
     const candidateTitle = typeof decision.candidateTitle === "string" && decision.candidateTitle.trim() ? decision.candidateTitle : decision.candidateId ?? "unknown candidate";
     const decidedAt = typeof decision.decidedAt === "string" ? decision.decidedAt : nowIso();

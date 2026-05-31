@@ -16,15 +16,15 @@ export function TodoGroup({ title, todos, tone = "type", onSelect, onComplete }:
   return (
     <section className="space-y-3">
       {tone === "priority" ? (
-        <h2 className="pb-priority-heading" data-priority={title}>
+        <h2 className="honeydo-priority-heading" data-priority={title}>
           {title} Priority
-          <span className="ml-1 font-normal text-[var(--pb-text-muted)]">({todos.length})</span>
+          <span className="ml-1 font-normal text-[var(--honeydo-text-muted)]">({todos.length})</span>
         </h2>
       ) : (
-        <h2 className="flex items-center gap-2 text-sm font-medium text-[var(--pb-text-primary)]">
-          <Layers size={14} className="text-[var(--pb-text-muted)]" />
+        <h2 className="flex items-center gap-2 text-sm font-medium text-[var(--honeydo-text-primary)]">
+          <Layers size={14} className="text-[var(--honeydo-text-muted)]" />
           {title}
-          <span className="ml-1 font-normal text-[var(--pb-text-muted)]">({todos.length})</span>
+          <span className="ml-1 font-normal text-[var(--honeydo-text-muted)]">({todos.length})</span>
         </h2>
       )}
       <div className="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] items-start gap-4">

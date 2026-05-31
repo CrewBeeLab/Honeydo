@@ -1,11 +1,11 @@
 export type PermissionDecision = "allow" | "ask" | "deny";
 
-export type PlanBeeAgentPackageId = "planbee.todo-manager" | "planbee.decision-council" | "planbee.docs-assistant" | "planbee.chat-assistant";
+export type HoneydoAgentPackageId = "honeydo.todo-manager" | "honeydo.decision-council" | "honeydo.docs-assistant" | "honeydo.chat-assistant";
 
 export interface RunPermissionBoundaryClaims {
   runId: string;
   runPermissionBoundaryId: string;
-  agentPackageId: PlanBeeAgentPackageId;
+  agentPackageId: HoneydoAgentPackageId;
   workspaceId: string;
   actorUserId: string;
   allowedTools: string[];
@@ -20,7 +20,7 @@ export interface ToolPermissionRule {
   reason?: string;
 }
 
-export const PLANBEE_AGENT_DENIED_TOOL_PATTERNS = [
+export const HONEYDO_AGENT_DENIED_TOOL_PATTERNS = [
   "fs.*",
   "shell.*",
   "network.*",

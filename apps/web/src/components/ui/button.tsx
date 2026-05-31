@@ -13,18 +13,18 @@ export type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
 }
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-[var(--pb-radius-md)] text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pb-honey-glow)] disabled:pointer-events-none disabled:opacity-50",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-[var(--honeydo-radius-md)] text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--honeydo-honey-glow)] disabled:pointer-events-none disabled:opacity-50",
   {
     variants: {
       variant: {
-        primary: "pb-button pb-button-primary",
-        default: "pb-button pb-button-primary",
-        quiet: "pb-button pb-button-honey-subtle",
-        suggested: "pb-button pb-button-honey-subtle",
-        secondary: "pb-button pb-button-secondary",
-        danger: "pb-button bg-[var(--danger-soft)] text-[var(--danger)] border-[var(--danger-border)] hover:bg-[var(--danger)] hover:text-white",
-        ghost: "pb-button pb-button-ghost",
-        link: "text-[var(--pb-text-secondary)] underline-offset-4 hover:underline hover:text-[var(--pb-text-primary)]",
+        primary: "honeydo-button honeydo-button-primary",
+        default: "honeydo-button honeydo-button-primary",
+        quiet: "honeydo-button honeydo-button-honey-subtle",
+        suggested: "honeydo-button honeydo-button-honey-subtle",
+        secondary: "honeydo-button honeydo-button-secondary",
+        danger: "honeydo-button bg-[var(--danger-soft)] text-[var(--danger)] border-[var(--danger-border)] hover:bg-[var(--danger)] hover:text-white",
+        ghost: "honeydo-button honeydo-button-ghost",
+        link: "text-[var(--honeydo-text-secondary)] underline-offset-4 hover:underline hover:text-[var(--honeydo-text-primary)]",
       },
       size: {
         default: "h-[34px] px-[14px]",

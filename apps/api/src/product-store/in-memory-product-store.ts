@@ -1,13 +1,13 @@
-import type { AgentActionPlan, AdvisorSkill, ChatMessage, ChatSession, MarkdownDocument, TodoItem, AgentBehaviorConfig, PriorityConfig, TypeConfig } from "@planbee/shared";
+import type { AgentActionPlan, AdvisorSkill, ChatMessage, ChatSession, MarkdownDocument, TodoItem, AgentBehaviorConfig, PriorityConfig, TypeConfig } from "@honeydo/shared";
 import { createDefaultAgentBehavior, createDefaultCouncilSkills, createDefaultPriorities, createDefaultTypes } from "../modules/settings/settings-state";
 import { nowIso } from "../shared/time";
-import type { PlanBeeProductStore } from "./product-store";
+import type { HoneydoProductStore } from "./product-store";
 
-export type { PlanBeeProductStore } from "./product-store";
+export type { HoneydoProductStore } from "./product-store";
 
 const now = nowIso();
 
-export function createInMemoryProductStore(): PlanBeeProductStore {
+export function createInMemoryProductStore(): HoneydoProductStore {
   return {
     todos: new Map<string, TodoItem>([
       [

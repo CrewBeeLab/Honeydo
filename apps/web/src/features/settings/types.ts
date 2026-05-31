@@ -1,4 +1,4 @@
-import type { AdvisorSkill, PriorityConfig, TypeConfig } from "@planbee/shared"
+import type { AdvisorSkill, PriorityConfig, TypeConfig } from "@honeydo/shared"
 
 export interface AgentBehaviorSettings {
   dedupeThreshold: number;

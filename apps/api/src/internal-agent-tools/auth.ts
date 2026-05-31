@@ -2,11 +2,11 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { apiError } from "../shared/errors";
 
 export function requireAgentToolAuth(request: FastifyRequest, reply: FastifyReply): boolean {
-  const expectedToken = process.env.PLANBEE_AGENT_TOOL_TOKEN;
+  const expectedToken = process.env.HONEYDO_AGENT_TOOL_TOKEN;
 
   if (!expectedToken) {
     if (process.env.NODE_ENV === "production") {
-      reply.status(503).send(apiError("AGENT_TOOL_TOKEN_REQUIRED", "PLANBEE_AGENT_TOOL_TOKEN must be configured in production"));
+      reply.status(503).send(apiError("AGENT_TOOL_TOKEN_REQUIRED", "HONEYDO_AGENT_TOOL_TOKEN must be configured in production"));
       return false;
     }
     return true;

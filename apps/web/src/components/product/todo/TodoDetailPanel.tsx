@@ -146,7 +146,7 @@ export function TodoDetailPanel() {
           </span>
           {selectedItem.createdVia === "agent" && (
             <span className="flex items-center gap-1 rounded border border-[var(--border-default)] bg-[var(--surface-1)] px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider text-[var(--text-secondary)]">
-              <Sparkles size={10} className="text-[var(--pb-honey-strong)]" /> Agent
+              <Sparkles size={10} className="text-[var(--honeydo-honey-strong)]" /> Agent
             </span>
           )}
         </div>

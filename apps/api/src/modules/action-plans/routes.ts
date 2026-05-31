@@ -1,14 +1,14 @@
 import type { FastifyInstance } from "fastify";
-import type { AgentActionPlan, DedupeDecisionRecord, MessageType } from "@planbee/shared";
+import type { AgentActionPlan, DedupeDecisionRecord, MessageType } from "@honeydo/shared";
 import { appendAuditEvent } from "../../domain/audit.service";
 import { confirmAndExecuteActionPlan } from "../../domain/action-plan.service";
 import { recordDedupeDecisions } from "../../domain/dedupe-feedback.service";
-import type { PlanBeeProductStore } from "../../product-store/product-store";
+import type { HoneydoProductStore } from "../../product-store/product-store";
 import { apiError } from "../../shared/errors";
 import { getWorkspaceId } from "../../shared/request-context";
 import { appendChatMessage } from "../chat/chat-session-store";
 
-export function registerActionPlanRoutes(app: FastifyInstance, productStore: PlanBeeProductStore): void {
+export function registerActionPlanRoutes(app: FastifyInstance, productStore: HoneydoProductStore): void {
   app.get("/:planId", async (request, reply) => {
     const { planId } = request.params as { planId: string };
     const workspaceId = getWorkspaceId(request);
@@ -90,7 +90,7 @@ interface ActionPlanRevisionFeedback {
   payload?: Record<string, unknown>;
 }
 
-function appendRevisionFeedbackMessages(productStore: PlanBeeProductStore, plan: AgentActionPlan, feedback?: ActionPlanRevisionFeedback): void {
+function appendRevisionFeedbackMessages(productStore: HoneydoProductStore, plan: AgentActionPlan, feedback?: ActionPlanRevisionFeedback): void {
   if (!plan.sessionId) return;
   if (!feedback?.content) return;
   const messageType = feedback.messageType === "clarification" ? "clarification" : "correction";

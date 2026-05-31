@@ -1,5 +1,5 @@
 import type { ReactNode } from "react"
-import type { TodoPriority, TodoStatus } from "@planbee/shared"
+import type { TodoPriority, TodoStatus } from "@honeydo/shared"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 
@@ -24,17 +24,17 @@ interface TodoFiltersPanelProps {
 
 export function TodoFiltersPanel({ statusFilter, priorityFilter, typeFilter, createdViaFilter, dueFromFilter, dueToFilter, onStatusChange, onPriorityChange, onTypeChange, onCreatedViaChange, onDueFromChange, onDueToChange, onReset }: TodoFiltersPanelProps) {
   return (
-    <section className="rounded-[var(--pb-radius-2xl)] border border-[var(--pb-border-subtle)] bg-[var(--surface-1)] p-5 shadow-[var(--pb-shadow-card)]">
+    <section className="rounded-[var(--honeydo-radius-2xl)] border border-[var(--honeydo-border-subtle)] bg-[var(--surface-1)] p-5 shadow-[var(--honeydo-shadow-card)]">
       <div className="mb-4 flex items-center justify-between gap-4">
         <div>
-          <h2 className="text-sm font-medium text-[var(--pb-text-primary)]">Todo filters</h2>
-          <p className="mt-1 text-xs text-[var(--pb-text-muted)]">Filter by status, priority, type, source, and due date without leaving the workbench.</p>
+          <h2 className="text-sm font-medium text-[var(--honeydo-text-primary)]">Todo filters</h2>
+          <p className="mt-1 text-xs text-[var(--honeydo-text-muted)]">Filter by status, priority, type, source, and due date without leaving the workbench.</p>
         </div>
         <Button variant="ghost" size="sm" onClick={onReset}>Reset</Button>
       </div>
       <div className="grid gap-3 md:grid-cols-3 xl:grid-cols-6">
         <FilterField label="Status">
-          <select value={statusFilter} onChange={(event) => onStatusChange(event.target.value as TodoStatusFilter)} className="pb-filter-select">
+          <select value={statusFilter} onChange={(event) => onStatusChange(event.target.value as TodoStatusFilter)} className="honeydo-filter-select">
             <option value="open">Open</option>
             <option value="active">Active</option>
             <option value="in_progress">In progress</option>
@@ -45,7 +45,7 @@ export function TodoFiltersPanel({ statusFilter, priorityFilter, typeFilter, cre
           </select>
         </FilterField>
         <FilterField label="Priority">
-          <select value={priorityFilter} onChange={(event) => onPriorityChange(event.target.value as TodoPriority | "all")} className="pb-filter-select">
+          <select value={priorityFilter} onChange={(event) => onPriorityChange(event.target.value as TodoPriority | "all")} className="honeydo-filter-select">
             <option value="all">All</option>
             <option value="P1">P1</option>
             <option value="P2">P2</option>
@@ -57,7 +57,7 @@ export function TodoFiltersPanel({ statusFilter, priorityFilter, typeFilter, cre
           <Input value={typeFilter} onChange={(event) => onTypeChange(event.target.value)} placeholder="整理 / 开发" />
         </FilterField>
         <FilterField label="Source">
-          <select value={createdViaFilter} onChange={(event) => onCreatedViaChange(event.target.value as TodoCreatedViaFilter)} className="pb-filter-select">
+          <select value={createdViaFilter} onChange={(event) => onCreatedViaChange(event.target.value as TodoCreatedViaFilter)} className="honeydo-filter-select">
             <option value="all">All</option>
             <option value="manual">Manual</option>
             <option value="agent">Agent</option>

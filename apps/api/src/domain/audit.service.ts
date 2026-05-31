@@ -1,4 +1,4 @@
-import type { AuditEventRecord, PlanBeeProductStore } from "../product-store/product-store";
+import type { AuditEventRecord, HoneydoProductStore } from "../product-store/product-store";
 import { createTimestampedId } from "../shared/ids";
 import { nowIso } from "../shared/time";
 
@@ -12,7 +12,7 @@ export interface AppendAuditEventInput {
   createdAt?: string;
 }
 
-export function appendAuditEvent(productStore: PlanBeeProductStore, input: AppendAuditEventInput): AuditEventRecord {
+export function appendAuditEvent(productStore: HoneydoProductStore, input: AppendAuditEventInput): AuditEventRecord {
   const event: AuditEventRecord = {
     id: createTimestampedId("audit"),
     workspaceId: input.workspaceId,

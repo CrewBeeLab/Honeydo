@@ -350,7 +350,7 @@ export default function AgentWorkspace({ compact = false }: { compact?: boolean 
             </div>
           </div>
           <div className="hidden items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-1)] px-3 py-1.5 text-xs text-[var(--text-secondary)] md:flex">
-            <ShieldCheck size={13} className="text-[var(--pb-honey-text)]" /> Writes require confirmation
+            <ShieldCheck size={13} className="text-[var(--honeydo-honey-text)]" /> Writes require confirmation
           </div>
           <div className="flex items-center gap-2">
             <select value={sessionId} onChange={(event) => setSessionId(event.target.value)} className="h-8 rounded-md border border-[var(--border-default)] bg-[var(--surface-1)] px-2 text-xs text-[var(--text-secondary)] outline-none">
@@ -388,14 +388,14 @@ export default function AgentWorkspace({ compact = false }: { compact?: boolean 
 function AgentWelcome({ onSelectPrompt }: { onSelectPrompt: (prompt: string) => void }) {
   return (
     <div className="mx-auto flex w-full max-w-[760px] flex-col items-center justify-center py-10 text-center">
-      <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl border border-[var(--pb-border-subtle)] bg-[var(--surface-1)] text-[var(--pb-honey-text)] shadow-[var(--pb-shadow-card)]">
+      <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl border border-[var(--honeydo-border-subtle)] bg-[var(--surface-1)] text-[var(--honeydo-honey-text)] shadow-[var(--honeydo-shadow-card)]">
         <ShieldCheck size={22} />
       </div>
       <h1 className="text-xl font-semibold tracking-tight text-[var(--text-primary)]">How can Honeydo Agent help?</h1>
       <p className="mt-2 max-w-[560px] text-sm leading-6 text-[var(--text-muted)]">Ask in natural language. Read-only queries answer directly; writes become editable candidates and require confirmation before anything changes.</p>
       <div className="mt-6 grid w-full gap-2 md:grid-cols-3">
         {AGENT_PROMPT_SUGGESTIONS.map((prompt) => (
-          <button key={prompt} type="button" onClick={() => onSelectPrompt(prompt)} className="rounded-[var(--pb-radius-lg)] border border-[var(--border-subtle)] bg-[var(--surface-1)] p-3 text-left text-sm text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-border)] hover:text-[var(--text-primary)]">
+          <button key={prompt} type="button" onClick={() => onSelectPrompt(prompt)} className="rounded-[var(--honeydo-radius-lg)] border border-[var(--border-subtle)] bg-[var(--surface-1)] p-3 text-left text-sm text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-border)] hover:text-[var(--text-primary)]">
             {prompt}
           </button>
         ))}
@@ -409,7 +409,7 @@ function AgentStatusBar({ status }: { status: ReturnType<typeof getAgentStatus> 
   return (
     <div className="flex items-center justify-between gap-3 px-1 text-[11px] text-[var(--text-tertiary)]">
       <div className="flex items-center gap-2">
-        <Icon size={12} className={status.busy ? "animate-spin text-[var(--pb-honey-text)]" : "text-[var(--text-muted)]"} />
+        <Icon size={12} className={status.busy ? "animate-spin text-[var(--honeydo-honey-text)]" : "text-[var(--text-muted)]"} />
         <span>{status.label}</span>
       </div>
       <span className="hidden md:inline">No database write occurs before explicit confirmation.</span>
@@ -420,10 +420,10 @@ function AgentStatusBar({ status }: { status: ReturnType<typeof getAgentStatus> 
 function AgentThinkingBubble({ label }: { label: string }) {
   return (
     <div className="flex items-start gap-3 text-sm text-[var(--text-muted)]">
-      <div className="mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--surface-1)] text-[var(--pb-honey-text)]">
+      <div className="mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--surface-1)] text-[var(--honeydo-honey-text)]">
         <Loader2 size={14} className="animate-spin" />
       </div>
-      <div className="rounded-[var(--pb-radius-xl)] border border-[var(--border-subtle)] bg-[var(--surface-1)] px-4 py-3">{label}...</div>
+      <div className="rounded-[var(--honeydo-radius-xl)] border border-[var(--border-subtle)] bg-[var(--surface-1)] px-4 py-3">{label}...</div>
     </div>
   )
 }

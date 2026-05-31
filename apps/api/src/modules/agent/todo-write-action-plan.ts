@@ -1,11 +1,11 @@
-import type { AgentAction, AgentActionPlan, AgentActionType, CreateActionPlanInput, TodoItem, TodoStatus } from "@planbee/shared";
+import type { AgentAction, AgentActionPlan, AgentActionType, CreateActionPlanInput, TodoItem, TodoStatus } from "@honeydo/shared";
 import { createActionPlan } from "../../domain/action-plan.service";
-import type { PlanBeeProductStore } from "../../product-store/product-store";
+import type { HoneydoProductStore } from "../../product-store/product-store";
 import { extractTodoDueDate, extractTodoPriority } from "./todo-message-parsers";
 
 export type CreateActionPlanForAgent = (input: CreateActionPlanInput) => Promise<AgentActionPlan>;
 
-export async function createTodoWriteActionPlanResponse(productStore: PlanBeeProductStore, workspaceId: string, sessionId: string, message: string, agentRunId?: string, userMessageId?: string, createActionPlanForAgent?: CreateActionPlanForAgent): Promise<{ sessionId: string; reply: string; cards: Array<{ type: string; payload: unknown }>; actionPlanId?: string } | undefined> {
+export async function createTodoWriteActionPlanResponse(productStore: HoneydoProductStore, workspaceId: string, sessionId: string, message: string, agentRunId?: string, userMessageId?: string, createActionPlanForAgent?: CreateActionPlanForAgent): Promise<{ sessionId: string; reply: string; cards: Array<{ type: string; payload: unknown }>; actionPlanId?: string } | undefined> {
   const intent = parseTodoWriteIntent(productStore, workspaceId, message);
   if (!intent) return undefined;
 
@@ -48,7 +48,7 @@ export async function createTodoWriteActionPlanResponse(productStore: PlanBeePro
   };
 }
 
-function parseTodoWriteIntent(productStore: PlanBeeProductStore, workspaceId: string, message: string): { type: AgentActionType; targets: TodoItem[]; payload: Record<string, unknown> } | undefined {
+function parseTodoWriteIntent(productStore: HoneydoProductStore, workspaceId: string, message: string): { type: AgentActionType; targets: TodoItem[]; payload: Record<string, unknown> } | undefined {
   const normalized = message.trim().toLowerCase();
   if (!normalized) return undefined;
 
@@ -99,7 +99,7 @@ function extractTypeForUpdate(normalized: string): string | undefined {
   return match?.[1];
 }
 
-function findTodoTargetsForMessage(productStore: PlanBeeProductStore, workspaceId: string, normalizedMessage: string): TodoItem[] {
+function findTodoTargetsForMessage(productStore: HoneydoProductStore, workspaceId: string, normalizedMessage: string): TodoItem[] {
   const openTodos = Array.from(productStore.todos.values())
     .filter((todo) => todo.workspaceId === workspaceId && !todo.deletedAt && todo.status !== "archived")
     .sort((a, b) => b.title.length - a.title.length);

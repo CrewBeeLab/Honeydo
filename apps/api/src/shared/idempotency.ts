@@ -1,4 +1,4 @@
-import type { IdempotencyKeyRecord, PlanBeeProductStore } from "../product-store/product-store";
+import type { IdempotencyKeyRecord, HoneydoProductStore } from "../product-store/product-store";
 import { nowIso } from "./time";
 
 export interface ClaimIdempotencyMetadata {
@@ -8,7 +8,7 @@ export interface ClaimIdempotencyMetadata {
   actionPlanId?: string;
 }
 
-export function claimIdempotencyKey(productStore: PlanBeeProductStore, key: string | undefined, metadata: ClaimIdempotencyMetadata): boolean {
+export function claimIdempotencyKey(productStore: HoneydoProductStore, key: string | undefined, metadata: ClaimIdempotencyMetadata): boolean {
   if (!key) return true;
   if (productStore.idempotencyKeys.has(key)) return false;
   const now = nowIso();
@@ -26,14 +26,14 @@ export function claimIdempotencyKey(productStore: PlanBeeProductStore, key: stri
   return true;
 }
 
-export function markIdempotencyKeyCompleted(productStore: PlanBeeProductStore, key: string | undefined, response?: Record<string, unknown>): void {
+export function markIdempotencyKeyCompleted(productStore: HoneydoProductStore, key: string | undefined, response?: Record<string, unknown>): void {
   if (!key) return;
   const existing = productStore.idempotencyKeys.get(key);
   if (!existing) return;
   productStore.idempotencyKeys.set(key, { ...existing, status: "completed", response, completedAt: nowIso() });
 }
 
-export function markIdempotencyKeyFailed(productStore: PlanBeeProductStore, key: string | undefined, response?: Record<string, unknown>): void {
+export function markIdempotencyKeyFailed(productStore: HoneydoProductStore, key: string | undefined, response?: Record<string, unknown>): void {
   if (!key) return;
   const existing = productStore.idempotencyKeys.get(key);
   if (!existing) return;

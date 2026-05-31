@@ -1,6 +1,6 @@
 export type ToolScope = "todos:read" | "todos:candidate" | "settings:read" | "dedupe:read" | "docs:draft" | "docs:link_proposal" | "action_plans:create";
 
-export const PLANBEE_TOOL_SCOPES: Record<string, ToolScope> = {
+export const HONEYDO_TOOL_SCOPES: Record<string, ToolScope> = {
   "todos.search": "todos:read",
   "todos.get": "todos:read",
   "todos.build_candidate": "todos:candidate",

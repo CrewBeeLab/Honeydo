@@ -1,8 +1,8 @@
 import { exists, failIfIssues, pathFromRoot, readText, table, walkFiles, writeReport } from "./lib.mjs";
 
 const issues = [];
-const productIntegration = await readText("agent/product-integrations/planbee/product-integration.yaml");
-const tools = await readText("agent/product-integrations/planbee/tools.yaml");
+const productIntegration = await readText("agent/product-integrations/honeydo/product-integration.yaml");
+const tools = await readText("agent/product-integrations/honeydo/tools.yaml");
 const agentRoutes = await readText("apps/api/src/modules/agent/routes.ts");
 const waggleCallbacks = await readText("apps/api/src/modules/waggle-callbacks/routes.ts");
 const harnessPort = await readText("apps/api/src/agent-harness/port/agent-harness-port.ts");

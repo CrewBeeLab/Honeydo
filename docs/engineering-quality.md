@@ -1,9 +1,9 @@
-# PlanBee Engineering Quality Contract
+# Honeydo Engineering Quality Contract
 
 Version: v0.1 architecture quality baseline  
-Scope: PlanBee repository engineering structure, naming, module boundaries and equivalent refactoring rules.
+Scope: Honeydo repository engineering structure, naming, module boundaries and equivalent refactoring rules.
 
-This document is an engineering contract. It records the architecture principles and small-step practices that should guide PlanBee framework changes. It does not redefine product behavior; product scope remains governed by `docs/product-positioning.md` and `docs/prd.md`.
+This document is an engineering contract. It records the architecture principles and small-step practices that should guide Honeydo framework changes. It does not redefine product behavior; product scope remains governed by `docs/product-positioning.md` and `docs/prd.md`.
 
 Concept naming and responsibility classification are governed by `docs/conceptual-framework.md`. Treat names as boundary tools: useful when they prevent ownership confusion, harmful when they reify temporary UI states into product modules.
 
@@ -45,7 +45,7 @@ Current API-side boundary examples:
 | Confirmed Agent action execution | `apps/api/src/domain/action-plan-executor.ts` |
 | Settings scaffold state and rules | `apps/api/src/modules/settings/settings-state.ts` |
 | Internal Agent Tool request guarding | `apps/api/src/internal-agent-tools/tool-request-guard.ts` |
-| PlanBeeAgent tool capabilities | `apps/api/src/internal-agent-tools/planbee-agent-tools.ts` |
+| HoneydoAgent tool capabilities | `apps/api/src/internal-agent-tools/honeydo-agent-tools.ts` |
 | Product store contract | `apps/api/src/product-store/product-store.ts` |
 | In-memory unit-test fixture store | `apps/api/src/product-store/in-memory-product-store.ts` |
 
@@ -57,9 +57,9 @@ Modules should depend on the smallest stable contract they need.
 
 Rules:
 
-1. Modules that only need store shape import `PlanBeeProductStore` from `product-store/product-store`, not from the in-memory test fixture.
+1. Modules that only need store shape import `HoneydoProductStore` from `product-store/product-store`, not from the in-memory test fixture.
 2. Route modules do not need to know Agent Tool auth, context and idempotency internals; they call the request guard.
-3. Agent Tool code calls PlanBee domain/store contracts only through backend-owned APIs and in-process scaffold contracts. It must not assume database or Harness internals.
+3. Agent Tool code calls Honeydo domain/store contracts only through backend-owned APIs and in-process scaffold contracts. It must not assume database or Harness internals.
 4. Shared mechanics such as `apiError`, `createTodoId`, `createDocId`, `createPlanId`, `createActionId`, `createTimestampedId` and `nowIso` are stable utilities; they must not import route or domain modules.
 5. Lower-level shared modules must not depend on Fastify, route modules or product feature modules.
 
@@ -84,8 +84,8 @@ Avoid:
 Keep stable seams open for extension while keeping behavior locked:
 
 - New confirmed Agent action types should extend `action-plan-executor.ts`, not rewrite ActionPlan confirmation routes.
-- New internal Agent tools should extend `planbee-agent-tools.ts` and `tool-names.ts`, while preserving `tool-request-guard.ts` as the single guard boundary.
-- Future persistent storage should implement `PlanBeeProductStore` / repository contracts without requiring route modules to import the concrete storage implementation.
+- New internal Agent tools should extend `honeydo-agent-tools.ts` and `tool-names.ts`, while preserving `tool-request-guard.ts` as the single guard boundary.
+- Future persistent storage should implement `HoneydoProductStore` / repository contracts without requiring route modules to import the concrete storage implementation.
 - Future API error metadata may extend `apiError`, but default route errors must keep the existing `{ error: { code, message } }` shape.
 
 Do not use OCP as justification for speculative abstractions. Extension seams must be grounded in current code pressure.
@@ -102,7 +102,7 @@ Preferred patterns:
 - `settings-state`: owns Settings scaffold state and update rules.
 - `product-store`: declares the product store contract.
 - `in-memory-product-store`: constructs the unit-test fixture store only; runtime and preview storage use Prisma/PostgreSQL.
-- `planbee-agent-tools`: implements PlanBeeAgent tool capabilities.
+- `honeydo-agent-tools`: implements HoneydoAgent tool capabilities.
 - `tool-request-guard`: authorizes and guards internal Agent Tool requests.
 - `ids` and `time`: tiny shared modules for stable ID/time mechanics.
 
@@ -171,4 +171,4 @@ Do not use this contract to justify:
 - merging Web local UI types with backend DTOs before their shapes are intentionally aligned;
 - moving Waggle / PI runtime code into this repository.
 
-PlanBee should remain simple, explicit and product-boundary driven: easy to read, easy to change, easy to test and easy to delete when a scaffold becomes real infrastructure.
+Honeydo should remain simple, explicit and product-boundary driven: easy to read, easy to change, easy to test and easy to delete when a scaffold becomes real infrastructure.

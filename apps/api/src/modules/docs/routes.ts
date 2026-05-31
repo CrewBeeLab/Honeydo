@@ -1,14 +1,14 @@
 import type { FastifyInstance } from "fastify";
-import type { MarkdownDocument, MarkdownDocumentSourceType } from "@planbee/shared";
+import type { MarkdownDocument, MarkdownDocumentSourceType } from "@honeydo/shared";
 import { appendAuditEvent } from "../../domain/audit.service";
-import type { PlanBeeProductStore } from "../../product-store/product-store";
+import type { HoneydoProductStore } from "../../product-store/product-store";
 import { linkDocToTodo, syncTodoDocLinks, unlinkDocFromTodo } from "../../domain/doc-link.service";
 import { apiError } from "../../shared/errors";
 import { createDocId } from "../../shared/ids";
 import { getWorkspaceId } from "../../shared/request-context";
 import { nowIso } from "../../shared/time";
 
-export function registerDocsRoutes(app: FastifyInstance, productStore: PlanBeeProductStore): void {
+export function registerDocsRoutes(app: FastifyInstance, productStore: HoneydoProductStore): void {
   app.get("/", async (request) => {
     const query = request.query as { search?: string; limit?: string; cursor?: string; sort?: string; order?: string };
     const workspaceId = getWorkspaceId(request);

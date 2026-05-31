@@ -1,5 +1,5 @@
 {
-  "name": "@planbee/policy-contracts",
+  "name": "@honeydo/policy-contracts",
   "private": true,
   "type": "module",
   "exports": {
