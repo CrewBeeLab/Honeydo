@@ -2,10 +2,10 @@ import { FileText, Lightbulb, Plus } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { DocCard } from "./DocCard"
-import type { PlanBeeDoc } from "@/features/docs/types"
+import type { HoneydoDoc } from "@/features/docs/types"
 
 interface DocListProps {
-  docs: PlanBeeDoc[];
+  docs: HoneydoDoc[];
   activeDocId?: string;
   onSelect: (docId: string) => void;
   onCreate?: () => void;

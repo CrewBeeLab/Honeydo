@@ -28,9 +28,9 @@ export function Sidebar() {
       <aside className="pb-sidebar w-64 flex flex-col h-full overflow-y-auto shrink-0 relative z-[2]">
         <div className="pb-sidebar-logo">
           <div className="pb-logo-mark">
-            <img src="/PlanBeeIcon.png" alt="PlanBee Logo" className="w-full h-full object-cover rounded-[7px]" />
+            <img src="/PlanBeeIcon.png" alt="Honeydo Logo" className="w-full h-full object-cover rounded-[7px]" />
           </div>
-          <span>PlanBee</span>
+          <span>Honeydo</span>
         </div>
 
       <nav className="pb-nav flex-1 px-2">

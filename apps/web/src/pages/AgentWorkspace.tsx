@@ -345,7 +345,7 @@ export default function AgentWorkspace({ compact = false }: { compact?: boolean 
           <div className="flex items-center gap-3">
             <span className="font-mono text-[var(--accent-strong)]">{'>'}_</span>
             <div>
-              <div className="text-sm font-semibold tracking-wide text-[var(--text-primary)]">PlanBeeAgent</div>
+              <div className="text-sm font-semibold tracking-wide text-[var(--text-primary)]">Honeydo Agent</div>
               <div className="mt-0.5 text-xs text-[var(--text-muted)]">Chat-first Todo management · confirmation-gated writes</div>
             </div>
           </div>
@@ -362,12 +362,12 @@ export default function AgentWorkspace({ compact = false }: { compact?: boolean 
         </div>
       )}
       statusBar={<AgentStatusBar status={agentStatus} />}
-      composer={<AgentComposer value={chatInput} onChange={handleComposerChange} onSubmit={handleSubmit} onRetry={handleSubmit} disabled={isAgentBusy} disabledReason="PlanBeeAgent is finishing the current step." isBusy={isAgentBusy} error={composerError} suggestions={AGENT_PROMPT_SUGGESTIONS} onSuggestionSelect={handleSuggestionSelect} />}
+      composer={<AgentComposer value={chatInput} onChange={handleComposerChange} onSubmit={handleSubmit} onRetry={handleSubmit} disabled={isAgentBusy} disabledReason="Honeydo Agent is finishing the current step." isBusy={isAgentBusy} error={composerError} suggestions={AGENT_PROMPT_SUGGESTIONS} onSuggestionSelect={handleSuggestionSelect} />}
     >
-      {agentSessionQuery.isLoading && messages.length === 0 && <AgentThinkingBubble label="Loading PlanBeeAgent history" />}
+      {agentSessionQuery.isLoading && messages.length === 0 && <AgentThinkingBubble label="Loading Honeydo Agent history" />}
       {messages.length === 0 && !agentSessionQuery.isLoading && <AgentWelcome onSelectPrompt={handleSuggestionSelect} />}
       {messages.map((message) => <AgentMessage key={message.id} role={message.role}>{message.content}</AgentMessage>)}
-      {sendAgentMessageMutation.isPending && <AgentThinkingBubble label="PlanBeeAgent is reading your request" />}
+      {sendAgentMessageMutation.isPending && <AgentThinkingBubble label="Honeydo Agent is reading your request" />}
       {understandingPrompt && <div className="flex flex-col items-start gap-1"><AgentUnderstandingCard text={understandingPrompt.text} nextAction={understandingPrompt.nextAction} isPending={sendAgentMessageMutation.isPending} onContinue={handleContinueUnderstanding} onCancel={handleCancelUnderstanding} /></div>}
       {actionPlan && <div className="flex flex-col items-start gap-1"><AgentUnderstandingCard text={actionPlan.understandingText} summary={actionPlan.summary} /></div>}
       {targetSelection && <div className="flex flex-col items-start gap-1"><AgentTargetSelectionCard todos={targetSelection.todos} isSelecting={sendAgentMessageMutation.isPending} onSelect={handleSelectTarget} /></div>}
@@ -391,7 +391,7 @@ function AgentWelcome({ onSelectPrompt }: { onSelectPrompt: (prompt: string) => 
       <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl border border-[var(--pb-border-subtle)] bg-[var(--surface-1)] text-[var(--pb-honey-text)] shadow-[var(--pb-shadow-card)]">
         <ShieldCheck size={22} />
       </div>
-      <h1 className="text-xl font-semibold tracking-tight text-[var(--text-primary)]">How can PlanBeeAgent help?</h1>
+      <h1 className="text-xl font-semibold tracking-tight text-[var(--text-primary)]">How can Honeydo Agent help?</h1>
       <p className="mt-2 max-w-[560px] text-sm leading-6 text-[var(--text-muted)]">Ask in natural language. Read-only queries answer directly; writes become editable candidates and require confirmation before anything changes.</p>
       <div className="mt-6 grid w-full gap-2 md:grid-cols-3">
         {AGENT_PROMPT_SUGGESTIONS.map((prompt) => (

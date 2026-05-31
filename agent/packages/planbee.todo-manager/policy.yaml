@@ -140,7 +140,7 @@ human_review:
     - sensitive_mcp_action
 
 red_lines:
-  - Never write to PlanBee database before user confirmation.
+  - Never write to Honeydo database before user confirmation.
   - Never call action_plans.execute_confirmed; confirmed execution is backend-only.
   - Never silently delete, archive, merge or overwrite Todo.
   - Never create new priority/type/category without explicit user confirmation.

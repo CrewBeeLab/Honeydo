@@ -1,6 +1,6 @@
-# PlanBee Web
+# Honeydo Web
 
-PlanBee Web is the product-facing React/Vite workspace application for the four-entry ordinary product surface:
+Honeydo Web is the product-facing React/Vite workspace application for the four-entry ordinary product surface:
 
 - Todos
 - Agent

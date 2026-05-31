@@ -33,7 +33,7 @@ async function start() {
     pids.push({ name: service.name, pid: child.pid, log: logPath });
   }
   writeFileSync(pidFile, `${JSON.stringify({ startedAt: new Date().toISOString(), pids }, null, 2)}\n`, "utf8");
-  console.log("PlanBee preview starting:");
+  console.log("Honeydo preview starting:");
   console.log("- Web: http://localhost:3000/");
   console.log("- API: http://localhost:4000/health");
   console.log(`- Logs/PIDs: ${stateDir}`);

@@ -16,7 +16,7 @@ export function AgentUnderstandingCard({ text, summary, showDuplicateExample = f
     <div className="pb-agent-card p-5 w-full max-w-[var(--content-max-sm)] flex flex-col">
       <div className="pb-agent-kicker mb-4">
         <div className="pb-agent-core-icon" />
-        <span>PlanBee Agent</span>
+        <span>Honeydo Agent</span>
       </div>
       <p className="mb-4 text-[15px] leading-relaxed">{text ?? "我会先生成候选 Todo 与执行计划，等待你确认后再写入数据库。"}</p>
       {summary && <p className="mb-4 text-[13px] text-[var(--pb-text-secondary)]">{summary}</p>}

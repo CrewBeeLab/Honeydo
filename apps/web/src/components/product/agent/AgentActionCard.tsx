@@ -24,7 +24,7 @@ export function AgentActionCard({ title, riskLabel, actions, status = "pending_c
     <div className="pb-agent-card p-5 w-full max-w-[var(--content-max-sm)] flex flex-col">
       <div className="pb-agent-kicker mb-4">
         <div className="pb-agent-core-icon" />
-        <span>PlanBee Agent</span>
+        <span>Honeydo Agent</span>
       </div>
 
       <div className="flex items-start justify-between mb-4">

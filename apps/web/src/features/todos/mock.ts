@@ -22,7 +22,7 @@ export const mockTodos: WorkItem[] = [
     id: "todo_2",
     workspaceId: "ws_1",
     kind: "todo",
-    title: "Review frontend design specs for PlanBee",
+    title: "Review frontend design specs for Honeydo",
     description: "Ensure color tokens and edge cases are covered.",
     status: "active",
     priority: { id: "p2", code: "P2", name: "中优先级", rank: 2 },

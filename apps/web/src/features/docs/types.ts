@@ -1,4 +1,4 @@
-export interface PlanBeeDoc {
+export interface HoneydoDoc {
   id: string;
   title: string;
   date: string;
@@ -16,7 +16,7 @@ export interface LinkedTodo {
   completed?: boolean;
 }
 
-export interface MarkdownDocument extends PlanBeeDoc {
+export interface MarkdownDocument extends HoneydoDoc {
   markdown: string;
   linkedTodos?: LinkedTodo[];
 }

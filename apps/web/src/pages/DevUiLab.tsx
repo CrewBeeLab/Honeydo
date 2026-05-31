@@ -43,16 +43,16 @@ export default function DevUiLab() {
   return (
     <div className="mx-auto max-w-[1400px] space-y-10 p-10 text-[var(--text-primary)]">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight">PlanBee UI Lab</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Honeydo UI Lab</h1>
         <p className="mt-2 text-sm text-[var(--text-secondary)]">Theme acceptance surface for semantic tokens, primitives, product components, and light/dark regressions.</p>
       </header>
 
       <LabSection title="Theme Comparison">
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-          <ThemeColumn theme="light" title="PlanBee Porcelain Light">
+          <ThemeColumn theme="light" title="Honeydo Porcelain Light">
             <ComponentGallery tab={tab} setTab={setTab} skillId={skillId} setSkillId={setSkillId} />
           </ThemeColumn>
-          <ThemeColumn theme="dark" title="PlanBee Dark">
+          <ThemeColumn theme="dark" title="Honeydo Dark">
             <ComponentGallery tab={tab} setTab={setTab} skillId={skillId} setSkillId={setSkillId} />
           </ThemeColumn>
         </div>
@@ -135,7 +135,7 @@ function ComponentGallery({ tab, setTab, skillId, setSkillId }: { tab: "priority
         <CouncilMessage message={mockCouncilMessages[1]} skill={mockCouncilSkills[0]} />
         <DocCard doc={mockDocs[0]} selected />
         <MarkdownPreview>
-          <h1>PlanBee 前端简化设计决策</h1>
+          <h1>Honeydo 前端简化设计决策</h1>
           <h2>关键判断</h2>
           <p>用户第一眼应该看到内容，第二眼才感受到品牌。长文阅读保持克制、柔和和稳定。</p>
           <blockquote>蜂蜜金只作为低频信号，奶油白只作为局部温和信息层。</blockquote>

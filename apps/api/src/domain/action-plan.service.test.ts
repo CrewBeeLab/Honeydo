@@ -36,7 +36,7 @@ assert.equal(store.todos.size, initialTodoCount + 1, "confirmed ActionPlan creat
 
 const updatePlan = createActionPlan(store, {
   workspaceId: "default",
-  userMessage: "把完成 PlanBee v0.2 框架搭建改成 P2",
+  userMessage: "把完成 Honeydo v0.2 框架搭建改成 P2",
   understanding: "用户希望修改一条待办，确认后写入 Todo。",
   summary: "修改 1 条待办",
   riskLevel: "low",
@@ -44,7 +44,7 @@ const updatePlan = createActionPlan(store, {
     {
       type: "update_todo",
       targetId: "todo_seed_1",
-      previewText: "修改：完成 PlanBee v0.2 框架搭建（priority=P2）",
+      previewText: "修改：完成 Honeydo v0.2 框架搭建（priority=P2）",
       payload: {
         todoId: "todo_seed_1",
         priority: "P2",
@@ -61,7 +61,7 @@ assert.equal(store.todos.get("todo_seed_1")?.priority, "P2", "confirmed update_t
 
 const completePlan = createActionPlan(store, {
   workspaceId: "default",
-  userMessage: "把完成 PlanBee v0.2 框架搭建标记完成",
+  userMessage: "把完成 Honeydo v0.2 框架搭建标记完成",
   understanding: "用户希望完成一条待办，确认后写入 Todo。",
   summary: "完成 1 条待办",
   riskLevel: "low",
@@ -69,7 +69,7 @@ const completePlan = createActionPlan(store, {
     {
       type: "complete_todo",
       targetId: "todo_seed_1",
-      previewText: "完成：完成 PlanBee v0.2 框架搭建",
+      previewText: "完成：完成 Honeydo v0.2 框架搭建",
       payload: {
         todoId: "todo_seed_1",
       },
@@ -84,7 +84,7 @@ assert.ok(store.todos.get("todo_seed_1")?.completedAt, "complete_todo records co
 
 const archivePlan = createActionPlan(store, {
   workspaceId: "default",
-  userMessage: "归档完成 PlanBee v0.2 框架搭建",
+  userMessage: "归档完成 Honeydo v0.2 框架搭建",
   understanding: "用户希望归档一条待办，确认后写入 Todo。",
   summary: "归档 1 条待办",
   riskLevel: "medium",
@@ -92,7 +92,7 @@ const archivePlan = createActionPlan(store, {
     {
       type: "delete_todo",
       targetId: "todo_seed_1",
-      previewText: "删除/归档：完成 PlanBee v0.2 框架搭建",
+      previewText: "删除/归档：完成 Honeydo v0.2 框架搭建",
       payload: {
         todoId: "todo_seed_1",
       },

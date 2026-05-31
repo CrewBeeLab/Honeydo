@@ -187,7 +187,7 @@ assert.equal(enabledCouncilSkillsResponse.json<{ items: unknown[] }>().items.len
 const councilMessageResponse = await app.inject({
   method: "POST",
   url: "/api/v1/council/sessions/council_route_test/messages",
-  payload: { skillId: "jobs_product_lens", message: "PlanBee 是否应该保留 Dashboard？" },
+  payload: { skillId: "jobs_product_lens", message: "Honeydo 是否应该保留 Dashboard？" },
 });
 assert.equal(councilMessageResponse.statusCode, 200);
 assert.match(councilMessageResponse.json<{ content: string }>().content, /不会直接修改 Todo/);

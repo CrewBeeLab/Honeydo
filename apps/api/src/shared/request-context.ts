@@ -17,7 +17,7 @@ export function requireAppAuth(request: FastifyRequest, reply: FastifyReply): bo
   const authorization = Array.isArray(authorizationHeader) ? authorizationHeader[0] : authorizationHeader ?? "";
   const token = authorization.startsWith("Bearer ") ? authorization.slice("Bearer ".length) : "";
   if (token !== expectedToken) {
-    reply.status(401).send(apiError("UNAUTHORIZED", "Invalid PlanBee application token"));
+    reply.status(401).send(apiError("UNAUTHORIZED", "Invalid Honeydo application token"));
     return false;
   }
   return true;

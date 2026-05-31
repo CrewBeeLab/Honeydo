@@ -25,7 +25,7 @@ export function registerAgentRoutes(app: FastifyInstance, productStore: PlanBeeP
   });
 
   app.post("/sessions", async (request, reply) => {
-    const session = createChatSession(productStore, { workspaceId: getWorkspaceId(request), mode: "todo-agent", title: "PlanBee Agent Chat", idPrefix: "session" });
+    const session = createChatSession(productStore, { workspaceId: getWorkspaceId(request), mode: "todo-agent", title: "Honeydo Agent Chat", idPrefix: "session" });
     reply.status(201).send(session);
   });
 
@@ -50,7 +50,7 @@ export function registerAgentRoutes(app: FastifyInstance, productStore: PlanBeeP
 
   app.get("/sessions/:sessionId", async (request) => {
     const { sessionId } = request.params as { sessionId: string };
-    const session = ensureChatSession(productStore, { workspaceId: getWorkspaceId(request), id: sessionId, mode: "todo-agent", title: "PlanBee Agent Chat", idPrefix: "session" });
+    const session = ensureChatSession(productStore, { workspaceId: getWorkspaceId(request), id: sessionId, mode: "todo-agent", title: "Honeydo Agent Chat", idPrefix: "session" });
     const messages = listChatSessionMessages(productStore, sessionId);
     return { ...session, messages, ...buildAgentSessionReplayState(productStore, sessionId, messages) };
   });
@@ -85,7 +85,7 @@ async function createPendingTodoPlanFromAgentMessage(app: FastifyInstance, produ
   const body = request.body as { message?: string; confirmedUnderstanding?: boolean };
   const workspaceId = getWorkspaceId(request);
   const sourceRawText = body.message?.trim() || "未命名待办";
-  ensureChatSession(productStore, { workspaceId, id: sessionId, mode: "todo-agent", title: "PlanBee Agent Chat", idPrefix: "session" });
+  ensureChatSession(productStore, { workspaceId, id: sessionId, mode: "todo-agent", title: "Honeydo Agent Chat", idPrefix: "session" });
   const userMessage = appendUserMessageUnlessAlreadyPending(productStore, sessionId, sourceRawText, Boolean(body.confirmedUnderstanding));
   const actorUserId = getActorUserId(request);
   await agentHarness.getOrCreateSession({ productId: "planbee", productSessionId: sessionId, workspaceId, actorUserId, packageRef: PLANBEE_DEFAULT_AGENT_PACKAGE_REF, waggleSessionId: sessionId });
@@ -195,6 +195,6 @@ function buildPreflightUnderstanding(sourceRawText: string): { reply: string; ne
   const nextAction = isLikelyModification ? "定位目标 Todo，生成待确认的修改/完成/归档计划。" : "提取候选 Todo，执行查重，并生成待确认的创建计划。";
   return {
     nextAction,
-    reply: `我理解你想让 PlanBeeAgent 处理这段输入：${sourceRawText.slice(0, 120)}。这可能影响 Todo 数据库。我会先${nextAction}确认前不会写入数据库。`,
+    reply: `我理解你想让 Honeydo Agent 处理这段输入：${sourceRawText.slice(0, 120)}。这可能影响 Todo 数据库。我会先${nextAction}确认前不会写入数据库。`,
   };
 }

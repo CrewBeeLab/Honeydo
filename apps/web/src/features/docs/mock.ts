@@ -3,14 +3,14 @@ import type { MarkdownDocument } from "./types"
 export const mockDocs: MarkdownDocument[] = [
   {
     id: "1",
-    title: "PlanBee 前端简化设计决策",
+    title: "Honeydo 前端简化设计决策",
     date: "2026-05-12",
     source: "Decision Council",
     sourceType: "decision_council",
     todosCount: 2,
     tags: ["Design", "Framework"],
     updatedAt: "2026-05-12T00:00:00.000Z",
-    markdown: `# PlanBee 前端简化设计决策
+    markdown: `# Honeydo 前端简化设计决策
 
 ## 决策问题
 

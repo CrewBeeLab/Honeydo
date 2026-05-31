@@ -2,8 +2,8 @@ schema: waggle.product-integration.v0.6
 
 id: planbee
 version: 0.3.0
-name: PlanBee
-description: Product boundary for PlanBee AgentPackages consumed by Waggle.
+name: Honeydo
+description: Product boundary for Honeydo AgentPackages consumed by Waggle.
 
 tool_namespace: planbee.*
 

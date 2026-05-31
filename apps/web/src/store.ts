@@ -21,7 +21,7 @@ interface AppState {
 
 const getInitialTheme = (): ThemeMode => {
   if (typeof window === 'undefined') return 'dark';
-  const stored = window.localStorage.getItem('planbee-theme');
+  const stored = window.localStorage.getItem('honeydo-theme') ?? window.localStorage.getItem('planbee-theme');
   if (stored === 'light' || stored === 'dark' || stored === 'system') return stored;
   return 'system';
 };
@@ -35,14 +35,14 @@ export const useAppStore = create<AppState>((set) => ({
   theme: getInitialTheme(),
   setTheme: (theme) => {
     if (typeof window !== 'undefined') {
-      window.localStorage.setItem('planbee-theme', theme);
+      window.localStorage.setItem('honeydo-theme', theme);
     }
     set({ theme });
   },
   toggleTheme: () => set((state) => {
     const theme = state.theme === 'dark' ? 'light' : state.theme === 'light' ? 'system' : 'dark';
     if (typeof window !== 'undefined') {
-      window.localStorage.setItem('planbee-theme', theme);
+      window.localStorage.setItem('honeydo-theme', theme);
     }
     return { theme };
   }),

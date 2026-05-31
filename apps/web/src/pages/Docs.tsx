@@ -184,7 +184,7 @@ function filterDocs<T extends { title: string; markdown: string; source: string;
 }
 
 function toSafeFileName(value: string): string {
-  return value.trim().replace(/[<>:"/\\|?*\u0000-\u001F]/g, "-").replace(/\s+/g, " ").slice(0, 80) || "planbee-doc"
+  return value.trim().replace(/[<>:"/\\|?*\u0000-\u001F]/g, "-").replace(/\s+/g, " ").slice(0, 80) || "honeydo-doc"
 }
 
 function buildDocSearchParams(search: string, docId?: string): Record<string, string> {

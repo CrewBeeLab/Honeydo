@@ -31,7 +31,7 @@ export const mockCouncilMessages: CouncilMessage[] = [
   {
     id: "council_user_1",
     role: "user",
-    content: "PlanBee 是否应该只保留核心主入口？",
+    content: "Honeydo 是否应该只保留核心主入口？",
     createdAt: "2026-05-12T14:02:00+08:00",
   },
   {

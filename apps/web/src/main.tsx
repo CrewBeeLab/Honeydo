@@ -5,7 +5,7 @@ import './index.css';
 import { AppQueryProvider } from './lib/query-client.tsx';
 import { getEffectiveTheme, type ThemeMode } from './store.ts';
 
-const storedTheme = window.localStorage.getItem('planbee-theme');
+const storedTheme = window.localStorage.getItem('honeydo-theme') ?? window.localStorage.getItem('planbee-theme');
 const initialTheme: ThemeMode = storedTheme === 'light' || storedTheme === 'dark' || storedTheme === 'system'
   ? storedTheme
   : 'system';

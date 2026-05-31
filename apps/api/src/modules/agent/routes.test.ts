@@ -5,7 +5,7 @@ import { createReadOnlyTodoQueryResponse, extractTodoCandidatesFromMessage, isRe
 
 const store = createInMemoryProductStore();
 
-const candidates = extractTodoCandidatesFromMessage(store, "整理客户会议纪要\n完成 PlanBee v0.2 框架搭建");
+const candidates = extractTodoCandidatesFromMessage(store, "整理客户会议纪要\n完成 Honeydo v0.2 框架搭建");
 
 assert.equal(candidates.length, 2);
 assert.equal(candidates[0].title, "整理客户会议纪要");
@@ -36,30 +36,30 @@ assert.match(queryResponse.reply, /未生成 ActionPlan/);
 process.env.NODE_ENV = "test";
 const { buildApp } = await import("../../main");
 const routeStore = createInMemoryProductStore();
-routeStore.todos.set("todo_route_planbee_publish", { ...routeStore.todos.get("todo_seed_1")!, id: "todo_route_planbee_publish", title: "准备 PlanBee 发布检查", priority: "P2", createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() });
+routeStore.todos.set("todo_route_honeydo_publish", { ...routeStore.todos.get("todo_seed_1")!, id: "todo_route_honeydo_publish", title: "准备 Honeydo 发布检查", priority: "P2", createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() });
 routeStore.agentRuns.set("agent_run_tool_test", { id: "agent_run_tool_test", workspaceId: "default", sessionId: "session_route_test", agentId: "planbee.todo-manager", mode: "agent-package", status: "running", actorUserId: "dev-user", input: { message: "tool test", packageRef: { id: "planbee.todo-manager", version: "0.3.0" } }, createdAt: new Date().toISOString(), startedAt: new Date().toISOString() });
 const app = buildApp(routeStore);
 await app.ready();
 
 const toolHeaders = { "x-waggle-agent-package-id": "planbee.todo-manager", "x-waggle-run-id": "agent_run_tool_test", "x-waggle-tool-call-id": "tool_call_test_1", "x-waggle-idempotency-key": "idem_tool_test_1", "x-waggle-workspace-id": "default", "x-waggle-run-permission-boundary-id": "rpb_tool_test_1" };
-const toolResponse = await app.inject({ method: "POST", url: "/internal/agent-tools/v1/todos.search", headers: toolHeaders, payload: { query: "PlanBee" } });
+const toolResponse = await app.inject({ method: "POST", url: "/internal/agent-tools/v1/todos.search", headers: toolHeaders, payload: { query: "Honeydo" } });
 assert.equal(toolResponse.statusCode, 200);
 assert.equal(routeStore.idempotencyKeys.get("idem_tool_test_1")?.status, "completed", "successful internal tool call should complete idempotency key");
 assert.equal(routeStore.agentToolCalls.get("tool_call_test_1")?.status, "completed", "internal tool call should be recorded against AgentRun");
 assert.ok(Array.from(routeStore.auditLogs.values()).some((event) => event.eventType === "agent_tool.call.started" && event.targetId === "todos.search"), "internal tool start should be audited");
 assert.ok(Array.from(routeStore.auditLogs.values()).some((event) => event.eventType === "agent_tool.call.completed" && event.targetId === "todos.search"), "internal tool completion should be audited");
-const duplicateToolResponse = await app.inject({ method: "POST", url: "/internal/agent-tools/v1/todos.search", headers: toolHeaders, payload: { query: "PlanBee" } });
+const duplicateToolResponse = await app.inject({ method: "POST", url: "/internal/agent-tools/v1/todos.search", headers: toolHeaders, payload: { query: "Honeydo" } });
 assert.equal(duplicateToolResponse.statusCode, 409, "duplicate internal tool idempotency key should be rejected");
 
 const contextResponse = await app.inject({ method: "POST", url: "/api/v1/agent/context", payload: { productSessionId: "session_route_test", currentRoute: "/todos", visibleState: { filter: "today" } } });
 assert.equal(contextResponse.statusCode, 200);
-assert.equal(contextResponse.json<{ productId: string; data_boundary?: { businessDatabaseOwner?: string } }>().productId, "planbee", "Agent context provider should expose PlanBee product context");
+assert.equal(contextResponse.json<{ productId: string; data_boundary?: { businessDatabaseOwner?: string } }>().productId, "planbee", "Agent context provider should expose the compatibility product context id");
 assert.equal(contextResponse.json<{ data_boundary?: { businessDatabaseOwner?: string } }>().data_boundary?.businessDatabaseOwner, "product_backend", "Agent context provider must preserve product-owned business boundary");
 
 const candidateResponse = await app.inject({
   method: "POST",
   url: "/api/v1/agent/sessions/session_route_test/messages",
-  payload: { message: "明天整理客户会议纪要\n完成 PlanBee v0.2 框架搭建" },
+  payload: { message: "明天整理客户会议纪要\n完成 Honeydo v0.2 框架搭建" },
 });
 assert.equal(candidateResponse.statusCode, 200);
 const understandingBody = candidateResponse.json() as { actionPlanId?: string; agentRunId?: string; cards?: Array<{ type: string; payload: unknown }> };
@@ -80,7 +80,7 @@ assert.match(understandingReplayResponse.json<{ understandingPrompt?: { sourceRa
 const confirmedCandidateResponse = await app.inject({
   method: "POST",
   url: "/api/v1/agent/sessions/session_route_test/messages",
-  payload: { message: "明天整理客户会议纪要\n完成 PlanBee v0.2 框架搭建", confirmedUnderstanding: true },
+  payload: { message: "明天整理客户会议纪要\n完成 Honeydo v0.2 框架搭建", confirmedUnderstanding: true },
 });
 assert.equal(confirmedCandidateResponse.statusCode, 200);
 const candidateBody = confirmedCandidateResponse.json() as { actionPlanId?: string; agentRunId?: string; cards?: Array<{ type: string; payload: unknown }> };
@@ -126,7 +126,7 @@ assert.ok((pendingReplay.candidates?.length ?? 0) >= 2, "pending session replay 
 const ambiguousUpdateResponse = await app.inject({
   method: "POST",
   url: "/api/v1/agent/sessions/session_route_test/messages",
-  payload: { message: "把 PlanBee 改成 P2", confirmedUnderstanding: true },
+  payload: { message: "把 Honeydo 改成 P2", confirmedUnderstanding: true },
 });
 assert.equal(ambiguousUpdateResponse.statusCode, 200);
 const ambiguousBody = ambiguousUpdateResponse.json() as { actionPlanId?: string; cards?: Array<{ type: string; payload: { todos?: unknown[] } }> };
@@ -138,7 +138,7 @@ assert.equal(targetReplayResponse.json<{ targetSelection?: { todos?: unknown[] }
 const updateResponse = await app.inject({
   method: "POST",
   url: "/api/v1/agent/sessions/session_route_test/messages",
-  payload: { message: "把完成 PlanBee v0.2 框架搭建改成 P2", confirmedUnderstanding: true },
+  payload: { message: "把完成 Honeydo v0.2 框架搭建改成 P2", confirmedUnderstanding: true },
 });
 
 assert.equal(updateResponse.statusCode, 200);
@@ -165,7 +165,7 @@ assert.equal(repeatConfirmResponse.statusCode, 200, "repeated confirm should be 
 const completeResponse = await app.inject({
   method: "POST",
   url: "/api/v1/agent/sessions/session_route_test/messages",
-  payload: { message: "把完成 PlanBee v0.2 框架搭建标记完成", confirmedUnderstanding: true },
+  payload: { message: "把完成 Honeydo v0.2 框架搭建标记完成", confirmedUnderstanding: true },
 });
 const completeBody = completeResponse.json() as { actionPlanId?: string; cards?: Array<{ type: string; payload: unknown }> };
 const completeActionPlan = completeBody.cards?.find((card) => card.type === "action_plan")?.payload as { actions?: Array<{ type?: string }> } | undefined;
@@ -177,7 +177,7 @@ assert.equal(routeStore.todos.get("todo_seed_1")?.status, "done", "confirmed Age
 const deleteResponse = await app.inject({
   method: "POST",
   url: "/api/v1/agent/sessions/session_route_test/messages",
-  payload: { message: "删除完成 PlanBee v0.2 框架搭建", confirmedUnderstanding: true },
+  payload: { message: "删除完成 Honeydo v0.2 框架搭建", confirmedUnderstanding: true },
 });
 const deleteBody = deleteResponse.json() as { actionPlanId?: string; cards?: Array<{ type: string; payload: unknown }> };
 const deleteActionPlan = deleteBody.cards?.find((card) => card.type === "action_plan")?.payload as { actions?: Array<{ type?: string }>; riskLevel?: string } | undefined;

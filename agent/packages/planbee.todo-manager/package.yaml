@@ -6,7 +6,7 @@ version: 0.3.0
 package_kind: agent
 status: draft
 
-name: PlanBee Todo Manager
+name: Honeydo Todo Manager
 description: >
   Extracts, deduplicates, proposes, and confirms action items from natural-language input.
   Use when users want to create, update, complete, archive, query, or organize Todo items through conversation.

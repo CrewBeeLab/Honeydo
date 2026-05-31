@@ -18,7 +18,7 @@ const port = Number(process.env.PLANBEE_API_PORT ?? 4000);
 export function buildApp(productStore: PlanBeeProductStore): FastifyInstance {
   const app = Fastify({ logger: true, bodyLimit: 2 * 1024 * 1024 });
 
-  app.get("/health", async () => ({ status: "ok", service: "planbee-api" }));
+  app.get("/health", async () => ({ status: "ok", service: "honeydo-api" }));
 
   app.addHook("preHandler", async (request, reply) => {
     if (request.url.startsWith("/health") || request.url.startsWith("/internal/") || request.url.startsWith("/dev/")) return;

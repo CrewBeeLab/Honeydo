@@ -125,7 +125,7 @@ export class WaggleHarnessAdapter implements AgentHarnessPort {
 
   async explainPermission(input: ExplainPermissionInput): Promise<PermissionExplanation> {
     if (/^(database|shell|fs|network|permission|package|waggle)\./.test(input.toolName)) {
-      return { decision: "deny", reasons: ["Forbidden by PlanBee product_api AgentPackage policy."], source: "local_contract" };
+      return { decision: "deny", reasons: ["Forbidden by Honeydo product_api AgentPackage policy."], source: "local_contract" };
     }
     if (/delete|merge|commit|publish|write/.test(input.toolName)) {
       return { decision: "ask", reasons: ["Business write or destructive effect requires product-owned confirmation."], source: "local_contract" };

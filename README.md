@@ -1,8 +1,8 @@
-# PlanBee
+# Honeydo
 
-PlanBee is an Agent-native Todo and decision-assistance workbench. It turns scattered input into confirmable, deduplicated, traceable action items and preserves important conversations as Markdown documents.
+Honeydo is an Agent-native Todo and decision-assistance workbench. It turns scattered input into confirmable, deduplicated, traceable action items and preserves important conversations as Markdown documents.
 
-The product promise is: **把混乱想法，变成清晰行动。**
+The product promise is: **把事情变成要做、能做、会完成的事。**
 
 ## Product boundary
 
@@ -27,16 +27,16 @@ Key red lines:
 ```text
 apps/web                 React/Vite product UI workspace
 apps/api                 Fastify backend API and internal Agent Tool API
-apps/worker              Async PlanBee worker boundary
+apps/worker              Async Honeydo worker boundary
 packages/shared          Shared domain types and DTOs
 packages/db              Prisma/PostgreSQL schema boundary
 packages/api-client      Typed API client boundary
 packages/ui-contracts    Agent chat card contract boundary
 packages/policy-contracts Capability/policy contract boundary
-agent/product-integrations/planbee PlanBee ProductIntegration CAP source
-agent/packages/planbee.* CAP v0.2 AgentPackages
+agent/product-integrations/planbee Honeydo ProductIntegration CAP source (legacy `planbee` protocol id)
+agent/packages/planbee.* CAP v0.2 AgentPackages (legacy `planbee.*` ids)
 agent/planbee-agent      Legacy Agent package migration reference and card schemas
-charts/planbee           PlanBee Helm chart skeleton
+charts/planbee           Honeydo Helm chart skeleton (legacy chart path)
 infra                    Caddy/K3s deployment helpers
 docs                     Architecture notes
 ```
@@ -62,7 +62,7 @@ Important docs:
 
 **Prerequisites:** Node.js 24 LTS and PostgreSQL with pgvector for the default API runtime.
 
-PlanBee API runtime uses Prisma/PostgreSQL only. For local development, start PostgreSQL via Docker Compose and use:
+Honeydo API runtime uses Prisma/PostgreSQL only. For local development, start PostgreSQL via Docker Compose and use the current compatibility database defaults:
 
 ```bash
 docker compose up -d postgres

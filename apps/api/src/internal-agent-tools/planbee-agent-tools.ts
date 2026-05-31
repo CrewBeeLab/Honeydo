@@ -55,7 +55,7 @@ export async function checkTodoDuplicatesForAgent(productStore: PlanBeeProductSt
   return {
     referenceMatches: matches,
     matches,
-    agentInstruction: "这些是向量/规则查重召回的参考相似项，不是最终重复结论。PlanBeeAgent 必须综合标题、对象、交付物、时间和来源上下文判断 duplicate / not_duplicate / uncertain；只有判断重复或不确定时才展示重复提醒卡。",
+    agentInstruction: "这些是向量/规则查重召回的参考相似项，不是最终重复结论。Honeydo Agent 必须综合标题、对象、交付物、时间和来源上下文判断 duplicate / not_duplicate / uncertain；只有判断重复或不确定时才展示重复提醒卡。",
   };
 }
 
@@ -64,7 +64,7 @@ export function createPendingActionPlanForAgent(productStore: PlanBeeProductStor
 }
 
 export function draftDocumentFromAgentChat(input: { title?: string; transcript?: string; summary?: string }): Record<string, unknown> {
-  const title = input.title ?? "PlanBee Agent Summary";
+  const title = input.title ?? "Honeydo Agent Summary";
   const body = input.summary?.trim() || input.transcript?.trim() || "待根据聊天内容补充。";
   return { title, content: `# ${title}\n\n## 摘要\n\n${body}\n`, sourceType: "agent_chat" };
 }

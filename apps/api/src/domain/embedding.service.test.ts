@@ -33,7 +33,7 @@ const fallbackStore = createInMemoryProductStore();
 fallbackStore.findSemanticTodoDuplicates = async () => {
   throw new Error("pgvector unavailable");
 };
-const fallbackMatches = await findTodoDuplicateMatchesWithSemanticFallback(fallbackStore, { title: "完成 PlanBee v0.2 框架搭建" }, { workspaceId: "default", threshold: 0.82 });
+const fallbackMatches = await findTodoDuplicateMatchesWithSemanticFallback(fallbackStore, { title: "完成 Honeydo v0.2 框架搭建" }, { workspaceId: "default", threshold: 0.82 });
 assert.equal(fallbackMatches[0]?.existingTodoId, "todo_seed_1", "lexical dedupe should remain available when semantic lookup fails");
 
 console.log("embedding service test passed");

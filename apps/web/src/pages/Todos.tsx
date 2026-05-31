@@ -157,7 +157,7 @@ export default function Todos() {
         {todosQuery.isError && <div className="text-sm text-[var(--danger)]">Todo list failed to load. Check the API service and retry.</div>}
         {!todosQuery.isLoading && !todosQuery.isError && todos.length === 0 && (
           <div className="rounded-[var(--pb-radius-2xl)] border border-[var(--pb-border-subtle)] bg-[var(--surface-1)] p-8 text-sm text-[var(--text-muted)] shadow-[var(--pb-shadow-card)]">
-            还没有待办。你可以手动添加，也可以到 Agent 页面让 PlanBeeAgent 帮你整理。
+            还没有待办。你可以手动添加，也可以到 Agent 页面让 Honeydo Agent 帮你整理。
           </div>
         )}
         {viewMode === "priority"

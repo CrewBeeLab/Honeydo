@@ -21,7 +21,7 @@ interface AgentComposerProps {
   onSuggestionSelect?: (suggestion: string) => void;
 }
 
-export function AgentComposer({ value, onChange, placeholder = "Tell PlanBeeAgent what to add, organize, or find...", ariaLabel = "Message PlanBeeAgent", showAttach = true, disabled = false, disabledReason, isBusy = false, busyLabel = "PlanBeeAgent is working...", error, suggestions = [], onSubmit, onRetry, onStop, onSuggestionSelect }: AgentComposerProps) {
+export function AgentComposer({ value, onChange, placeholder = "Tell Honeydo Agent what to add, organize, or find...", ariaLabel = "Message Honeydo Agent", showAttach = true, disabled = false, disabledReason, isBusy = false, busyLabel = "Honeydo Agent is working...", error, suggestions = [], onSubmit, onRetry, onStop, onSuggestionSelect }: AgentComposerProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const isComposingRef = useRef(false)
   const hintId = useId()

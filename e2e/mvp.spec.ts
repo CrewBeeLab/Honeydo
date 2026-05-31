@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 test.describe.configure({ mode: "serial" });
 
-test.describe("PlanBee PRD v0.4 MVP acceptance", () => {
+test.describe("Honeydo PRD v0.4 MVP acceptance", () => {
   test("keeps the MVP information architecture focused", async ({ page }) => {
     await page.goto("/");
     await expect(page).toHaveURL(/\/todos$/);
@@ -59,12 +59,12 @@ test.describe("PlanBee PRD v0.4 MVP acceptance", () => {
     await expect(page.getByText("Unsaved changes")).toBeHidden();
 
     await page.getByRole("button", { name: "Link to Todo" }).click();
-    await page.getByPlaceholder("Search Todos by title, description, or type").fill("PlanBee v0.2");
-    await page.getByRole("button", { name: /完成 PlanBee v0\.2 框架搭建/ }).click();
+    await page.getByPlaceholder("Search Todos by title, description, or type").fill("Honeydo v0.2");
+    await page.getByRole("button", { name: /完成 Honeydo v0\.2 框架搭建/ }).click();
     await expect(page.getByText("1 linked")).toBeVisible();
 
     await page.goto("/todos");
-    await page.getByPlaceholder("Filter todos...").fill("完成 PlanBee v0.2");
+    await page.getByPlaceholder("Filter todos...").fill("完成 Honeydo v0.2");
     await expect(page.getByText("1 Docs")).toBeVisible();
   });
 
@@ -72,7 +72,7 @@ test.describe("PlanBee PRD v0.4 MVP acceptance", () => {
     await page.goto("/council");
     await expect(page.getByText(/AI 决策辅助|AI decision/i)).toBeVisible();
 
-    await page.getByLabel("Message Council Skill").fill("PlanBee MVP 是否应该先补 E2E？");
+    await page.getByLabel("Message Council Skill").fill("Honeydo MVP 是否应该先补 E2E？");
     await page.getByRole("button", { name: "Send message" }).click();
     await expect(page.getByText(/不会直接修改 Todo|不直接修改 Todo/)).toBeVisible();
 
@@ -82,7 +82,7 @@ test.describe("PlanBee PRD v0.4 MVP acceptance", () => {
     await expect(page.getByText(/Decision Note saved to Docs/)).toBeVisible();
 
     await page.goto("/docs");
-    await expect(page.getByText(/Decision Note - PlanBee MVP/)).toBeVisible();
+    await expect(page.getByText(/Decision Note - Honeydo MVP/)).toBeVisible();
   });
 
   test("keeps Agent writes confirmation-gated, deduped, and second-confirmed", async ({ page, request }) => {
@@ -94,7 +94,7 @@ test.describe("PlanBee PRD v0.4 MVP acceptance", () => {
     });
 
     await page.goto("/agent");
-    await page.getByLabel("Message PlanBeeAgent").fill(`帮我新增一个待办：${createTitle}`);
+    await page.getByLabel("Message Honeydo Agent").fill(`帮我新增一个待办：${createTitle}`);
     await page.getByRole("button", { name: "Send message" }).click();
     await expect(page.getByText("Candidate Todos")).toBeVisible();
     await expect(page.getByText("准备执行")).toBeVisible();
@@ -110,17 +110,17 @@ test.describe("PlanBee PRD v0.4 MVP acceptance", () => {
     await expect(page.getByRole("heading", { name: new RegExp(createTitle) })).toBeVisible();
 
     await page.goto("/agent");
-    await page.getByLabel("Message PlanBeeAgent").fill("完成 PlanBee v0.2 框架搭建");
+    await page.getByLabel("Message Honeydo Agent").fill("完成 Honeydo v0.2 框架搭建");
     await page.getByRole("button", { name: "Send message" }).click();
     await expect(page.getByText("Duplicate Check")).toBeVisible();
     await expect(page.getByRole("button", { name: "合并到已有事项" })).toBeDisabled();
 
-    await page.getByLabel("Message PlanBeeAgent").fill("请总结这段 Agent 对话并生成 Markdown 文档");
+    await page.getByLabel("Message Honeydo Agent").fill("请总结这段 Agent 对话并生成 Markdown 文档");
     await page.getByRole("button", { name: "Send message" }).click();
     await expect(page.getByText("Review before saving to Docs")).toBeVisible();
     await page.getByRole("button", { name: "Cancel draft" }).click();
 
-    await page.getByLabel("Message PlanBeeAgent").fill(`删除${deleteTitle}`);
+    await page.getByLabel("Message Honeydo Agent").fill(`删除${deleteTitle}`);
     await page.getByRole("button", { name: "Send message" }).click();
     await expect(page.getByText("该计划包含删除、归档、合并或覆盖类高风险操作，需要二次确认。第一次点击只会打开二次确认，不会写入数据。"))
       .toBeVisible();

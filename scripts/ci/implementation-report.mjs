@@ -57,7 +57,7 @@ const routeRows = routes.map((route) => {
   return [route, expected, actual, status];
 });
 
-const markdown = `# PlanBee Implementation Report
+const markdown = `# Honeydo Implementation Report
 
 Generated: ${report.generatedAt}
 

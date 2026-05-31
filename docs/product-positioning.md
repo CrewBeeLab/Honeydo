@@ -1,24 +1,28 @@
-# PlanBee Product Positioning
+# Honeydo Product Positioning
 
-Version: v0.3 positioning baseline
+Version: v0.4 positioning baseline
 
 Concept taxonomy and naming doctrine: [`docs/conceptual-framework.md`](./conceptual-framework.md).
 
 ## One-line positioning
 
-PlanBee is an Agent-native Todo and decision-assistance workbench.
+Honeydo is an Agent-native Todo and decision-assistance workbench.
 
 It turns scattered input into confirmable, deduplicated, traceable action items and preserves important conversations as Markdown documents.
 
 ## Conceptual essence
 
-PlanBee is a controlled action-clarification system: it turns unclear intention into reviewed candidates, duplicate-aware proposals, user-confirmed ActionPlans, deterministic backend writes, and preserved context.
+Honeydo is a controlled action-clarification system: it turns unclear intention into reviewed candidates, duplicate-aware proposals, user-confirmed ActionPlans, deterministic backend writes, and preserved context.
 
 Names and UI forms are treated as instruments. Candidates, duplicate reviews, confirmation states, traces and package details exist to support the action loop; they must not harden into ordinary product destinations unless the PRD deliberately changes the product boundary.
 
 ## User-facing expression
 
-把混乱想法，变成清晰行动。
+把事情变成要做、能做、会完成的事。
+
+## Implementation compatibility note
+
+The product-facing brand is **Honeydo**. During the rename window, internal compatibility identifiers may still use the legacy `planbee` namespace: npm package scope `@planbee/*`, CAP ids such as `planbee.todo-manager`, environment variables like `PLANBEE_AGENT_TOOL_TOKEN`, chart paths, and default local database names. These are protocol/compatibility ids, not user-facing product positioning.
 
 ## Product category
 
@@ -36,7 +40,7 @@ Todos -> Agent -> Council -> Docs
 
 `Settings` is a weak entry at the bottom of the shell. Dashboard, Candidates, Reviews, Harness, Packages, Tool Registry, Run Trace, and Ideas are not ordinary-user primary navigation items.
 
-## What PlanBee is
+## What Honeydo is
 
 1. A Todo workbench centered on action items.
 2. An Agent collaboration interface for understanding natural language and proposing Todo operations.
@@ -46,7 +50,7 @@ Todos -> Agent -> Council -> Docs
 6. A Markdown document layer for decision notes, summaries, and action context.
 7. A quiet professional workbench with low-noise UI.
 
-## What PlanBee is not
+## What Honeydo is not
 
 1. Not a generic checklist app.
 2. Not an AI chatbot without product data.

@@ -72,7 +72,7 @@ function executeCreateTodoAction(productStore: PlanBeeProductStore, workspaceId:
 
 function executeCreateDocAction(productStore: PlanBeeProductStore, workspaceId: string, action: AgentAction, executedAt: string): AgentAction {
   const payload = action.payload;
-  const title = typeof payload.title === "string" ? payload.title.trim() : "PlanBee Agent Document";
+  const title = typeof payload.title === "string" ? payload.title.trim() : "Honeydo Agent Document";
   const content = typeof payload.content === "string" ? payload.content : typeof payload.markdown === "string" ? payload.markdown : "";
   if (!title) return { ...action, status: "failed", error: "create_doc payload.title is required", executedAt };
   const doc: MarkdownDocument = {

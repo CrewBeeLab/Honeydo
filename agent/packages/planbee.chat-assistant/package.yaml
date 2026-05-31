@@ -6,9 +6,9 @@ version: 0.3.0
 package_kind: agent
 status: draft
 
-name: PlanBee Chat Assistant
+name: Honeydo Chat Assistant
 description: >
-  Provides low-risk route-aware PlanBee conversation help, Todo lookup, and Markdown drafts.
+  Provides low-risk route-aware Honeydo conversation help, Todo lookup, and Markdown drafts.
   Use when users need general guidance rather than Todo write proposals or formal Council decisions.
 
 owner:

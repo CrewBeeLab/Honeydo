@@ -15,7 +15,7 @@ export function createInMemoryProductStore(): PlanBeeProductStore {
         {
           id: "todo_seed_1",
           workspaceId: "default",
-          title: "完成 PlanBee v0.2 框架搭建",
+          title: "完成 Honeydo v0.2 框架搭建",
           description: "建立 Todos、Agent、Council、Docs 与 Settings 的后端边界。",
           status: "active",
           priority: "P1",

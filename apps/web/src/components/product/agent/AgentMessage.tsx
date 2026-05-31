@@ -17,7 +17,7 @@ export function AgentMessage({ role, children, timestamp, className }: AgentMess
     <div className={cn("flex w-full gap-3", isUser ? "justify-end" : "justify-start", className)}>
       {!isUser && <Avatar tone="agent" />}
       <div className={cn("flex max-w-[760px] flex-col gap-1", isUser ? "items-end" : "items-start")}>
-        <div className="px-1 text-[11px] font-medium text-[var(--text-tertiary)]">{isUser ? "You" : "PlanBeeAgent"}</div>
+        <div className="px-1 text-[11px] font-medium text-[var(--text-tertiary)]">{isUser ? "You" : "Honeydo Agent"}</div>
         <div
           className={cn(
             "whitespace-pre-wrap text-[15px] leading-relaxed",

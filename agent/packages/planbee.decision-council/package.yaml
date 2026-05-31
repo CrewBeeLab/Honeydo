@@ -6,7 +6,7 @@ version: 0.3.0
 package_kind: agent
 status: draft
 
-name: PlanBee Decision Council
+name: Honeydo Decision Council
 description: >
   Provides method-oriented decision assistance and drafts Markdown Decision Notes.
   Use when users want structured judgment, risks, and next-step options without direct Todo modification.

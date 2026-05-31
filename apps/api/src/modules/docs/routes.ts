@@ -91,7 +91,7 @@ export function registerDocsRoutes(app: FastifyInstance, productStore: PlanBeePr
 
   app.post("/from-chat/draft", async (request) => {
     const body = request.body as { title?: string; content?: string; summary?: string; sourceType?: MarkdownDocumentSourceType };
-    const title = body.title ?? "PlanBee Chat Summary";
+    const title = body.title ?? "Honeydo Chat Summary";
     return {
       title,
       content: body.content ?? `# ${title}\n\n## 摘要\n\n${body.summary ?? "待补充聊天总结。"}\n`,
@@ -103,7 +103,7 @@ export function registerDocsRoutes(app: FastifyInstance, productStore: PlanBeePr
     const body = request.body as { title?: string; content?: string; sourceType?: MarkdownDocumentSourceType; sourceSessionId?: string; linkedTodoIds?: string[] };
     const workspaceId = getWorkspaceId(request);
     const now = nowIso();
-    const title = body.title?.trim() || "PlanBee Chat Summary";
+    const title = body.title?.trim() || "Honeydo Chat Summary";
     const doc: MarkdownDocument = {
       id: createDocId(),
       workspaceId,

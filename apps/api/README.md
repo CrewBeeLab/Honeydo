@@ -1,6 +1,6 @@
-# PlanBee API
+# Honeydo API
 
-`apps/api` is the Fastify-based PlanBee product backend. It owns product data, domain rules, frontend APIs, internal Agent Tool APIs, and deterministic ActionPlan execution.
+`apps/api` is the Fastify-based Honeydo product backend. It owns product data, domain rules, frontend APIs, internal Agent Tool APIs, and deterministic ActionPlan execution.
 
 ## Product responsibilities
 

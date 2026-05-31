@@ -1,4 +1,4 @@
-# PlanBee MVP Acceptance Matrix
+# Honeydo MVP Acceptance Matrix
 
 Source: PRD v0.4, sections 18 and core P0/P1 flows. This matrix defines the MVP release-candidate acceptance gate and links each area to automated evidence where available.
 

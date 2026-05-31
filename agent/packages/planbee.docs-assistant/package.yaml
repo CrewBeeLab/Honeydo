@@ -6,7 +6,7 @@ version: 0.3.0
 package_kind: agent
 status: draft
 
-name: PlanBee Docs Assistant
+name: Honeydo Docs Assistant
 description: >
   Drafts Markdown from Agent/Council conversations and proposes Todo links.
   Use when users want readable action context, decision notes, or document previews without immediate save/link writes.

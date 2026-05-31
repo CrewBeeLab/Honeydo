@@ -3,7 +3,7 @@ schema: cap.tools.v0.2
 tools:
   - name: planbee.todos.search
     title: Search Todos
-    description: Search PlanBee Todos by query and filters. Read-only.
+    description: Search Honeydo Todos by query and filters. Read-only.
     source: product_integration
     provider_operation: todos.search
     method: POST
@@ -27,7 +27,7 @@ tools:
 
   - name: planbee.todos.get
     title: Get Todo
-    description: Get one PlanBee Todo by id. Read-only.
+    description: Get one Honeydo Todo by id. Read-only.
     source: product_integration
     provider_operation: todos.get
     method: POST
