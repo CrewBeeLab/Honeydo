@@ -15,9 +15,9 @@ packages/db              Database schema boundary owned by PlanBee backend
 packages/api-client      Frontend API client boundary
 packages/ui-contracts    Persisted chat card payload contracts
 packages/policy-contracts Capability and policy contracts shared by PlanBee-side code
-agent/product-integrations/planbee ProductIntegration for external BeeLoop runtime
-agent/packages/planbee.* CAP v0.2 AgentPackages for external BeeLoop runtime
-charts/planbee           PlanBee Helm chart skeleton; references external BeeLoop only
+agent/product-integrations/planbee ProductIntegration for external Waggle runtime
+agent/packages/planbee.* CAP v0.2 AgentPackages for external Waggle runtime
+charts/planbee           PlanBee Helm chart skeleton; references external Waggle only
 infra                    PlanBee Caddy/K3s helpers
 docs                     Product and architecture source of truth
 ```
@@ -41,7 +41,7 @@ docs                     Product and architecture source of truth
 7. `/api/v1/*` is canonical; legacy `/api/*` aliases must not be reintroduced.
 8. Agent and Council message creation must remain session-scoped: `/api/v1/agent/sessions/:sessionId/messages` and `/api/v1/council/sessions/:sessionId/messages`.
 9. Settings APIs may expose Agent behavior and Council skill enablement to the frontend, but Agent tools may only read taxonomy and must not mutate settings.
-10. `apps/worker` may run PlanBee async jobs, but must not host BeeLoop run-loop or PI runtime code.
+10. `apps/worker` may run PlanBee async jobs, but must not host Waggle run-loop or PI runtime code.
 
 ## Agent package rules
 
@@ -62,7 +62,7 @@ docs                     Product and architecture source of truth
 5. `docs/backend-architecture.md` explains the backend/Harness split.
 6. `docs/framework-alignment.md` explains engineering constraints derived from product positioning.
 7. `docs/engineering-quality.md` defines architecture quality, naming and equivalent-refactoring rules.
-8. `docs/agent-integration.md` explains the external BeeLoop / PI adapter contract.
+8. `docs/agent-integration.md` explains the external Waggle / PI adapter contract.
 9. `docs/security-permissions.md` explains capability, confirmation, sandbox and internal route rules.
 10. `docs/deployment.md` explains the K3s/Helm/Caddy deployment baseline.
 11. New modules should update docs in the same change when they modify product or architecture boundaries.

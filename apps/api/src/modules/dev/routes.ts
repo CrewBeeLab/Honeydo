@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { PLANBEE_AGENT_PACKAGE_IDS, PLANBEE_AGENT_TOOL_NAMES, PLANBEE_CAP_TOOL_ALIASES } from "../../internal-agent-tools/tool-names";
-import { listReceivedBeeLoopEvents } from "../harness-callbacks/routes";
+import { listReceivedWaggleEvents } from "../waggle-callbacks/routes";
 import type { PlanBeeProductStore } from "../../product-store/product-store";
 import { apiError } from "../../shared/errors";
 
@@ -28,7 +28,7 @@ export function registerDevRoutes(app: FastifyInstance, productStore: PlanBeePro
       packagePaths: PLANBEE_AGENT_PACKAGE_IDS.map((id) => `agent/packages/${id}/package.yaml`),
       productIntegrationPath: "agent/product-integrations/planbee/product-integration.yaml",
       capSchemaVersion: "0.2",
-      beeloopManifestTarget: "beeloop.agent-manifest/v0.5",
+      waggleManifestTarget: "waggle.agent-manifest/v0.6",
       promptVisibility: "redacted",
     };
   });
@@ -49,7 +49,7 @@ export function registerDevRoutes(app: FastifyInstance, productStore: PlanBeePro
   });
 
   app.get("/runs", async () => {
-    return { items: listReceivedBeeLoopEvents() };
+    return { items: listReceivedWaggleEvents() };
   });
 
   app.get("/action-plans/:planId/trace", async (request, reply) => {

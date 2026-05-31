@@ -29,4 +29,4 @@ This matrix maps PRD P0/P1 requirements to current framework owners. The executa
 
 ## Remaining product implementation work
 
-The current framework now includes browser-level MVP smoke coverage through Playwright. Production work still needs real BeeLoop/LLM ChatSession orchestration, real dedupe embeddings/rerank, deeper failure-mode E2E, SSE streaming, Harness integration, audit logs, and external-release auth hardening.
+The current framework now includes browser-level MVP smoke coverage through Playwright. Production work still needs real Waggle/LLM ChatSession orchestration, real dedupe embeddings/rerank, deeper failure-mode E2E, SSE streaming, Harness integration, audit logs, and external-release auth hardening.

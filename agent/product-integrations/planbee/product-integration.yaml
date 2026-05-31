@@ -1,9 +1,9 @@
-schema: cap.product-integration.v0.2
+schema: waggle.product-integration.v0.6
 
 id: planbee
 version: 0.3.0
 name: PlanBee
-description: Product boundary for PlanBee AgentPackages consumed by BeeLoop.
+description: Product boundary for PlanBee AgentPackages consumed by Waggle.
 
 tool_namespace: planbee.*
 
@@ -14,21 +14,22 @@ tool_provider:
   auth:
     type: bearer_service_token
     token_env: PLANBEE_AGENT_TOOL_TOKEN
-    capability_token: required
+    run_permission_boundary: required
   timeout_ms: 30000
   required_headers:
-    - X-Workspace-Id
-    - X-Actor-User-Id
-    - X-Agent-Id
-    - X-Agent-Run-Id
-    - X-Session-Id
-    - X-Idempotency-Key
-    - X-Capability-Token
+    - X-Waggle-Workspace-Id
+    - X-Waggle-Actor-User-Id
+    - X-Waggle-Agent-Package-Id
+    - X-Waggle-Run-Id
+    - X-Waggle-Session-Id
+    - X-Waggle-Tool-Call-Id
+    - X-Waggle-Idempotency-Key
+    - X-Waggle-Run-Permission-Boundary-Id
 
 callback:
   protocol: http
-  event_endpoint: /internal/harness-callbacks/v1/runs/{runId}/events
-  status_endpoint: /internal/harness-callbacks/v1/runs/{runId}/status
+  event_endpoint: /internal/waggle-callbacks/v1/runs/{runId}/events
+  status_endpoint: /internal/waggle-callbacks/v1/runs/{runId}/status
   auth:
     type: service_token
 
@@ -51,8 +52,8 @@ confirmation:
 
 data_boundary:
   business_database_owner: product_backend
-  beeloop_may_store_business_objects: false
-  beeloop_may_store_summaries: true
+  waggle_may_store_business_objects: false
+  waggle_may_store_summaries: true
   trace_payload_policy: redacted
   forbidden_direct_access:
     - postgresql
@@ -73,11 +74,11 @@ agent_packages:
 
 projection:
   targets:
-    - beeloop
+    - waggle
     - openai-agents
     - mcp
-  beeloop_v05:
-    manifest_schema: beeloop.agent-manifest/v0.5
+  waggle_v06:
+    manifest_schema: waggle.agent-manifest/v0.6
     mapping:
       productIntegrationId: id
       packageId: agent_packages[].ref

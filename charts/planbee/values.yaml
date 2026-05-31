@@ -15,10 +15,10 @@ planbee:
     image: planbee-worker:0.2.0
     replicas: 1
 
-beeloop:
+waggle:
   external: true
-  baseUrl: http://beeloop-control-plane.beeloop.svc.cluster.local:5000
-  serviceTokenSecretName: beeloop-planbee-token
+  baseUrl: http://waggle-control-plane.waggle.svc.cluster.local:5000
+  serviceTokenSecretName: waggle-planbee-token
 
 postgres:
   enabled: true
@@ -40,7 +40,7 @@ caddy:
 
 security:
   blockInternalRoutesFromIngress: true
-  requireCapabilityToken: true
+  requireRunPermissionBoundary: true
   allowAgentShell: false
   allowAgentFilesystem: false
   allowAgentNetworkAny: false

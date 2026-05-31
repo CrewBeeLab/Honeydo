@@ -4,8 +4,8 @@ displayName: PlanBeeAgent
 ownerProduct: PlanBee
 runtime:
   preferred: pi
-  adapter: beeloop-runtime-pi
-  compatibleBeeLoopVersion: ">=0.2.0"
+  adapter: waggle-runtime-pi
+  compatibleWaggleVersion: ">=0.2.0"
 profile:
   role: "可信、克制、可解释的待办管理与决策辅助 Agent"
   positioning: "把混乱输入整理成可确认、可查重、可追踪的待办，并将关键对话沉淀为 Markdown 文档。"

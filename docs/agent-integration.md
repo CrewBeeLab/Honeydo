@@ -1,6 +1,6 @@
-# BeeLoop Integration Contract v0.3
+# Waggle Integration Contract v0.3
 
-BeeLoop is CrewBeeLab's external reusable Agent Harness repository. PlanBee does not implement BeeLoop in this repo and does not import PI directly.
+Waggle is CrewBeeLab's external reusable Agent Harness repository. PlanBee does not implement Waggle in this repo and does not import PI directly.
 
 ## 1. Ownership split
 
@@ -11,10 +11,10 @@ PlanBee owns:
 - Domain services and deterministic ActionPlan executor
 - Product database schema
 - Internal Agent Tool API
-- Harness callbacks
+- Waggle callbacks
 - PlanBee ProductIntegration and CAP v0.2 AgentPackages
 
-BeeLoop owns:
+Waggle owns:
 
 - Agent run loop
 - PI runtime adapter
@@ -25,13 +25,13 @@ BeeLoop owns:
 - Run events and traces
 - Package eval execution
 
-## 2. Stable BeeLoop API expected by PlanBee
+## 2. Stable Waggle API expected by PlanBee
 
 ```http
-POST /beeloop/v1/sessions/{sessionId}/runs
-GET  /beeloop/v1/runs/{runId}
-POST /beeloop/v1/runs/{runId}/cancel
-GET  /beeloop/v1/runs/{runId}/events
+POST /waggle/v1/sessions/{sessionId}/runs
+GET  /waggle/v1/runs/{runId}
+POST /waggle/v1/runs/{runId}/cancel
+GET  /waggle/v1/runs/{runId}/events
 ```
 
 Run creation shape:
@@ -50,34 +50,34 @@ Run creation shape:
     "path": "agent/packages/planbee.todo-manager",
     "version": "0.3.0"
   },
-  "callbackUrl": "http://planbee-api/internal/harness-callbacks/v1/runs/run_123/events"
+  "callbackUrl": "http://planbee-api/internal/waggle-callbacks/v1/runs/run_123/events"
 }
 ```
 
 ## 3. PI boundary
 
-BeeLoop may use PI internally, but PlanBee only depends on BeeLoop APIs.
+Waggle may use PI internally, but PlanBee only depends on Waggle APIs.
 
-Required BeeLoop runtime behavior for PlanBee AgentPackages:
+Required Waggle runtime behavior for PlanBee AgentPackages:
 
 ```text
 PI built-in tools disabled
 custom tools limited to PlanBee Internal Agent Tool API
 package loaded from signed/read-only PlanBee ProductIntegration and AgentPackage sources
-tool calls passed through BeeLoop PermissionGuard
-run-scoped capability token attached to tool calls
-per-run sandbox enforced by BeeLoop
+tool calls passed through Waggle PermissionGuard
+run-scoped RunPermissionBoundary attached to tool calls
+per-run sandbox enforced by Waggle
 ```
 
 PlanBee code must not create PI sessions, load PI resources or grant PI file/shell/network tools.
 
 ## 4. Callback boundary
 
-BeeLoop reports product-safe events to PlanBee:
+Waggle reports product-safe events to PlanBee:
 
 ```http
-POST  /internal/harness-callbacks/v1/runs/{runId}/events
-PATCH /internal/harness-callbacks/v1/runs/{runId}/status
+POST  /internal/waggle-callbacks/v1/runs/{runId}/events
+PATCH /internal/waggle-callbacks/v1/runs/{runId}/status
 ```
 
 PlanBee persists or forwards only safe, redacted events to the Web SSE stream.
@@ -93,6 +93,6 @@ PlanBee owns the CAP v0.2 source definitions because they are product-specific:
 - `agent/packages/planbee.docs-assistant/*`
 - `agent/packages/planbee.chat-assistant/*`
 
-Each AgentPackage defines exactly one business capability. BeeLoop may compile these CAP v0.2 sources into BeeLoop v0.5 JSON manifests, but the agent cannot modify its own package, tools, prompts, policies or runtime configuration.
+Each AgentPackage defines exactly one business capability. Waggle may compile these CAP v0.2 sources into Waggle v0.6 JSON manifests, but the agent cannot modify its own package, tools, prompts, policies or runtime configuration.
 
 Legacy `agent/planbee-agent` files remain as migration reference only; new integration should use `productIntegrationId + agentPackageId + packageRef`, not a single agent with mode routing.

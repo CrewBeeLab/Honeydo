@@ -10,8 +10,8 @@ sandbox:
   writablePaths:
     - /scratch
   allowedDestinations:
-    - beeloop-control-plane
-    - beeloop-model-gateway
+    - waggle-control-plane
+    - waggle-model-gateway
     - planbee-api.internal-agent-tools
   deniedDestinations:
     - postgres
@@ -20,5 +20,5 @@ sandbox:
     - kubernetes.default.svc
     - cloud-metadata
 redLines:
-  - PlanBeeAgent must run in a BeeLoop-managed sandbox.
+  - PlanBeeAgent must run in a Waggle-managed sandbox.
   - PlanBeeAgent must not receive PI built-in filesystem, shell, edit, write, or arbitrary network tools.

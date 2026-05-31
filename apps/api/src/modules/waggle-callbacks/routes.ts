@@ -3,9 +3,9 @@ import type { PlanBeeProductStore } from "../../product-store/product-store";
 import { createTimestampedId } from "../../shared/ids";
 import { nowIso } from "../../shared/time";
 
-const receivedBeeLoopEvents: Array<Record<string, unknown>> = [];
+const receivedWaggleEvents: Array<Record<string, unknown>> = [];
 
-export function registerHarnessCallbacksRoutes(app: FastifyInstance, productStore: PlanBeeProductStore): void {
+export function registerWaggleCallbacksRoutes(app: FastifyInstance, productStore: PlanBeeProductStore): void {
   app.post("/runs/:runId/events", async (request, reply) => {
     const { runId } = request.params as { runId: string };
     const event = {
@@ -13,9 +13,9 @@ export function registerHarnessCallbacksRoutes(app: FastifyInstance, productStor
       ...(request.body as Record<string, unknown>),
       receivedAt: nowIso(),
     };
-    receivedBeeLoopEvents.push(event);
-    persistBeeLoopEvent(productStore, runId, event);
-    reply.status(202).send({ accepted: true, eventCount: receivedBeeLoopEvents.length });
+    receivedWaggleEvents.push(event);
+    persistWaggleEvent(productStore, runId, event);
+    reply.status(202).send({ accepted: true, eventCount: receivedWaggleEvents.length });
   });
 
   app.patch("/runs/:runId/status", async (request) => {
@@ -26,20 +26,20 @@ export function registerHarnessCallbacksRoutes(app: FastifyInstance, productStor
       payload: request.body,
       receivedAt: nowIso(),
     };
-    receivedBeeLoopEvents.push(event);
-    persistBeeLoopEvent(productStore, runId, event);
+    receivedWaggleEvents.push(event);
+    persistWaggleEvent(productStore, runId, event);
     return { accepted: true, runId };
   });
 }
 
-export function listReceivedBeeLoopEvents(): Array<Record<string, unknown>> {
-  return [...receivedBeeLoopEvents];
+export function listReceivedWaggleEvents(): Array<Record<string, unknown>> {
+  return [...receivedWaggleEvents];
 }
 
-function persistBeeLoopEvent(productStore: PlanBeeProductStore, runId: string, event: Record<string, unknown>): void {
+function persistWaggleEvent(productStore: PlanBeeProductStore, runId: string, event: Record<string, unknown>): void {
   const run = findAgentRun(productStore, runId);
   if (!run) return;
-  const eventType = typeof event.type === "string" ? event.type : typeof event.eventType === "string" ? event.eventType : "beeloop.event";
+  const eventType = typeof event.type === "string" ? event.type : typeof event.eventType === "string" ? event.eventType : "waggle.event";
   const eventId = createTimestampedId("agent_run_event");
   productStore.agentRunEvents.set(eventId, {
     id: eventId,
@@ -54,7 +54,7 @@ function persistBeeLoopEvent(productStore: PlanBeeProductStore, runId: string, e
 }
 
 function findAgentRun(productStore: PlanBeeProductStore, runId: string) {
-  return Array.from(productStore.agentRuns.values()).find((run) => run.id === runId || run.beeloopRunId === runId);
+  return Array.from(productStore.agentRuns.values()).find((run) => run.id === runId || run.waggleRunId === runId);
 }
 
 function statusFromEvent(eventType: string, payload: unknown): "running" | "completed" | "failed" | "cancelled" | undefined {

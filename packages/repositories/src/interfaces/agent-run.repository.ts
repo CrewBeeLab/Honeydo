@@ -11,7 +11,7 @@ export interface AgentRunRecord {
   mode: string;
   status: AgentRunStatus;
   actorUserId: string;
-  beeloopRunId?: string;
+  waggleRunId?: string;
   input: Record<string, unknown>;
   context?: Record<string, unknown>;
   error?: string;

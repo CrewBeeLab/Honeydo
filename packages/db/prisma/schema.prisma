@@ -133,8 +133,7 @@ model AgentRun {
   id           String   @id
   workspaceId  String
   sessionId    String
-  harnessRunId String?
-  beeloopRunId String?
+  waggleRunId String?
   agentId      String
   mode         String
   status       String
@@ -152,7 +151,7 @@ model AgentRun {
 
   @@index([workspaceId, sessionId])
   @@index([workspaceId, status])
-  @@index([workspaceId, beeloopRunId])
+  @@index([workspaceId, waggleRunId])
 }
 
 model AgentRunEvent {

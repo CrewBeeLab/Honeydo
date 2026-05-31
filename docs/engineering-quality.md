@@ -169,6 +169,6 @@ Do not use this contract to justify:
 - turning the app into microservices;
 - introducing a generic plugin system;
 - merging Web local UI types with backend DTOs before their shapes are intentionally aligned;
-- moving BeeLoop / PI runtime code into this repository.
+- moving Waggle / PI runtime code into this repository.
 
 PlanBee should remain simple, explicit and product-boundary driven: easy to read, easy to change, easy to test and easy to delete when a scaffold becomes real infrastructure.

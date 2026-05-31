@@ -2,8 +2,9 @@ export type PermissionDecision = "allow" | "ask" | "deny";
 
 export type PlanBeeAgentPackageId = "planbee.todo-manager" | "planbee.decision-council" | "planbee.docs-assistant" | "planbee.chat-assistant";
 
-export interface CapabilityTokenClaims {
+export interface RunPermissionBoundaryClaims {
   runId: string;
+  runPermissionBoundaryId: string;
   agentPackageId: PlanBeeAgentPackageId;
   workspaceId: string;
   actorUserId: string;
@@ -28,7 +29,7 @@ export const PLANBEE_AGENT_DENIED_TOOL_PATTERNS = [
   "object_store.*",
   "settings.update",
   "harness.*",
-  "beeloop.*",
+  "waggle.*",
   "agent_package.*",
   "prompt.update",
   "tool_manifest.update",

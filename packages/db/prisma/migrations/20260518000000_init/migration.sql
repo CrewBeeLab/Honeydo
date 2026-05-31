@@ -130,8 +130,7 @@ CREATE TABLE "AgentRun" (
     "id" TEXT NOT NULL,
     "workspaceId" TEXT NOT NULL,
     "sessionId" TEXT NOT NULL,
-    "harnessRunId" TEXT,
-    "beeloopRunId" TEXT,
+    "waggleRunId" TEXT,
     "agentId" TEXT NOT NULL,
     "mode" TEXT NOT NULL,
     "status" TEXT NOT NULL,
@@ -311,7 +310,7 @@ CREATE INDEX "AgentRun_workspaceId_sessionId_idx" ON "AgentRun"("workspaceId", "
 CREATE INDEX "AgentRun_workspaceId_status_idx" ON "AgentRun"("workspaceId", "status");
 
 -- CreateIndex
-CREATE INDEX "AgentRun_workspaceId_beeloopRunId_idx" ON "AgentRun"("workspaceId", "beeloopRunId");
+CREATE INDEX "AgentRun_workspaceId_waggleRunId_idx" ON "AgentRun"("workspaceId", "waggleRunId");
 
 -- CreateIndex
 CREATE INDEX "AgentRunEvent_workspaceId_agentRunId_createdAt_idx" ON "AgentRunEvent"("workspaceId", "agentRunId", "createdAt");

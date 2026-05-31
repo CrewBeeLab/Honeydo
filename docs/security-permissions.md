@@ -2,7 +2,7 @@
 
 ## 1. Red lines
 
-Agent and BeeLoop must not directly access:
+Agent and Waggle must not directly access:
 
 - PlanBee PostgreSQL database
 - Redis
@@ -27,8 +27,8 @@ Agent and BeeLoop must not directly access:
 
 Every internal tool call must be checked against:
 
-1. BeeLoop service identity.
-2. Run-scoped capability token.
+1. Waggle service identity.
+2. Run-scoped RunPermissionBoundary.
 3. AgentPackage manifest.
 4. Package policy.
 5. Workspace and actor scope.
@@ -56,11 +56,11 @@ High-risk operations require stronger UI:
 
 ## 5. Public route guard
 
-Public ingress must block `/internal/*`. Only in-cluster BeeLoop services may reach:
+Public ingress must block `/internal/*`. Only in-cluster Waggle services may reach:
 
 ```text
 /internal/agent-tools/v1/*
-/internal/harness-callbacks/v1/*
+/internal/waggle-callbacks/v1/*
 ```
 
 Developer APIs under `/dev/api/v1/*` require Settings Developer Mode and must redact prompt/tool/run secrets.
@@ -75,4 +75,4 @@ The framework scaffold currently enforces these safety boundaries in code:
 - Settings Agent behavior updates keep `writeConfirmationRequired=true` and clamp unsafe dedupe thresholds.
 - Council skill settings only toggle skill enablement in the scaffold and do not grant Todo mutation capability.
 
-Production work still needs signed capability tokens, workspace authorization, persistent audit logs, callback signatures and ingress enforcement.
+Production work still needs signed RunPermissionBoundary, workspace authorization, persistent audit logs, callback signatures and ingress enforcement.

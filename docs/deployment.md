@@ -12,7 +12,7 @@ The PlanBee chart in `charts/planbee` owns only PlanBee-side workloads:
 - `migration-job`
 - optional dependency values for PostgreSQL, Redis, MinIO and Caddy
 
-BeeLoop is installed from its own repository/chart and is referenced by URL/token values. This repository must not contain BeeLoop source code.
+Waggle is installed from its own repository/chart and is referenced by URL/token values. This repository must not contain Waggle source code.
 
 ## 2. Required private deployment topology
 
@@ -23,9 +23,9 @@ Browser
   -> /dev/api/v1/*  -> planbee-api with Developer Mode checks
   -> /*             -> planbee-web
 
-BeeLoop in-cluster service
+Waggle in-cluster service
   -> /internal/agent-tools/v1/*
-  -> /internal/harness-callbacks/v1/*
+  -> /internal/waggle-callbacks/v1/*
 
 planbee-api / planbee-worker
   -> PostgreSQL / Redis / MinIO
@@ -50,14 +50,14 @@ planbee:
     image: planbee-worker:0.2.0
     replicas: 1
 
-beeloop:
+waggle:
   external: true
-  baseUrl: http://beeloop-control-plane.beeloop.svc.cluster.local:5000
-  serviceTokenSecretName: beeloop-planbee-token
+  baseUrl: http://waggle-control-plane.waggle.svc.cluster.local:5000
+  serviceTokenSecretName: waggle-planbee-token
 
 security:
   blockInternalRoutesFromIngress: true
-  requireCapabilityToken: true
+  requireRunPermissionBoundary: true
   allowAgentShell: false
   allowAgentFilesystem: false
   allowAgentNetworkAny: false

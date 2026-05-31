@@ -28,7 +28,7 @@ permissions:
       - object_store.*
       - settings.update
       - harness.*
-      - beeloop.*
+      - waggle.*
       - agent_package.*
       - prompt.update
       - tool_manifest.update

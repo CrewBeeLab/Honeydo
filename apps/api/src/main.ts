@@ -6,7 +6,7 @@ import { registerDocsRoutes } from "./modules/docs/routes";
 import { registerDedupeRoutes } from "./modules/dedupe/routes";
 import { registerSettingsRoutes } from "./modules/settings/routes";
 import { registerDevRoutes } from "./modules/dev/routes";
-import { registerHarnessCallbacksRoutes } from "./modules/harness-callbacks/routes";
+import { registerWaggleCallbacksRoutes } from "./modules/waggle-callbacks/routes";
 import { registerTodosRoutes } from "./modules/todos/routes";
 import { registerInternalAgentToolsRoutes } from "./internal-agent-tools/routes";
 import { createPrismaProductStore } from "./product-store/prisma-product-store";
@@ -41,7 +41,7 @@ export function buildApp(productStore: PlanBeeProductStore): FastifyInstance {
   app.register(async (routes) => registerCouncilRoutes(routes, productStore), { prefix: "/api/v1/council" });
   app.register(async (routes) => registerSettingsRoutes(routes, productStore), { prefix: "/api/v1/settings" });
   app.register(async (routes) => registerInternalAgentToolsRoutes(routes, productStore), { prefix: "/internal/agent-tools/v1" });
-  app.register(async (routes) => registerHarnessCallbacksRoutes(routes, productStore), { prefix: "/internal/harness-callbacks/v1" });
+  app.register(async (routes) => registerWaggleCallbacksRoutes(routes, productStore), { prefix: "/internal/waggle-callbacks/v1" });
   app.register(async (routes) => registerDevRoutes(routes, productStore), { prefix: "/dev/api/v1" });
 
   return app;

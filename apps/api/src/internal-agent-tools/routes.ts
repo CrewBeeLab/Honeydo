@@ -38,7 +38,7 @@ export function registerInternalAgentToolsRoutes(app: FastifyInstance, productSt
     const toolName = getToolName(request);
     const toolCallId = getToolCallId(request) ?? createTimestampedId("tool_call");
     toolRequestStates.set(request, { context, toolName, toolCallId });
-    appendAuditEvent(productStore, { workspaceId: context.workspaceId, actorType: "agent", eventType: "agent_tool.call.started", targetType: "agent_tool", targetId: toolName, payload: { agentId: context.agentId, agentRunId: context.agentRunId, toolCallId, idempotencyKey: context.idempotencyKey } });
+    appendAuditEvent(productStore, { workspaceId: context.workspaceId, actorType: "agent", eventType: "agent_tool.call.started", targetType: "agent_tool", targetId: toolName, payload: { agentPackageId: context.agentPackageId, agentRunId: context.agentRunId, toolCallId, idempotencyKey: context.idempotencyKey, runPermissionBoundaryId: context.runPermissionBoundaryId } });
     recordStartedToolCall(productStore, context, toolName, toolCallId, request.body);
   });
 
@@ -49,7 +49,7 @@ export function registerInternalAgentToolsRoutes(app: FastifyInstance, productSt
     const response = { statusCode: reply.statusCode, toolName: state.toolName };
     if (succeeded) markIdempotencyKeyCompleted(productStore, state.context.idempotencyKey, response);
     else markIdempotencyKeyFailed(productStore, state.context.idempotencyKey, response);
-    appendAuditEvent(productStore, { workspaceId: state.context.workspaceId, actorType: "agent", eventType: succeeded ? "agent_tool.call.completed" : "agent_tool.call.failed", targetType: "agent_tool", targetId: state.toolName, payload: { agentId: state.context.agentId, agentRunId: state.context.agentRunId, toolCallId: state.toolCallId, idempotencyKey: state.context.idempotencyKey, statusCode: reply.statusCode } });
+    appendAuditEvent(productStore, { workspaceId: state.context.workspaceId, actorType: "agent", eventType: succeeded ? "agent_tool.call.completed" : "agent_tool.call.failed", targetType: "agent_tool", targetId: state.toolName, payload: { agentPackageId: state.context.agentPackageId, agentRunId: state.context.agentRunId, toolCallId: state.toolCallId, idempotencyKey: state.context.idempotencyKey, runPermissionBoundaryId: state.context.runPermissionBoundaryId, statusCode: reply.statusCode } });
     updateFinishedToolCall(productStore, state, succeeded, reply.statusCode);
     await productStore.flush?.();
   });
@@ -98,7 +98,7 @@ export function registerInternalAgentToolsRoutes(app: FastifyInstance, productSt
 }
 
 function getToolCallId(request: FastifyRequest): string | undefined {
-  const header = request.headers["x-tool-call-id"];
+  const header = request.headers["x-waggle-tool-call-id"];
   const value = Array.isArray(header) ? header[0] : header;
   return typeof value === "string" && value.trim() ? value.trim() : undefined;
 }

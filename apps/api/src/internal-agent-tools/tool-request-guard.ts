@@ -27,7 +27,7 @@ export function authorizeAgentToolRequest(productStore: PlanBeeProductStore, req
 }
 
 function getToolCallId(request: FastifyRequest): string | undefined {
-  const header = request.headers["x-tool-call-id"];
+  const header = request.headers["x-waggle-tool-call-id"];
   const value = Array.isArray(header) ? header[0] : header;
   return typeof value === "string" && value.trim() ? value.trim() : undefined;
 }

@@ -14,7 +14,7 @@
 | Docs | partially implemented | API 支持 MarkdownDocument CRUD、聊天草稿和 Todo 链接；Web 支持文档列表、创建手动笔记、编辑保存、轻量预览、复制 Markdown，以及在 Docs 页面内关联 / 解除关联 Todo。 |
 | Council | scaffold + API-backed UI | API 返回启用的 skill，并生成固定建议文本；Web 可向 session 发送消息并将对话保存为 `sourceType=decision_council` 的 Doc；Council 不写 Todo。 |
 | Settings | partially implemented | 后端维护内存态 priority/type/agent behavior/Council skill settings；Web Settings 已连接 Settings API，可编辑 taxonomy、Agent behavior 和 Council skill enablement；Developer Mode 仍是本地 UI gate。 |
-| BeeLoop 集成 | scaffold | `BeeLoopClient`、PlanBee ProductIntegration 和多 AgentPackage 文件存在；没有在主 API 流程中真正驱动外部 BeeLoop。 |
+| Waggle 集成 | scaffold | `WaggleClient`、PlanBee ProductIntegration 和多 AgentPackage 文件存在；没有在主 API 流程中真正驱动外部 Waggle。 |
 | Worker | scaffold | 只暴露计划队列名并打印 ready 日志，没有消费队列。 |
 | DB / 部署 | partially implemented | Prisma 7 schema、initial migration、PostgreSQL/pgvector 本地运行态已接入；Helm chart、Caddy/K3s helper 存在但仍不是完整 chart template。 |
 
@@ -36,9 +36,9 @@ PlanBee/
       src/
         main.ts                  `buildApp()` 与路由注册
         domain/                  ActionPlan 创建、确认、执行逻辑
-        integrations/            BeeLoop client scaffold
+        integrations/            Waggle client scaffold
         internal-agent-tools/    内部 Agent Tool 路由、鉴权和工具实现
-        modules/                 todos/docs/dedupe/agent/action-plans/council/settings/dev/harness-callbacks
+        modules/                 todos/docs/dedupe/agent/action-plans/council/settings/dev/waggle-callbacks
         product-store/           `PlanBeeProductStore`、Prisma-backed adapter 与 dev/test fixtures
         shared/                  errors、ids、idempotency、time
     worker/                      Worker 边界 scaffold
@@ -49,7 +49,7 @@ PlanBee/
     repositories/                Repository interface boundary for V0.3 PostgreSQL migration
     policy-contracts/            Agent capability / permission type boundary
     ui-contracts/                Agent chat card contract README
-  agent/product-integrations/    PlanBee ProductIntegration CAP v0.2 source
+  agent/product-integrations/    PlanBee ProductIntegration Waggle v0.6 source
   agent/packages/                planbee.* AgentPackage CAP v0.2 sources
   agent/planbee-agent/           Legacy PlanBeeAgent package migration reference、card schemas
   charts/planbee/                Helm chart skeleton / values
@@ -153,7 +153,7 @@ PlanBee/
 | `/api/v1/council` | `registerCouncilRoutes` | scaffold |
 | `/api/v1/settings` | `registerSettingsRoutes` | partially implemented |
 | `/internal/agent-tools/v1` | `registerInternalAgentToolsRoutes` | scaffold |
-| `/internal/harness-callbacks/v1` | `registerHarnessCallbacksRoutes` | scaffold |
+| `/internal/waggle-callbacks/v1` | `registerWaggleCallbacksRoutes` | scaffold |
 | `/dev/api/v1` | `registerDevRoutes` | scaffold |
 
 ### 5.2 Product store
@@ -316,7 +316,7 @@ ActionPlan 路由现状：
   - 如果没有设置 `PLANBEE_AGENT_TOOL_TOKEN`，当前直接放行。
   - 设置 token 后要求 `Authorization: Bearer <token>`。
 - `getAgentToolContext(request)`
-  - 从 headers 读取 `x-workspace-id`、`x-actor-user-id`、`x-agent-id`、`x-agent-run-id`、`x-session-id`、`x-idempotency-key`、`x-capability-token`。
+  - 从 headers 读取 `x-waggle-workspace-id`、`x-waggle-actor-user-id`、`x-waggle-agent-package-id`、`x-waggle-run-id`、`x-waggle-session-id`、`x-waggle-idempotency-key`、`x-waggle-run-permission-boundary-id`。
   - 默认 `workspaceId=default`、`actorUserId=dev-user`、`agentId=planbee.todo-manager`。
 - `assertPlanBeeAgent(context)`
   - 只允许 `planbee.todo-manager`、`planbee.decision-council`、`planbee.docs-assistant`、`planbee.chat-assistant`。
@@ -347,27 +347,27 @@ ActionPlan 路由现状：
 - `draftDecisionNoteFromCouncil()`：返回固定 Decision Note 模板。
 - `proposeTodoLinksForDocument()`：当前返回空 `todoIds`。
 
-### 5.10 Harness callbacks 与 Dev API
+### 5.10 Waggle callbacks 与 Dev API
 
-Harness callbacks：`apps/api/src/modules/harness-callbacks/routes.ts`
+Waggle callbacks：`apps/api/src/modules/waggle-callbacks/routes.ts`
 
-- `POST /internal/harness-callbacks/v1/runs/:runId/events`
+- `POST /internal/waggle-callbacks/v1/runs/:runId/events`
   - 把 body 和 `receivedAt` 存到进程内数组，返回 202。
-- `PATCH /internal/harness-callbacks/v1/runs/:runId/status`
+- `PATCH /internal/waggle-callbacks/v1/runs/:runId/status`
   - 记录 `run.status.updated` 事件。
-- `listReceivedBeeLoopEvents()`
+- `listReceivedWaggleEvents()`
   - 返回内存事件副本。
 
 Dev API：`apps/api/src/modules/dev/routes.ts`
 
 - `GET /dev/api/v1/product-integration/planbee`
-  - 返回 ProductIntegration path、AgentPackage paths、CAP schema version 和 BeeLoop manifest target。
+  - 返回 ProductIntegration path、AgentPackage paths、CAP schema version 和 Waggle manifest target。
 - `GET /dev/api/v1/agent-packages`
   - 返回 `planbee.*` AgentPackage 列表和 package path。
 - `GET /dev/api/v1/tools`
   - 返回 CAP tool aliases 与内部 provider tool names。
 - `GET /dev/api/v1/runs`
-  - 返回 harness callback 收到的事件。
+  - 返回 Waggle callback 收到的事件。
 - `GET /dev/api/v1/action-plans/:planId/trace`
   - 返回 plan，prompt/toolCalls 固定 redacted。
 
@@ -400,7 +400,7 @@ Dev API：`apps/api/src/modules/dev/routes.ts`
 
 - `PermissionDecision`
 - `PlanBeeAgentPackageId`
-- `CapabilityTokenClaims`
+- `RunPermissionBoundaryClaims`
 - `ToolPermissionRule`
 - `PLANBEE_AGENT_DENIED_TOOL_PATTERNS`
 
@@ -462,26 +462,26 @@ Dev API：`apps/api/src/modules/dev/routes.ts`
 
 - ProductIntegration：`id: planbee`。
 - AgentPackages：`planbee.todo-manager`、`planbee.decision-council`、`planbee.docs-assistant`、`planbee.chat-assistant`。
-- runtime target：BeeLoop，built-in tools disabled。
-- CAP v0.2 source uses the standard authoring format (`schema: cap.v0.2`, structured `entrypoint`, `tools.uses`, `policy.ref`, `evals.ref`, model/runtime context split) and can be projected to BeeLoop v0.5 through `projection.beeloop_v05` metadata.
+- runtime target：Waggle，built-in tools disabled。
+- CAP v0.2 source uses the standard authoring format (`schema: cap.v0.2`, structured `entrypoint`, `tools.uses`, `policy.ref`, `evals.ref`, model/runtime context split) and can be projected to Waggle v0.6 through `projection.waggle_v06` metadata.
 
-当前限制：PlanBee API 主流程没有真正调用 BeeLoop 或加载执行这些 packages；这些文件是 Agent package scaffold / contract。
+当前限制：PlanBee API 主流程没有真正调用 Waggle 或加载执行这些 packages；这些文件是 Agent package scaffold / contract。
 
-## 8. BeeLoop 集成边界
+## 8. Waggle 集成边界
 
-文件：`apps/api/src/integrations/beeloop.client.ts`
+文件：`apps/api/src/integrations/waggle.client.ts`
 
 类型：
 
-- `BeeLoopRunRequest`
-- `BeeLoopRunStartResult`
-- `BeeLoopRunStatus`
-- `BeeLoopClient`
+- `WaggleRunRequest`
+- `WaggleRunStartResult`
+- `WaggleRunStatus`
+- `WaggleClient`
 
 方法：
 
 - `createRun(request)`
-  - 有 service token 时 POST `${baseUrl}/beeloop/v1/sessions/{sessionId}/runs`；请求类型已使用 `productIntegrationId + agentPackageId + packageRef`。
+  - 有 service token 时 POST `${baseUrl}/waggle/v1/sessions/{sessionId}/runs`；请求类型已使用 `productIntegrationId + agentPackageId + packageRef`。
   - 没有 token 时返回 `mock_run_${Date.now()}`。
 - `getRun(runId)`
 - `cancelRun(runId)`
@@ -490,8 +490,8 @@ Dev API：`apps/api/src/modules/dev/routes.ts`
 
 默认配置：
 
-- `baseUrl = process.env.BEELOOP_BASE_URL ?? process.env.HARNESS_BASE_URL ?? "http://localhost:5000"`
-- `serviceToken = process.env.BEELOOP_SERVICE_TOKEN ?? process.env.HARNESS_SERVICE_TOKEN`
+- `baseUrl = process.env.WAGGLE_BASE_URL ?? "http://localhost:5000"`
+- `serviceToken = process.env.WAGGLE_SERVICE_TOKEN`
 
 当前限制：该 client 文件存在，但没有被 `main.ts` 注册流程或 agent routes 使用。
 
@@ -516,10 +516,10 @@ Dev API：`apps/api/src/modules/dev/routes.ts`
 ## 10. 部署与基础设施当前实现
 
 - `charts/planbee/values.yaml`
-  - 声明 web/api/worker image、外部 BeeLoop、Postgres、Redis、MinIO、Caddy、安全开关。
+  - 声明 web/api/worker image、外部 Waggle、Postgres、Redis、MinIO、Caddy、安全开关。
   - 当前没有完整 template 实现。
 - `charts/planbee/README.md`
-  - 明确这是 K3s/Helm skeleton，BeeLoop 不在这里实现。
+  - 明确这是 K3s/Helm skeleton，Waggle 不在这里实现。
 - `infra/caddy/Caddyfile`
   - `/internal/*` 返回 404。
   - `/api/v1/*`、`/dev/api/v1/*` 反代到 `planbee-api:4000`。
@@ -542,7 +542,7 @@ Dev API：`apps/api/src/modules/dev/routes.ts`
 - `apps/api/src/shared/errors.test.ts`
   - 验证 `apiError()` 基本结构和 retryable/details。
 
-当前没有 Web component tests、API integration tests、数据库迁移测试、BeeLoop contract tests 或 e2e tests。
+当前没有 Web component tests、API integration tests、数据库迁移测试、Waggle contract tests 或 e2e tests。
 
 ## 12. 当前关键差距
 
@@ -550,9 +550,9 @@ Dev API：`apps/api/src/modules/dev/routes.ts`
 
 1. Web 已开始通过 feature adapter 贯通真实 API；Agent 候选编辑、重复处理决策、Docs 高级搜索/导出和 Developer Mode 诊断入口仍是 scaffold / mock。
 2. ProductStore 已默认接入 Prisma/PostgreSQL，但 routes/domain 仍通过 adapter 而非 RepositoryBundle 直接工作。
-3. Agent route 没有真正调用 BeeLoop；PlanBee ProductIntegration / AgentPackages 还只是 contract/scaffold。
+3. Agent route 没有真正调用 Waggle；PlanBee ProductIntegration / AgentPackages 还只是 contract/scaffold。
 4. Dedupe 只有标题完全一致规则，没有 embedding/vector similarity。
 5. Worker 只有队列名称，没有异步任务系统。
-6. Internal Agent Tool guard 只有 token、agentId 和内存 idempotency；没有真实 capability token 校验。
+6. Internal Agent Tool guard 只有 token、agentId 和内存 idempotency；没有真实 RunPermissionBoundary 校验。
 7. ActionPlan executor 只支持 `create_todo`。
 8. Helm chart 只有 values/README，未形成完整 Kubernetes 资源模板。

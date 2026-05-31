@@ -1,7 +1,7 @@
 # PlanBee Backend Framework Design v0.3
 
 Version: v0.3 framework/document alignment  
-Scope: PlanBee repository only. BeeLoop is an external reusable Agent Harness repository and is not implemented in this project.
+Scope: PlanBee repository only. Waggle is an external reusable Agent Harness repository and is not implemented in this project.
 
 Canonical full V0.3 framework baseline: [`docs/backend-framework-v0.3.md`](./backend-framework-v0.3.md). This file is the compact backend/API/Harness boundary summary.
 
@@ -16,14 +16,14 @@ PlanBee Web
   -> PostgreSQL / Redis / Object Storage
 
 PlanBee Backend API
-  -> external BeeLoop Agent Harness
-  -> PI runtime adapter inside BeeLoop
+  -> external Waggle Agent Harness
+  -> PI runtime adapter inside Waggle
   -> PlanBee ProductIntegration + AgentPackages
   -> PlanBee Internal Agent Tool API
   -> PlanBee Domain Services
 ```
 
-Core rule: **PlanBee Backend owns business data. BeeLoop runs agents. Agent writes only become product writes through ActionPlan confirmation and deterministic backend execution.**
+Core rule: **PlanBee Backend owns business data. Waggle runs agents. Agent writes only become product writes through ActionPlan confirmation and deterministic backend execution.**
 
 ## 1. Technology baseline
 
@@ -40,7 +40,7 @@ Core rule: **PlanBee Backend owns business data. BeeLoop runs agents. Agent writ
 | Event stream | SSE from PlanBee API to Web |
 | Reverse proxy | Caddy |
 | Deployment baseline | K3s + Helm |
-| Agent runtime | BeeLoop external harness using PI adapter |
+| Agent runtime | Waggle external harness using PI adapter |
 | Observability target | OpenTelemetry + structured logs |
 
 The current API runtime uses a Prisma/PostgreSQL-backed ProductStore adapter only. In-memory stores are unit-test fixtures, not preview/runtime storage; file-backed storage has been removed.
@@ -62,15 +62,15 @@ packages/db              Prisma/PostgreSQL schema boundary
 packages/api-client      Typed frontend API client boundary
 packages/ui-contracts    Persisted chat card contract boundary
 packages/policy-contracts Capability/policy contract boundary
-agent/product-integrations/planbee PlanBee ProductIntegration consumed by BeeLoop
-agent/packages/planbee.* CAP v0.2 AgentPackages consumed by BeeLoop
+agent/product-integrations/planbee PlanBee ProductIntegration consumed by Waggle
+agent/packages/planbee.* CAP v0.2 AgentPackages consumed by Waggle
 agent/planbee-agent      Legacy migration reference and card schemas
 charts/planbee           PlanBee Helm chart skeleton
 infra                    Caddy/K3s deployment helpers for PlanBee
 docs                     Product, backend, API, security and deployment source of truth
 ```
 
-BeeLoop code must not be added to this repository. PlanBee may only define the expected BeeLoop API, callback contracts, ProductIntegration and AgentPackages.
+Waggle code must not be added to this repository. PlanBee may only define the expected Waggle API, callback contracts, ProductIntegration and AgentPackages.
 
 ## 3. API namespaces
 
@@ -78,15 +78,15 @@ BeeLoop code must not be added to this repository. PlanBee may only define the e
 | --- | --- | ---: | --- | --- |
 | `/api/v1/*` | PlanBee Web | public | user session | Product frontend APIs |
 | `/api/v1/agent/*` | PlanBee Web | public | user session | Agent chat BFF, ActionPlan confirmation, SSE |
-| `/internal/agent-tools/v1/*` | BeeLoop | cluster-internal only | service token + capability token | Agent capabilities |
-| `/internal/harness-callbacks/v1/*` | BeeLoop | cluster-internal only | signed callback / service token | Run events and tool events |
+| `/internal/agent-tools/v1/*` | Waggle | cluster-internal only | service token + RunPermissionBoundary | Agent capabilities |
+| `/internal/waggle-callbacks/v1/*` | Waggle | cluster-internal only | signed callback / service token | Run events and tool events |
 | `/dev/api/v1/*` | Settings Developer Mode | restricted | user + developer flag | Redacted traces and package/tool status |
 
 Rules:
 
 - Browser must not call `/internal/*`.
-- BeeLoop must not call frontend CRUD APIs.
-- BeeLoop and PlanBee AgentPackages must not connect to PlanBee DB, Redis, MinIO admin, file system, source tree or runtime config.
+- Waggle must not call frontend CRUD APIs.
+- Waggle and PlanBee AgentPackages must not connect to PlanBee DB, Redis, MinIO admin, file system, source tree or runtime config.
 
 ## 4. PlanBee Backend modules
 
@@ -102,10 +102,10 @@ apps/api/src/
 │  ├─ council/                     Advisory skill chat, no Todo writes
 │  ├─ settings/                    Priority/type/Agent behavior/Council skill settings
 │  ├─ dev/                         Developer Mode debug APIs
-│  └─ harness-callbacks/           BeeLoop callbacks
+│  └─ waggle-callbacks/            Waggle callbacks
 ├─ internal-agent-tools/            Capability-oriented tool API
 ├─ domain/                          Domain services and deterministic executors
-├─ integrations/                    BeeLoop/object-storage/embedding/event clients
+├─ integrations/                    Waggle/object-storage/embedding/event clients
 ├─ shared/                          Errors, idempotency, permissions
 └─ product-store/                   Store contract, Prisma adapter and dev/test fixtures
 ```
@@ -185,13 +185,15 @@ POST /internal/agent-tools/v1/docs.propose_link_todos
 Required production context:
 
 ```http
-Authorization: Bearer <beeloop-service-token>
-X-Capability-Token: <run-scoped-capability-token>
-X-Agent-Id: planbee.todo-manager
-X-Agent-Run-Id: run_123
-X-Workspace-Id: ws_1
-X-Actor-User-Id: user_1
-X-Idempotency-Key: run_123:tool_call_456
+Authorization: Bearer <waggle-service-token>
+X-Waggle-Run-Permission-Boundary-Id: <run-permission-boundary-id>
+X-Waggle-Agent-Package-Id: planbee.todo-manager
+X-Waggle-Run-Id: run_123
+X-Waggle-Workspace-Id: ws_1
+X-Waggle-Actor-User-Id: user_1
+X-Waggle-Session-Id: session_123
+X-Waggle-Tool-Call-Id: toolcall_456
+X-Waggle-Idempotency-Key: run_123:tool_call_456
 ```
 
 The Agent Tool API intentionally does **not** expose `todos.create`, `todos.update`, `todos.delete`, `settings.update`, `database.query`, `shell.exec`, `fs.read`, `fs.write`, or `action_plans.execute_confirmed`.
@@ -237,7 +239,7 @@ Core product entities are PlanBee Backend-owned:
 - AgentBehaviorConfig
 - AuditLog
 
-`packages/db/prisma/schema.prisma` is the persistence boundary. BeeLoop may reference IDs only through API/tool contracts and callbacks.
+`packages/db/prisma/schema.prisma` is the persistence boundary. Waggle may reference IDs only through API/tool contracts and callbacks.
 
 ## 9. PlanBee ProductIntegration and AgentPackages
 
@@ -268,11 +270,11 @@ Packages:
 - `audit.archive`
 - `object_export`
 
-The worker may use Redis/BullMQ in production. It must not host BeeLoop runtime logic.
+The worker may use Redis/BullMQ in production. It must not host Waggle runtime logic.
 
 ## 11. Deployment baseline
 
-The product deployment baseline is K3s + Helm from day one. This repository owns the PlanBee chart skeleton and Caddy routing rules. BeeLoop is installed from its own chart/repo and referenced through values.
+The product deployment baseline is K3s + Helm from day one. This repository owns the PlanBee chart skeleton and Caddy routing rules. Waggle is installed from its own chart/repo and referenced through values.
 
 PlanBee workloads:
 
@@ -288,12 +290,12 @@ Ingress must block `/internal/*` from public access.
 
 The PlanBee repo is aligned with v0.3 when:
 
-1. Web/API/Worker live in this repo; BeeLoop implementation does not.
+1. Web/API/Worker live in this repo; Waggle implementation does not.
 2. API shell is Fastify and canonical frontend calls use `/api/v1/*`.
 3. Internal Agent tools are separate and cannot execute confirmed writes.
 4. ProductIntegration and `planbee.*` AgentPackages declare tools, prompts, permissions, sandbox policy, cards, memory and evals.
-5. Docs explicitly state BeeLoop is external, PlanBee owns product data and ActionPlan gates writes.
-6. K3s/Helm/Caddy deployment docs and skeleton exist without embedding BeeLoop code.
+5. Docs explicitly state Waggle is external, PlanBee owns product data and ActionPlan gates writes.
+6. K3s/Helm/Caddy deployment docs and skeleton exist without embedding Waggle code.
 7. Diagnostics, tests and build pass for the current PlanBee scaffold.
 
 ## 13. Current implementation state
@@ -304,9 +306,9 @@ The v0.3 scaffold currently aligns as follows:
 | --- | --- | --- |
 | Web/API/Worker repository split | framework | none for repo boundary |
 | Frontend API namespace | framework/mock | persistence and full UI integration |
-| Internal Agent Tool API namespace | framework/mock | capability token enforcement and audit log persistence |
+| Internal Agent Tool API namespace | framework/mock | RunPermissionBoundary enforcement and audit log persistence |
 | ActionPlan confirmation executor | framework/tested | more action types, idempotent repository writes, second-confirm flows |
 | Settings Agent behavior and Council skill APIs | framework/mock | persistent workspace settings and developer-mode guards |
-| BeeLoop / PI integration | contract/client scaffold | real run streaming, resume, callback signatures and run trace persistence |
+| Waggle / PI integration | contract/client scaffold | real run streaming, resume, callback signatures and run trace persistence |
 | DB schema | framework + initial runtime persistence | direct RepositoryBundle migration, richer migrations and seed data |
 | Worker queues | scaffold | Redis/BullMQ processors |

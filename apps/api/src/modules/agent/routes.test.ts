@@ -37,11 +37,11 @@ process.env.NODE_ENV = "test";
 const { buildApp } = await import("../../main");
 const routeStore = createInMemoryProductStore();
 routeStore.todos.set("todo_route_planbee_publish", { ...routeStore.todos.get("todo_seed_1")!, id: "todo_route_planbee_publish", title: "准备 PlanBee 发布检查", priority: "P2", createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() });
-routeStore.agentRuns.set("agent_run_tool_test", { id: "agent_run_tool_test", workspaceId: "default", sessionId: "session_route_test", agentId: "planbee-agent", mode: "todo_manager", status: "running", actorUserId: "dev-user", input: { message: "tool test" }, createdAt: new Date().toISOString(), startedAt: new Date().toISOString() });
+routeStore.agentRuns.set("agent_run_tool_test", { id: "agent_run_tool_test", workspaceId: "default", sessionId: "session_route_test", agentId: "planbee.todo-manager", mode: "agent-package", status: "running", actorUserId: "dev-user", input: { message: "tool test", packageRef: { id: "planbee.todo-manager", version: "0.3.0" } }, createdAt: new Date().toISOString(), startedAt: new Date().toISOString() });
 const app = buildApp(routeStore);
 await app.ready();
 
-const toolHeaders = { "x-agent-id": "planbee.todo-manager", "x-agent-run-id": "agent_run_tool_test", "x-tool-call-id": "tool_call_test_1", "x-idempotency-key": "idem_tool_test_1", "x-workspace-id": "default" };
+const toolHeaders = { "x-waggle-agent-package-id": "planbee.todo-manager", "x-waggle-run-id": "agent_run_tool_test", "x-waggle-tool-call-id": "tool_call_test_1", "x-waggle-idempotency-key": "idem_tool_test_1", "x-waggle-workspace-id": "default", "x-waggle-run-permission-boundary-id": "rpb_tool_test_1" };
 const toolResponse = await app.inject({ method: "POST", url: "/internal/agent-tools/v1/todos.search", headers: toolHeaders, payload: { query: "PlanBee" } });
 assert.equal(toolResponse.statusCode, 200);
 assert.equal(routeStore.idempotencyKeys.get("idem_tool_test_1")?.status, "completed", "successful internal tool call should complete idempotency key");
@@ -50,6 +50,11 @@ assert.ok(Array.from(routeStore.auditLogs.values()).some((event) => event.eventT
 assert.ok(Array.from(routeStore.auditLogs.values()).some((event) => event.eventType === "agent_tool.call.completed" && event.targetId === "todos.search"), "internal tool completion should be audited");
 const duplicateToolResponse = await app.inject({ method: "POST", url: "/internal/agent-tools/v1/todos.search", headers: toolHeaders, payload: { query: "PlanBee" } });
 assert.equal(duplicateToolResponse.statusCode, 409, "duplicate internal tool idempotency key should be rejected");
+
+const contextResponse = await app.inject({ method: "POST", url: "/api/v1/agent/context", payload: { productSessionId: "session_route_test", currentRoute: "/todos", visibleState: { filter: "today" } } });
+assert.equal(contextResponse.statusCode, 200);
+assert.equal(contextResponse.json<{ productId: string; data_boundary?: { businessDatabaseOwner?: string } }>().productId, "planbee", "Agent context provider should expose PlanBee product context");
+assert.equal(contextResponse.json<{ data_boundary?: { businessDatabaseOwner?: string } }>().data_boundary?.businessDatabaseOwner, "product_backend", "Agent context provider must preserve product-owned business boundary");
 
 const candidateResponse = await app.inject({
   method: "POST",
@@ -61,6 +66,11 @@ const understandingBody = candidateResponse.json() as { actionPlanId?: string; a
 assert.equal(understandingBody.actionPlanId, undefined, "Agent write flow should ask for understanding confirmation before creating an ActionPlan");
 assert.ok(understandingBody.agentRunId, "Agent message POST should create an AgentRun even in scaffold mode");
 assert.equal(routeStore.agentRuns.get(understandingBody.agentRunId!)?.status, "completed", "synchronous scaffold AgentRun should complete after responding");
+assert.equal(routeStore.agentRuns.get(understandingBody.agentRunId!)?.agentId, "planbee.todo-manager", "AgentRun should be routed by AgentPackage rather than legacy agent mode");
+assert.equal(routeStore.agentRuns.get(understandingBody.agentRunId!)?.mode, "agent-package", "AgentRun mode field should be a compatibility shim only");
+assert.equal(routeStore.agentRuns.get(understandingBody.agentRunId!)?.context?.implementation, "agent-harness-adapter", "Agent message route should create runs through the Agent Harness adapter");
+assert.ok(Array.from(routeStore.agentRunEvents.values()).some((event) => event.agentRunId === understandingBody.agentRunId && event.eventType === "run.created"), "Agent Harness should persist run.created event");
+assert.ok(Array.from(routeStore.agentRunEvents.values()).some((event) => event.agentRunId === understandingBody.agentRunId && event.eventType === "run.succeeded"), "Agent Harness should persist terminal run event");
 assert.ok(Array.from(routeStore.chatMessages.values()).some((message) => message.agentRunId === understandingBody.agentRunId && message.messageType === "understanding"), "Agent response chat payload should retain agentRunId for replay/audit");
 assert.ok(understandingBody.cards?.some((card) => card.type === "understanding_prompt"));
 const understandingReplayResponse = await app.inject({ method: "GET", url: "/api/v1/agent/sessions/session_route_test" });
@@ -77,6 +87,8 @@ const candidateBody = confirmedCandidateResponse.json() as { actionPlanId?: stri
 assert.ok(candidateBody.actionPlanId);
 assert.ok(candidateBody.agentRunId);
 assert.equal(routeStore.actionPlans.get(candidateBody.actionPlanId!)?.agentRunId, candidateBody.agentRunId, "created ActionPlan should be linked to the AgentRun that proposed it");
+assert.ok(Array.from(routeStore.agentToolCalls.values()).some((call) => call.agentRunId === candidateBody.agentRunId && call.toolName === "action_plans.create" && call.status === "completed"), "Agent ActionPlan proposal should pass through the internal Tool Provider boundary");
+assert.ok(Array.from(routeStore.auditLogs.values()).some((event) => event.eventType === "agent_tool.call.completed" && event.targetId === "action_plans.create"), "ActionPlan proposal tool call should be audited");
 const candidatePayload = candidateBody.cards?.find((card) => card.type === "candidate_todo")?.payload as { candidates?: Array<{ dueAt?: string; status?: string }> } | undefined;
 assert.match(candidatePayload?.candidates?.[0]?.dueAt ?? "", /^\d{4}-\d{2}-\d{2}$/);
 assert.equal(candidatePayload?.candidates?.[1]?.status, "duplicate");
@@ -86,11 +98,11 @@ assert.ok(duplicate);
 
 const callbackResponse = await app.inject({
   method: "POST",
-  url: `/internal/harness-callbacks/v1/runs/${candidateBody.agentRunId}/events`,
+  url: `/internal/waggle-callbacks/v1/runs/${candidateBody.agentRunId}/events`,
   payload: { type: "run.completed", payload: { status: "completed" } },
 });
 assert.equal(callbackResponse.statusCode, 202);
-assert.ok(Array.from(routeStore.agentRunEvents.values()).some((event) => event.agentRunId === candidateBody.agentRunId && event.eventType === "run.completed"), "BeeLoop callback events should be persisted against AgentRun");
+assert.ok(Array.from(routeStore.agentRunEvents.values()).some((event) => event.agentRunId === candidateBody.agentRunId && event.eventType === "run.completed"), "Waggle callback events should be persisted against AgentRun");
 
 const reviseDuplicateResponse = await app.inject({
   method: "POST",

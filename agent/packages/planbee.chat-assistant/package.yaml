@@ -33,7 +33,7 @@ runtime:
   sandbox_profile: product_api_default
   no_builtin_tools: true
   supported_adapters:
-    - beeloop
+    - waggle
     - pi-core
     - openai-agents
     - mock
@@ -66,11 +66,11 @@ evals:
 
 projection:
   targets:
-    - beeloop
+    - waggle
     - openai-agents
     - mcp
-  beeloop_v05:
-    manifest_schema: beeloop.agent-manifest/v0.5
+  waggle_v06:
+    manifest_schema: waggle.agent-manifest/v0.6
     package_ref:
       source: planbee-repo
       path: agent/packages/planbee.chat-assistant

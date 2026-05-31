@@ -5,8 +5,14 @@ const productTools = await readText("agent/product-integrations/planbee/tools.ya
 const policyContracts = await readText("packages/policy-contracts/src/index.ts");
 const toolNames = await readText("apps/api/src/internal-agent-tools/tool-names.ts");
 const devRoutes = await readText("apps/api/src/modules/dev/routes.ts");
-const beeLoopClient = await readText("apps/api/src/integrations/beeloop.client.ts");
-const agentRoutes = await readText("apps/api/src/modules/agent/routes.ts");
+const waggleClient = await readText("apps/api/src/integrations/waggle.client.ts");
+const agentHarnessPort = await readText("apps/api/src/agent-harness/port/agent-harness-port.ts");
+const waggleHarnessAdapter = await readText("apps/api/src/agent-harness/waggle/waggle-harness-adapter.ts");
+const agentRoutes = [
+  await readText("apps/api/src/modules/agent/routes.ts"),
+  await readText("apps/api/src/modules/agent/todo-candidate-action-plan.ts"),
+  await readText("apps/api/src/modules/agent/todo-write-action-plan.ts"),
+].join("\n");
 const actionPlanService = await readText("apps/api/src/domain/action-plan.service.ts");
 const actionPlanExecutor = await readText("apps/api/src/domain/action-plan-executor.ts");
 
@@ -32,7 +38,7 @@ for (const id of requiredPackageIds) {
   if (!exists(`agent/packages/${id}/schemas/output.schema.json`)) issues.push(`Output schema missing for ${id}`);
 }
 
-if (!productIntegration.includes("schema: cap.product-integration.v0.2")) issues.push("ProductIntegration must use schema: cap.product-integration.v0.2.");
+if (!productIntegration.includes("schema: waggle.product-integration.v0.6")) issues.push("ProductIntegration must use schema: waggle.product-integration.v0.6.");
 if (!productIntegration.includes("tool_namespace: planbee.*")) issues.push("ProductIntegration must declare tool_namespace: planbee.*.");
 if (!productIntegration.includes("business_database_owner: product_backend")) issues.push("ProductIntegration must declare product backend data ownership.");
 if (!productTools.includes("schema: cap.tools.v0.2")) issues.push("ProductIntegration tools.yaml must use schema: cap.tools.v0.2.");
@@ -69,7 +75,11 @@ for (const [file, text] of Object.entries(packageTexts)) {
   if (file.endsWith("/tools.yaml") && !text.includes("schema: cap.tools.v0.2")) issues.push(`tools.yaml missing CAP tools schema: ${file}`);
 }
 if (devRoutes.includes("/agent-package/planbee-agent") || devRoutes.includes("modes:")) issues.push("Developer API must expose ProductIntegration/AgentPackages, not legacy planbee-agent modes.");
-if (beeLoopClient.includes('agentId: "planbee-agent"') || /^\s*mode\s*:/m.test(beeLoopClient)) issues.push("BeeLoop client request must use agentPackageId/packageRef instead of agentId+mode.");
+if (waggleClient.includes('agentId: "planbee-agent"') || /^\s*mode\s*:/m.test(waggleClient)) issues.push("Waggle client request must use agentPackageId/packageRef instead of agentId+mode.");
+if (!agentHarnessPort.includes("AgentHarnessPort") || !agentHarnessPort.includes("packageRef")) issues.push("Agent Harness port must expose a packageRef-based interface.");
+if (!waggleHarnessAdapter.includes("createPlanBeeWaggleHarness") || !waggleHarnessAdapter.includes("runPermissionBoundaryOwner")) issues.push("Waggle Harness adapter must preserve SDK-first RunPermissionBoundary boundary metadata.");
+if (!agentRoutes.includes('app.post("/context"')) issues.push("Agent context provider route missing: /api/v1/agent/context.");
+if (!agentRoutes.includes("createActionPlanViaInternalTool") || !agentRoutes.includes("/internal/agent-tools/v1/action_plans.create")) issues.push("Agent ActionPlan proposals must route through the internal Product Tool Provider boundary.");
 const councilTools = packageTexts["agent/packages/planbee.decision-council/tools.yaml"] ?? "";
 const councilPolicy = packageTexts["agent/packages/planbee.decision-council/policy.yaml"] ?? "";
 if (councilTools.includes("planbee.todos.") || councilTools.includes("planbee.action_plans.")) issues.push("Decision Council package exposes Todo or ActionPlan tools.");
@@ -86,7 +96,8 @@ if (!actionPlanService.includes("executeConfirmedAction")) issues.push("ActionPl
 if (!actionPlanExecutor.includes('action.type === "create_todo"')) issues.push("ActionPlan executor must explicitly handle create_todo.");
 
 const checks = [
-  ["CAP ProductIntegration", productIntegration.includes("schema: cap.product-integration.v0.2") && productIntegration.includes("id: planbee") ? "pass" : "fail"],
+  ["Waggle ProductIntegration", productIntegration.includes("schema: waggle.product-integration.v0.6") && productIntegration.includes("id: planbee") ? "pass" : "fail"],
+  ["Agent Harness adapter", agentHarnessPort.includes("AgentHarnessPort") && waggleHarnessAdapter.includes("createPlanBeeWaggleHarness") ? "pass" : "fail"],
   ["AgentPackages present", requiredPackageIds.every((id) => exists(`agent/packages/${id}/package.yaml`)) ? "pass" : "fail"],
   ["CAP package authoring format", packageYamlFiles.every((file) => packageTexts[file].includes("schema: cap.v0.2") && packageTexts[file].includes("package_kind: agent") && packageTexts[file].includes("tools:") && packageTexts[file].includes("uses:")) ? "pass" : "fail"],
   ["Model/runtime context split", requiredPackageIds.every((id) => (packageTexts[`agent/packages/${id}/context.yaml`] ?? "").includes("model_context:") && (packageTexts[`agent/packages/${id}/context.yaml`] ?? "").includes("runtime_context:")) ? "pass" : "fail"],

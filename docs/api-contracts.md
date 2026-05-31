@@ -1,6 +1,6 @@
 # PlanBee API Contracts v0.3
 
-This document defines PlanBee-owned APIs. BeeLoop APIs are external and documented only as integration expectations.
+This document defines PlanBee-owned APIs. Waggle APIs are external and documented only as integration expectations.
 
 ## 1. API classes
 
@@ -8,8 +8,8 @@ This document defines PlanBee-owned APIs. BeeLoop APIs are external and document
 | --- | --- | --- | ---: | --- |
 | Frontend API | PlanBee Web | `/api/v1/*` | yes | Business resources and UI cards |
 | Agent BFF API | PlanBee Web | `/api/v1/agent/*` | yes | Agent sessions, messages, events, ActionPlan confirmation |
-| Internal Agent Tool API | BeeLoop | `/internal/agent-tools/v1/*` | no | Product capabilities for PlanBee AgentPackages |
-| Harness Callback API | BeeLoop | `/internal/harness-callbacks/v1/*` | no | Run/tool/card event ingestion |
+| Internal Agent Tool API | Waggle | `/internal/agent-tools/v1/*` | no | Product capabilities for PlanBee AgentPackages |
+| Waggle Callback API | Waggle | `/internal/waggle-callbacks/v1/*` | no | Run/tool/card event ingestion |
 | Developer API | Developer Mode UI | `/dev/api/v1/*` | restricted | Redacted package/tool/run diagnostics |
 
 ## 2. Frontend resource APIs
@@ -105,14 +105,15 @@ Agent behavior settings must keep `writeConfirmationRequired=true`. The framewor
 Required production headers:
 
 ```http
-Authorization: Bearer <beeloop-service-token>
-X-Capability-Token: <run-scoped-capability-token>
-X-Agent-Id: planbee.todo-manager
-X-Agent-Run-Id: run_123
-X-Workspace-Id: ws_1
-X-Actor-User-Id: user_1
-X-Session-Id: session_123
-X-Idempotency-Key: run_123:tool_call_456
+Authorization: Bearer <waggle-service-token>
+X-Waggle-Run-Permission-Boundary-Id: <run-permission-boundary-id>
+X-Waggle-Agent-Package-Id: planbee.todo-manager
+X-Waggle-Run-Id: run_123
+X-Waggle-Workspace-Id: ws_1
+X-Waggle-Actor-User-Id: user_1
+X-Waggle-Session-Id: session_123
+X-Waggle-Tool-Call-Id: toolcall_456
+X-Waggle-Idempotency-Key: run_123:tool_call_456
 ```
 
 Allowed tools:
@@ -137,11 +138,11 @@ docs.save / settings.update / action_plans.execute_confirmed
 database.query / shell.exec / fs.read / fs.write / http.fetch_any
 ```
 
-## 4. Harness callbacks
+## 4. Waggle callbacks
 
 ```http
-POST  /internal/harness-callbacks/v1/runs/{runId}/events
-PATCH /internal/harness-callbacks/v1/runs/{runId}/status
+POST  /internal/waggle-callbacks/v1/runs/{runId}/events
+PATCH /internal/waggle-callbacks/v1/runs/{runId}/status
 ```
 
 Expected event names:

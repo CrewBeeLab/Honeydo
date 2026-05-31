@@ -31,7 +31,7 @@ Everything else is either a supporting surface, a safety boundary, or implementa
 | Ephemeral product state | What helps the user decide but is not a first-class destination? | `TodoCandidate`, `DuplicateMatch`, confirmation/review/result cards | Lives inside Agent/Council flows, not primary navigation. |
 | Safety gate | What prevents unsafe mutation? | dedupe, risk labels, confirmation, second confirmation, ActionPlan state machine | Writes become real only through confirmed backend execution. |
 | Capability boundary | What may an agent ask the product to do? | Internal Agent Tool API, capability levels, policies | Capability-oriented tools, not CRUD shortcuts. |
-| Runtime boundary | Who runs the agent loop? | external BeeLoop Harness, ProductIntegration, AgentPackages | BeeLoop runs agents; PlanBee owns product data and writes. |
+| Runtime boundary | Who runs the agent loop? | external Waggle Harness, ProductIntegration, AgentPackages | Waggle runs agents; PlanBee owns product data and writes. |
 | Developer surface | What explains or diagnoses machinery? | Developer Mode, traces, package/tool status | Gated through Settings; never ordinary navigation. |
 
 ## 3. Canonical concept definitions
@@ -50,11 +50,11 @@ Everything else is either a supporting surface, a safety boundary, or implementa
 | Docs | Markdown context layer for summaries, decisions, ideas and action background. | Not a full knowledge base or second task system. |
 | MarkdownDocument | Persisted context that can link to Todos. | Not a Todo substitute. |
 | Settings | Weak configuration entry and Developer Mode gate. | Not a primary work destination. |
-| Internal Agent Tool API | Capability boundary through which BeeLoop-hosted packages ask PlanBee for controlled product operations. | Not a public frontend API and not a CRUD/write bypass. |
-| ProductIntegration | PlanBee-owned declaration of the product capability surface for BeeLoop. | Not runtime code. |
-| AgentPackage | A single business capability packaged for BeeLoop execution. | Not a mode inside a monolithic agent. |
-| BeeLoop | External Agent Harness that runs packages, tools, sandbox and traces. | Not the owner of PlanBee business data. |
-| Worker | PlanBee-owned async job boundary for embeddings, dedupe, docs and audit jobs. | Not BeeLoop runtime. |
+| Internal Agent Tool API | Capability boundary through which Waggle-hosted packages ask PlanBee for controlled product operations. | Not a public frontend API and not a CRUD/write bypass. |
+| ProductIntegration | PlanBee-owned declaration of the product capability surface for Waggle. | Not runtime code. |
+| AgentPackage | A single business capability packaged for Waggle execution. | Not a mode inside a monolithic agent. |
+| Waggle | External Agent Harness that runs packages, tools, sandbox and traces. | Not the owner of PlanBee business data. |
+| Worker | PlanBee-owned async job boundary for embeddings, dedupe, docs and audit jobs. | Not Waggle runtime. |
 
 ## 4. Subject responsibilities
 
@@ -62,8 +62,8 @@ Everything else is either a supporting surface, a safety boundary, or implementa
 | --- | --- | --- |
 | Human user | Intent, confirmation, final write consent, configuration. | Hidden execution state or agent policy internals. |
 | PlanBee Web | Ordinary surfaces, cards, previews, confirmation UX. | Internal service tokens, direct internal tool calls, hidden prompts. |
-| PlanBee Backend | Product data, domain rules, ActionPlan state, deterministic executor, API contracts. | BeeLoop run loop, model gateway, arbitrary shell/file/network tools. |
-| BeeLoop | Agent run loop, package loading, sandbox, tool proxy, permission guard, traces. | PlanBee database writes or product ownership. |
+| PlanBee Backend | Product data, domain rules, ActionPlan state, deterministic executor, API contracts. | Waggle run loop, model gateway, arbitrary shell/file/network tools. |
+| Waggle | Agent run loop, package loading, sandbox, tool proxy, permission guard, traces. | PlanBee database writes or product ownership. |
 | Todo Manager package | Search, extract, dedupe, and propose pending ActionPlans. | Direct Todo writes or confirmed execution. |
 | Decision Council package | Reasoning, trade-off analysis, decision-note drafting. | Todo mutation or Todo ActionPlan creation. |
 | Docs Assistant package | Markdown drafting and link suggestions. | Silent document saving without confirmation. |

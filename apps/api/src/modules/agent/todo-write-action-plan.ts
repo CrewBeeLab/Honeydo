@@ -1,9 +1,11 @@
-import type { AgentAction, AgentActionType, TodoItem, TodoStatus } from "@planbee/shared";
+import type { AgentAction, AgentActionPlan, AgentActionType, CreateActionPlanInput, TodoItem, TodoStatus } from "@planbee/shared";
 import { createActionPlan } from "../../domain/action-plan.service";
 import type { PlanBeeProductStore } from "../../product-store/product-store";
 import { extractTodoDueDate, extractTodoPriority } from "./todo-message-parsers";
 
-export function createTodoWriteActionPlanResponse(productStore: PlanBeeProductStore, workspaceId: string, sessionId: string, message: string, agentRunId?: string, userMessageId?: string): { sessionId: string; reply: string; cards: Array<{ type: string; payload: unknown }>; actionPlanId?: string } | undefined {
+export type CreateActionPlanForAgent = (input: CreateActionPlanInput) => Promise<AgentActionPlan>;
+
+export async function createTodoWriteActionPlanResponse(productStore: PlanBeeProductStore, workspaceId: string, sessionId: string, message: string, agentRunId?: string, userMessageId?: string, createActionPlanForAgent?: CreateActionPlanForAgent): Promise<{ sessionId: string; reply: string; cards: Array<{ type: string; payload: unknown }>; actionPlanId?: string } | undefined> {
   const intent = parseTodoWriteIntent(productStore, workspaceId, message);
   if (!intent) return undefined;
 
@@ -22,7 +24,8 @@ export function createTodoWriteActionPlanResponse(productStore: PlanBeeProductSt
 
   const target = intent.targets[0];
   const action = buildTodoWriteAction(intent.type, target, intent.payload);
-  const plan = createActionPlan(productStore, {
+  const createPlan = createActionPlanForAgent ?? ((input: CreateActionPlanInput) => Promise.resolve(createActionPlan(productStore, input)));
+  const plan = await createPlan({
     workspaceId: target.workspaceId,
     sessionId,
     agentRunId,
