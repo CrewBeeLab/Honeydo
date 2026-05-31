@@ -13,6 +13,8 @@ const discovery = await readReport("repo-discovery");
 const environment = await readReport("environment");
 const productGuard = await readReport("product-guard");
 const agentGuard = await readReport("agent-boundary-guard");
+const agentContracts = await readReport("agent-contract-tests");
+const helmLint = await readReport("helm-lint");
 const smoke = await readReport("preview-smoke");
 const gitStatus = run("git", ["status", "--short"]);
 
@@ -22,16 +24,20 @@ const report = {
   environment,
   productGuard,
   agentGuard,
+  agentContracts,
+  helmLint,
   previewSmoke: smoke,
   git: { clean: gitStatus.stdout.length === 0, status: gitStatus.stdout },
   openGaps: [
     "Agent write flows still need deeper provider-backed reasoning beyond the current deterministic intent parser.",
     "Provider-backed embeddings and pgvector index tuning are not yet wired beyond the deterministic local embedding MVP.",
     "Council chat is still scaffolded beyond skill loading/disclaimer.",
-    "Helm chart is a skeleton; preview uses local dev services plus Docker Compose dependencies.",
+    "Helm chart is linted but still a deployment skeleton; preview uses local dev services plus Docker Compose dependencies.",
     "Full Playwright E2E is not yet installed; preview smoke is HTTP-level.",
   ],
 };
+
+const agentPackages = discovery?.agentPackages?.length ? discovery.agentPackages.join("<br>") : "missing";
 
 const redLines = [
   ["Default route is Todos", productGuard?.routes?.defaultRouteOk ? "pass" : "unknown", "reports/ci/product-guard.md"],
@@ -39,6 +45,8 @@ const redLines = [
   ["Agent write requires ActionPlan", agentGuard?.checks?.["ActionPlan required"] ?? "unknown", "reports/ci/agent-boundary-guard.md"],
   ["Agent denied direct tools", agentGuard?.checks?.["No direct write tools"] ?? "unknown", "reports/ci/agent-boundary-guard.md"],
   ["Council no Todo write", agentGuard?.checks?.["Council no-write"] ?? "unknown", "reports/ci/agent-boundary-guard.md"],
+  ["Agent contract smoke", agentContracts?.status ?? "unknown", "reports/ci/agent-contract-tests.md"],
+  ["Helm chart lint", helmLint?.status ?? "unknown", "reports/ci/helm-lint.md"],
 ];
 
 const routes = ["/", "/todos", "/agent", "/council", "/docs", "/settings", "/dashboard", "/candidates", "/reviews", "/harness", "/packages"];
@@ -61,7 +69,7 @@ ${table(["Item", "Value"], [
   ["Web app", discovery?.apps?.web ?? "missing"],
   ["API app", discovery?.apps?.api ?? "missing"],
   ["Worker", discovery?.apps?.worker ?? "missing"],
-  ["Agent package", discovery?.agentPackage ?? "missing"],
+  ["Agent packages", agentPackages],
   ["Deployment", `compose=${discovery?.deployment?.dockerCompose ?? "missing"}; helm=${discovery?.deployment?.helmChart ?? "missing"}`],
 ])}
 

@@ -22,11 +22,17 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Setup Helm
+        uses: azure/setup-helm@v4
+
       - name: Discover repository
         run: npm run ci:discover
 
       - name: Check environment
         run: npm run ci:doctor
+
+      - name: Prisma schema validation
+        run: npm run ci:prisma
 
       - name: Static quality
         run: npm run ci:static
@@ -37,8 +43,14 @@ jobs:
       - name: Agent boundary guards
         run: npm run ci:contracts
 
+      - name: Agent contract tests
+        run: npm run ci:agent-contracts
+
       - name: Tests
         run: npm run ci:test
+
+      - name: Helm chart lint
+        run: npm run ci:helm
 
       - name: Implementation report
         if: always()
