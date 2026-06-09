@@ -7,10 +7,13 @@ coverage/
 reports/ci/
 reports/playwright/
 test-results/
+dist-packages/
 docs/project-view/
 .DS_Store
 *.log
 .honeydo-preview/
+.honeydo-development/
+.honeydo-release/
 .honeydo-data/
 packages/db/src/generated/prisma/
 .env*

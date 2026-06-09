@@ -1,0 +1,15 @@
+.git
+node_modules
+apps/*/node_modules
+packages/*/node_modules
+dist-packages
+.honeydo-development
+.honeydo-release
+.honeydo-preview
+reports
+apps/web/dist
+dist-api
+dist-worker
+*.log
+.env*
+!.env.example

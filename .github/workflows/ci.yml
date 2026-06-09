@@ -56,9 +56,18 @@ jobs:
         if: always()
         run: npm run ci:report
 
+      - name: Package development artifact
+        run: npm run package:development
+
       - name: Upload CI reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: honeydo-ci-reports
           path: reports/ci
+
+      - name: Upload development package
+        uses: actions/upload-artifact@v4
+        with:
+          name: honeydo-development-package
+          path: dist-packages/honeydo-development-*.tgz

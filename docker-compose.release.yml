@@ -1,0 +1,64 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg18
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-honeydo}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-honeydo}
+      POSTGRES_DB: ${POSTGRES_DB:-honeydo}
+    ports:
+      - "${HONEYDO_POSTGRES_PORT:-15432}:5432"
+    volumes:
+      - honeydo_release_postgres:/var/lib/postgresql
+
+  redis:
+    image: redis:8
+    ports:
+      - "${HONEYDO_REDIS_PORT:-6379}:6379"
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    depends_on:
+      - postgres
+      - redis
+    environment:
+      NODE_ENV: production
+      HONEYDO_API_PORT: 4000
+      DATABASE_URL: ${DATABASE_URL:-postgresql://honeydo:honeydo@postgres:5432/honeydo}
+      HONEYDO_APP_TOKEN: ${HONEYDO_APP_TOKEN:-}
+      HONEYDO_AGENT_TOOL_TOKEN: ${HONEYDO_AGENT_TOOL_TOKEN:-}
+      HONEYDO_DEV_TOKEN: ${HONEYDO_DEV_TOKEN:-}
+      WAGGLE_URL: ${WAGGLE_URL:-http://waggle-control-plane.waggle.svc.cluster.local:8787}
+      WAGGLE_TOKEN: ${WAGGLE_TOKEN:-}
+      HONEYDO_WAGGLE_CREATE_RUN: ${HONEYDO_WAGGLE_CREATE_RUN:-false}
+      HONEYDO_WAGGLE_GATEWAY: ${HONEYDO_WAGGLE_GATEWAY:-sdk}
+      HONEYDO_WAGGLE_CALLBACK_BASE_URL: ${HONEYDO_WAGGLE_CALLBACK_BASE_URL:-}
+      HONEYDO_AGENT_TOOL_API_BASE_URL: ${HONEYDO_AGENT_TOOL_API_BASE_URL:-http://api:4000}
+    ports:
+      - "${HONEYDO_API_PORT:-4000}:4000"
+    command: ["sh", "-c", "npm run prisma:migrate:deploy && node --import tsx apps/api/src/main.ts"]
+
+  worker:
+    build:
+      context: .
+      dockerfile: apps/worker/Dockerfile
+    depends_on:
+      - postgres
+      - redis
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: ${DATABASE_URL:-postgresql://honeydo:honeydo@postgres:5432/honeydo}
+    command: ["node", "--import", "tsx", "apps/worker/src/main.ts"]
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    depends_on:
+      - api
+    ports:
+      - "${HONEYDO_WEB_PORT:-3000}:3000"
+
+volumes:
+  honeydo_release_postgres:

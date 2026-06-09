@@ -2,6 +2,8 @@
 
 Honeydo uses one deployment baseline from the first day: **K3s + Helm**. Docker Compose may be useful for ad-hoc local dependencies, but it is not the product deployment baseline.
 
+For the current repository state, Docker Compose is also provided as the runnable release baseline while the Helm chart remains a skeleton. See `docs/cicd.md` for the command-level development and release flows.
+
 ## 1. Honeydo-owned workloads
 
 The Honeydo chart in `charts/honeydo` owns only Honeydo-side workloads:
@@ -75,3 +77,24 @@ helm lint charts/honeydo
 ```
 
 Production releases must also validate migration checksums, package hashes, tool schema hashes and policy hashes.
+
+## 5. Current runnable scripts
+
+Development quick verification:
+
+```bash
+npm run install:development
+npm run deploy:development:up
+npm run deploy:development:down
+```
+
+Release package and deployment baseline:
+
+```bash
+npm run install:release
+npm run package:release
+npm run deploy:release:up
+npm run deploy:release:down
+```
+
+Artifacts are written to `dist-packages/`.
