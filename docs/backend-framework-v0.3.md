@@ -8,7 +8,7 @@
 
 ## 0. 最终结论
 
-当前实现是 `React/Vite Web + Fastify API + Prisma/PostgreSQL-backed ProductStore + ActionPlan 门禁 + Internal Agent Tool API scaffold + Waggle client/callback scaffold + Worker scaffold`。
+当前实现是 `React/Vite Web + Fastify API + Prisma/PostgreSQL-backed ProductStore + ActionPlan 门禁 + Internal Agent Tool API scaffold + @crewbeelab/waggle-sdk-first RunGateway + Waggle callback scaffold + Worker scaffold`。
 
 V0.3 目标是 `React/Vite Web + Fastify API + PostgreSQL Repository + 持久化 ActionPlan/Chat/AgentRun/Audit + Waggle 真实 Agent 主链 + Honeydo ProductIntegration + 多 CAP v0.2 AgentPackage + Internal Agent Tool API 唯一能力边界 + Redis/BullMQ Worker + pgvector 语义查重 + K3s/Helm 私有化部署`。
 
@@ -24,13 +24,13 @@ V0.3 目标是 `React/Vite Web + Fastify API + PostgreSQL Repository + 持久化
 | Store | `HoneydoProductStore` 当前默认由 Prisma/PostgreSQL 适配，保留显式 dev/test stub | 进一步迁移为 RepositoryBundle |
 | ActionPlan | 已有 pending confirmation 门禁；pending 不写 Todo，confirm 后执行 | 扩展为全 CRUD 与文档关联统一门禁 |
 | Dedupe | 当前是标题 exact match | 升级为 PostgreSQL FTS + pgvector + 规则打分 |
-| Waggle | client/callback scaffold 存在，但主 Agent path 未真正接入 | 接为 Agent / Council 主链 |
+| Waggle | `@crewbeelab/waggle-sdk` RunGateway 已接入，callback 仍是 scaffold，远端 run 创建由 `HONEYDO_WAGGLE_CREATE_RUN` 控制 | 接为 Agent / Council 主链 |
 | Worker | 只声明 planned queues | 接 BullMQ 消费者 |
 | Internal Agent Tool | 已有 token/agentId/idempotency guard | 升级为 RunPermissionBoundary + audit + DB 幂等 |
 | Council | 当前返回建议文本，不写 Todo | 接 Waggle `honeydo.decision-council` AgentPackage，继续禁止 Todo 写入 |
 | Docs | MarkdownDocument CRUD 与 Doc-Todo link 有基础 | 补齐生成、保存、关联闭环 |
 
-禁止误写：当前默认运行态已接入 Prisma/PostgreSQL，但 routes/domain 仍通过 ProductStore adapter 工作；当前 Agent 主链没有真实走 Waggle；当前 Dedupe 不是语义查重；当前 Worker 没有真实异步任务系统；当前 Internal Agent Tool token scaffold 不是生产权限治理。
+禁止误写：当前默认运行态已接入 Prisma/PostgreSQL，但 routes/domain 仍通过 ProductStore adapter 工作；当前 Agent 主链可创建远端 Waggle run，但回流执行与生产级 callback/permission 校验仍待补齐；当前 Dedupe 不是语义查重；当前 Worker 没有真实异步任务系统；当前 Internal Agent Tool token scaffold 不是生产权限治理。
 
 ## 2. 目标与非目标
 
@@ -98,7 +98,7 @@ Waggle -> /internal/waggle-callbacks/v1 -> honeydo-api -> SSE -> Browser
 
 ## 5. 仓库与分层边界
 
-Honeydo repo 持有业务代码、业务 API、DB schema、ProductIntegration 与 CAP v0.2 AgentPackages；Waggle repo 持有通用 Agent Harness、runtime、sandbox、tool proxy、permission system。Waggle 不反向依赖 Honeydo 源码，只依赖编译后的 Waggle v0.6 JSON manifest 与 Internal Tool contract。
+Honeydo repo 持有业务代码、业务 API、DB schema、ProductIntegration 与 CAP v0.2 AgentPackages；Waggle repo 持有通用 Agent Harness、runtime、sandbox、tool proxy、permission system。Waggle 不反向依赖 Honeydo 源码，只依赖编译后的 Waggle v0.7 JSON manifest 与 Internal Tool contract。
 
 V0.3 目标包结构包含：`packages/contracts`、`packages/repositories`、`packages/domain`、`packages/test-utils`。当前已先落地 `packages/repositories` 作为 Milestone 1 的接口边界；生产/开发默认目标为 `PrismaRepositoryBundle`，测试默认目标为 `InMemoryRepositoryBundle`，特殊 dev stub 必须显式开启。
 

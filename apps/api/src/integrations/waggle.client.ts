@@ -10,6 +10,7 @@ export interface WaggleRunRequest {
   context?: Record<string, unknown>;
   stream?: boolean;
   callbackUrl?: string;
+  idempotencyKey?: string;
   packageRef?: {
     source: "honeydo-repo";
     path: `agent/packages/${HoneydoWaggleAgentPackageId}`;
@@ -30,13 +31,13 @@ export interface WaggleRunStatus {
 
 export class WaggleClient {
   constructor(
-    private readonly baseUrl = process.env.WAGGLE_BASE_URL ?? "http://localhost:5000",
-    private readonly serviceToken = process.env.WAGGLE_SERVICE_TOKEN,
+    private readonly baseUrl = process.env.WAGGLE_URL ?? process.env.WAGGLE_BASE_URL ?? "http://127.0.0.1:8787",
+    private readonly serviceToken = process.env.WAGGLE_TOKEN ?? process.env.WAGGLE_SERVICE_TOKEN,
   ) {}
 
   async createRun(request: WaggleRunRequest): Promise<WaggleRunStartResult> {
     if (!this.serviceToken) {
-      return { runId: `mock_run_${Date.now()}`, status: "started" };
+      throw new Error("Waggle service token is required for this operation.");
     }
 
     const response = await fetch(`${this.baseUrl}/waggle/v1/sessions/${encodeURIComponent(request.sessionId)}/runs`, {

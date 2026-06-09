@@ -107,8 +107,8 @@ tools:
     operation: write
     risk: medium
     effect: business_effect_proposal
-    requires_confirmation: true
-    idempotency_required: true
+    confirmationRequired: true
+    idempotencyRequired: true
     input_schema_ref: schemas/action-plan.input.schema.json
     output_schema_ref: schemas/action-plan.output.schema.json
 

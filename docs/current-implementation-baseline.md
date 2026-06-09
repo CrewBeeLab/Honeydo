@@ -14,7 +14,7 @@
 | Docs | partially implemented | API 支持 MarkdownDocument CRUD、聊天草稿和 Todo 链接；Web 支持文档列表、创建手动笔记、编辑保存、轻量预览、复制 Markdown，以及在 Docs 页面内关联 / 解除关联 Todo。 |
 | Council | scaffold + API-backed UI | API 返回启用的 skill，并生成固定建议文本；Web 可向 session 发送消息并将对话保存为 `sourceType=decision_council` 的 Doc；Council 不写 Todo。 |
 | Settings | partially implemented | 后端维护内存态 priority/type/agent behavior/Council skill settings；Web Settings 已连接 Settings API，可编辑 taxonomy、Agent behavior 和 Council skill enablement；Developer Mode 仍是本地 UI gate。 |
-| Waggle 集成 | scaffold | `WaggleClient`、Honeydo ProductIntegration 和多 AgentPackage 文件存在；没有在主 API 流程中真正驱动外部 Waggle。 |
+| Waggle 集成 | partially implemented | `@crewbeelab/waggle-sdk` 已接入 `SdkWaggleRunGateway`；Agent route 会创建本地 AgentRun，并在 `HONEYDO_WAGGLE_CREATE_RUN=true` 时通过 SDK-first gateway 创建外部 Waggle run，HTTP client 保留为 fallback。 |
 | Worker | scaffold | 只暴露计划队列名并打印 ready 日志，没有消费队列。 |
 | DB / 部署 | partially implemented | Prisma 7 schema、initial migration、PostgreSQL/pgvector 本地运行态已接入；Helm chart、Caddy/K3s helper 存在但仍不是完整 chart template。 |
 
@@ -36,7 +36,7 @@ Honeydo/
       src/
         main.ts                  `buildApp()` 与路由注册
         domain/                  ActionPlan 创建、确认、执行逻辑
-        integrations/            Waggle client scaffold
+        integrations/            Waggle HTTP fallback client
         internal-agent-tools/    内部 Agent Tool 路由、鉴权和工具实现
         modules/                 todos/docs/dedupe/agent/action-plans/council/settings/dev/waggle-callbacks
         product-store/           `HoneydoProductStore`、Prisma-backed adapter 与 dev/test fixtures
@@ -49,7 +49,7 @@ Honeydo/
     repositories/                Repository interface boundary for V0.3 PostgreSQL migration
     policy-contracts/            Agent capability / permission type boundary
     ui-contracts/                Agent chat card contract README
-  agent/product-integrations/    Honeydo ProductIntegration Waggle v0.6 source
+  agent/product-integrations/    Honeydo ProductIntegration Waggle v0.7 source
   agent/packages/                honeydo.* AgentPackage CAP v0.2 sources
   agent/honeydo-agent/           HoneydoAgent card schemas and package-level resources
   charts/honeydo/                Helm chart skeleton / values
@@ -460,29 +460,37 @@ Dev API：`apps/api/src/modules/dev/routes.ts`
 
 当前 CAP 声明：
 
-- ProductIntegration：`id: honeydo`。
+- ProductIntegration：`productId: honeydo`。
 - AgentPackages：`honeydo.todo-manager`、`honeydo.decision-council`、`honeydo.docs-assistant`、`honeydo.chat-assistant`。
 - runtime target：Waggle，built-in tools disabled。
-- CAP v0.2 source uses the standard authoring format (`schema: cap.v0.2`, structured `entrypoint`, `tools.uses`, `policy.ref`, `evals.ref`, model/runtime context split) and can be projected to Waggle v0.6 through `projection.waggle_v06` metadata.
+- CAP v0.2 source uses the standard authoring format (`schema: cap.v0.2`, structured `entrypoint`, `tools.uses`, `policy.ref`, `evals.ref`, model/runtime context split) and can be projected to Waggle through `projection.waggle` metadata.
 
-当前限制：Honeydo API 主流程没有真正调用 Waggle 或加载执行这些 packages；这些文件是 Agent package scaffold / contract。
+当前限制：Agent route 已能通过 `WaggleHarnessAdapter` 创建本地 AgentRun，并可在 `HONEYDO_WAGGLE_CREATE_RUN=true` 时调用 Waggle 创建远端 run；AgentPackage 的真实执行仍依赖外部 Waggle control plane、tool proxy 与 callbacks。
 
 ## 8. Waggle 集成边界
 
-文件：`apps/api/src/integrations/waggle.client.ts`
+文件：
+
+- `apps/api/src/agent-harness/waggle/waggle-run-gateway.ts`
+- `apps/api/src/integrations/waggle.client.ts`
 
 类型：
 
 - `WaggleRunRequest`
 - `WaggleRunStartResult`
 - `WaggleRunStatus`
-- `WaggleClient`
+- `SdkWaggleRunGateway`
+- `HttpWaggleRunGateway`
+- `createDefaultWaggleRunGateway`
+- `WaggleClient`（HTTP fallback）
 
 方法：
 
-- `createRun(request)`
-  - 有 service token 时 POST `${baseUrl}/waggle/v1/sessions/{sessionId}/runs`；请求类型已使用 `productIntegrationId + agentPackageId + packageRef`。
-  - 没有 token 时返回 `mock_run_${Date.now()}`。
+- `SdkWaggleRunGateway.createRun(input)`
+  - 使用 `@crewbeelab/waggle-sdk/client` 的 `runs.create()`。
+  - 按 Waggle Project-first 语义传入 `project.external.provider=honeydo`、`tenantRef=workspaceId`、`agentPackageId`、`actorRef`、`providerRequest`、callback 和 idempotency key。
+- `HttpWaggleRunGateway.createRun(input)`
+  - fallback 到旧 HTTP 协议：有 service token 时 POST `${baseUrl}/waggle/v1/sessions/{sessionId}/runs`；没有 token 时显式失败，不伪造远端 run。
 - `getRun(runId)`
 - `cancelRun(runId)`
 - private `request<T>(path, init)`
@@ -490,10 +498,12 @@ Dev API：`apps/api/src/modules/dev/routes.ts`
 
 默认配置：
 
-- `baseUrl = process.env.WAGGLE_BASE_URL ?? "http://localhost:5000"`
-- `serviceToken = process.env.WAGGLE_SERVICE_TOKEN`
+- SDK base URL：`WAGGLE_URL ?? WAGGLE_BASE_URL ?? "http://127.0.0.1:8787"`
+- SDK token：`WAGGLE_TOKEN ?? WAGGLE_SERVICE_TOKEN`；缺省使用 SDK `auth: none`。
+- Gateway 选择：默认 SDK-first；`HONEYDO_WAGGLE_GATEWAY=http` 可强制 HTTP fallback。
+- 远端 run 创建开关：`HONEYDO_WAGGLE_CREATE_RUN=true`。
 
-当前限制：该 client 文件存在，但没有被 `main.ts` 注册流程或 agent routes 使用。
+当前限制：普通本地开发默认不创建远端 run；只有开启 `HONEYDO_WAGGLE_CREATE_RUN=true` 时才调用外部 Waggle。Waggle 仍不写 Honeydo 业务库，业务写入必须通过 ActionPlan / Product Tool Provider / 用户确认闭环。
 
 ## 9. Worker 当前实现
 
@@ -550,7 +560,7 @@ Dev API：`apps/api/src/modules/dev/routes.ts`
 
 1. Web 已开始通过 feature adapter 贯通真实 API；Agent 候选编辑、重复处理决策、Docs 高级搜索/导出和 Developer Mode 诊断入口仍是 scaffold / mock。
 2. ProductStore 已默认接入 Prisma/PostgreSQL，但 routes/domain 仍通过 adapter 而非 RepositoryBundle 直接工作。
-3. Agent route 没有真正调用 Waggle；Honeydo ProductIntegration / AgentPackages 还只是 contract/scaffold。
+3. Agent route 已能在开关开启时通过 `@crewbeelab/waggle-sdk` 创建远端 Waggle run；但回流执行仍依赖外部 Waggle callbacks，ProductIntegration / AgentPackages 的真实运行不在本仓库内完成。
 4. Dedupe 只有标题完全一致规则，没有 embedding/vector similarity。
 5. Worker 只有队列名称，没有异步任务系统。
 6. Internal Agent Tool guard 只有 token、agentId 和内存 idempotency；没有真实 RunPermissionBoundary 校验。

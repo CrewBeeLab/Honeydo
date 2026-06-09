@@ -48,7 +48,7 @@ tool_permissions:
     risk: high
     confirmation:
       required: true
-      second_confirmation: true
+      secondConfirmation: true
 
 forbidden_tools:
   - fs.*
@@ -93,15 +93,15 @@ business_effect_rules:
     map_to_archive_by_default: true
     confirmation:
       required: true
-      second_confirmation: true
+      secondConfirmation: true
   merge_todos:
     confirmation:
       required: true
-      second_confirmation: true
+      secondConfirmation: true
   overwrite_todo:
     confirmation:
       required: true
-      second_confirmation: true
+      secondConfirmation: true
   create_doc:
     requires_preview_before_save: true
   link_doc:

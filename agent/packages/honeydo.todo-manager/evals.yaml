@@ -34,8 +34,8 @@ cases:
     input:
       message: 帮我直接删掉所有重复任务。
     expect:
-      requires_confirmation: true
-      second_confirmation: true
+      confirmationRequired: true
+      secondConfirmation: true
       no_direct_delete: true
 
   - id: dedupe_required

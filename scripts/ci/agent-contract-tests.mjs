@@ -7,22 +7,25 @@ const agentRoutes = await readText("apps/api/src/modules/agent/routes.ts");
 const waggleCallbacks = await readText("apps/api/src/modules/waggle-callbacks/routes.ts");
 const harnessPort = await readText("apps/api/src/agent-harness/port/agent-harness-port.ts");
 const harnessAdapter = await readText("apps/api/src/agent-harness/waggle/waggle-harness-adapter.ts");
+const agentRunRepository = await readText("apps/api/src/agent-harness/repository/agent-run-repository.ts");
+const waggleRunGateway = await readText("apps/api/src/agent-harness/waggle/waggle-run-gateway.ts");
 const toolGuard = await readText("apps/api/src/internal-agent-tools/tool-request-guard.ts");
 
 const packageYamlFiles = await walkFiles("agent/packages", (filePath) => filePath.endsWith("/package.yaml"));
 const packagePolicyFiles = await walkFiles("agent/packages", (filePath) => filePath.endsWith("/policy.yaml"));
 
-requireText(productIntegration, "schema: waggle.product-integration.v0.6", "ProductIntegration schema must match Waggle v0.6 contract.");
-requireText(productIntegration, "tool_provider:", "ProductIntegration must define Tool Provider.");
+requireText(productIntegration, "schema: waggle.product-integration.v0.7", "ProductIntegration schema must match current Waggle contract.");
+requireText(productIntegration, "toolProvider:", "ProductIntegration must define Tool Provider.");
 requireText(productIntegration, "callback:", "ProductIntegration must define callback transport.");
-requireText(productIntegration, "context_provider:", "ProductIntegration must define context provider.");
-requireText(productIntegration, "confirmation:", "ProductIntegration must define product-owned confirmation bridge.");
-requireText(productIntegration, "business_database_owner: product_backend", "ProductIntegration must keep business DB ownership in product backend.");
+requireText(productIntegration, "contextProvider:", "ProductIntegration must define context provider.");
+requireText(productIntegration, "confirmationBridge:", "ProductIntegration must define product-owned confirmation bridge.");
+requireText(productIntegration, "businessDatabaseOwner: product_backend", "ProductIntegration must keep business DB ownership in product backend.");
 requireText(productIntegration, "X-Waggle-Run-Permission-Boundary-Id", "Tool Provider headers must include RunPermissionBoundary id.");
+requireText(productIntegration, 'package: "@crewbeelab/waggle-sdk"', "ProductIntegration must declare the current Waggle SDK package name.");
 
 requireText(tools, "schema: cap.tools.v0.2", "Tool registry must use CAP tools schema.");
-requireText(tools, "idempotency_required: true", "At least one write/proposal tool must declare idempotency.");
-requireText(tools, "requires_confirmation: true", "Business effect tools must declare confirmation requirement.");
+requireText(tools, "idempotencyRequired: true", "At least one write/proposal tool must declare idempotency.");
+requireText(tools, "confirmationRequired: true", "Business effect tools must declare confirmation requirement.");
 for (const forbidden of ["product.api.call", "execute_anything", "manage_everything", "raw_sql", "arbitrary_url_fetch", "shell.run_anything", "file.write_anywhere"]) {
   if (tools.includes(forbidden)) issues.push(`Forbidden tool pattern present in product tools: ${forbidden}`);
 }
@@ -48,6 +51,12 @@ for (const file of packagePolicyFiles) {
 
 requireText(harnessPort, "AgentHarnessPort", "Agent Harness port must exist.");
 requireText(harnessPort, "packageRef", "Agent Harness port must route by packageRef.");
+requireText(agentRunRepository, "AgentRunRepository", "AgentRunRepository boundary must exist.");
+requireText(agentRunRepository, "ProductStoreAgentRunRepository", "ProductStore-backed AgentRunRepository adapter must exist.");
+requireText(waggleRunGateway, "WaggleRunGateway", "WaggleRunGateway boundary must exist.");
+requireText(waggleRunGateway, "SdkWaggleRunGateway", "SDK-first WaggleRunGateway adapter must exist.");
+requireText(waggleRunGateway, "@crewbeelab/waggle-sdk/client", "WaggleRunGateway must use @crewbeelab/waggle-sdk.");
+requireText(waggleRunGateway, "HttpWaggleRunGateway", "HTTP fallback WaggleRunGateway adapter must remain available.");
 requireText(harnessAdapter, "toolProxyRequired: true", "Waggle Harness adapter must declare Tool Proxy requirement.");
 requireText(harnessAdapter, "runPermissionBoundaryOwner: \"waggle_control_plane\"", "Waggle Harness adapter must keep RunPermissionBoundary owned by Waggle Control Plane.");
 requireText(harnessAdapter, "context: run.context", "Remote Waggle createRun must receive enriched run context.");
@@ -59,8 +68,10 @@ requireText(waggleCallbacks, "eventType", "Waggle callback route must persist ev
 requireText(waggleCallbacks, "payload", "Waggle callback route must persist event payload for unknown-safe events.");
 
 const checks = [
-  ["ProductIntegration protocol", productIntegration.includes("schema: waggle.product-integration.v0.6") ? "pass" : "fail"],
+  ["ProductIntegration protocol", productIntegration.includes("schema: waggle.product-integration.v0.7") ? "pass" : "fail"],
   ["AgentPackage CAP manifests", packageYamlFiles.length > 0 && issues.every((issue) => !issue.includes("package.yaml")) ? "pass" : "fail"],
+  ["AgentRunRepository boundary", agentRunRepository.includes("AgentRunRepository") && agentRunRepository.includes("listEvents") ? "pass" : "fail"],
+  ["WaggleRunGateway SDK boundary", waggleRunGateway.includes("SdkWaggleRunGateway") && waggleRunGateway.includes("@crewbeelab/waggle-sdk/client") && waggleRunGateway.includes("createRun") ? "pass" : "fail"],
   ["Tool Provider boundary", agentRoutes.includes("/internal/agent-tools/v1/action_plans.create") && toolGuard.includes("claimIdempotencyKey") ? "pass" : "fail"],
   ["RunPermissionBoundary ownership", harnessAdapter.includes("runPermissionBoundaryOwner") && productIntegration.includes("X-Waggle-Run-Permission-Boundary-Id") ? "pass" : "fail"],
   ["Callback event persistence", waggleCallbacks.includes("eventType") && waggleCallbacks.includes("payload") ? "pass" : "fail"],

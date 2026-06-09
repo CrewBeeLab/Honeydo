@@ -1,0 +1,150 @@
+import { createWaggleClient, type WaggleClient as CrewBeeWaggleClient } from "@crewbeelab/waggle-sdk/client";
+import type { CreateProjectRunRequest, JsonObject, JsonValue } from "@crewbeelab/waggle-sdk/contracts";
+import { WaggleClient, type WaggleRunRequest, type WaggleRunStartResult, type WaggleRunStatus } from "../../integrations/waggle.client";
+
+export type CreateWaggleRunInput = WaggleRunRequest;
+export type CreateWaggleRunResult = WaggleRunStartResult;
+export type WaggleRunGatewayStatus = WaggleRunStatus;
+
+export interface WaggleRunGateway {
+  createRun(input: CreateWaggleRunInput): Promise<CreateWaggleRunResult>;
+  getRun(runId: string): Promise<WaggleRunGatewayStatus>;
+  cancelRun(runId: string): Promise<WaggleRunGatewayStatus>;
+}
+
+export interface SdkWaggleRunGatewayOptions {
+  client?: CrewBeeWaggleClient;
+  baseUrl?: string;
+  serviceToken?: string;
+  projectTemplateId?: string;
+  projectDisplayName?: string;
+  projectRef?: string;
+}
+
+const DEFAULT_WAGGLE_BASE_URL = "http://127.0.0.1:8787";
+const DEFAULT_PROJECT_TEMPLATE_ID = "product-provider-default";
+const DEFAULT_PROJECT_DISPLAY_NAME = "Honeydo Agent Project";
+
+export class SdkWaggleRunGateway implements WaggleRunGateway {
+  private readonly client: CrewBeeWaggleClient;
+  private readonly projectTemplateId: string;
+  private readonly projectDisplayName: string;
+  private readonly projectRef: string;
+
+  constructor(options: SdkWaggleRunGatewayOptions = {}) {
+    const serviceToken = options.serviceToken ?? process.env.WAGGLE_TOKEN ?? process.env.WAGGLE_SERVICE_TOKEN;
+    this.client = options.client ?? createWaggleClient({
+      baseUrl: options.baseUrl ?? process.env.WAGGLE_URL ?? process.env.WAGGLE_BASE_URL ?? DEFAULT_WAGGLE_BASE_URL,
+      auth: serviceToken ? { type: "bearer", token: serviceToken } : { type: "none" },
+      userAgent: "honeydo-api/waggle-sdk",
+    });
+    this.projectTemplateId = options.projectTemplateId ?? process.env.WAGGLE_PROJECT_TEMPLATE_ID ?? DEFAULT_PROJECT_TEMPLATE_ID;
+    this.projectDisplayName = options.projectDisplayName ?? process.env.WAGGLE_PROJECT_DISPLAY_NAME ?? DEFAULT_PROJECT_DISPLAY_NAME;
+    this.projectRef = options.projectRef ?? process.env.WAGGLE_PROJECT_REF ?? "default";
+  }
+
+  async createRun(input: CreateWaggleRunInput): Promise<CreateWaggleRunResult> {
+    const request: CreateProjectRunRequest = {
+      project: {
+        displayName: this.projectDisplayName,
+        templateId: this.projectTemplateId,
+        external: {
+          provider: input.productIntegrationId,
+          tenantRef: input.workspaceId,
+          projectRef: this.projectRef,
+          externalRef: `${input.productIntegrationId}:${input.workspaceId}:${this.projectRef}`,
+        },
+        metadata: toJsonObject({
+          productId: input.productIntegrationId,
+          productSessionId: input.sessionId,
+          sdkPackage: "@crewbeelab/waggle-sdk",
+        }),
+        policy: {
+          memorySharing: "within_project",
+          artifactSharing: "within_project",
+          defaultAccessMode: "staged_write",
+          confirmation: { defaultDecision: "ask", destructiveWrite: "ask", shellCommand: "deny", businessEffect: "ask" },
+          capabilities: { filesystem: "staged_write", shell: "deny", network: "product_only" },
+        },
+      },
+      agentPackageId: input.agentPackageId,
+      actorRef: `user:${input.actorUserId}`,
+      input: toJsonObject({
+        ...input.input,
+        productIntegrationId: input.productIntegrationId,
+        productSessionId: input.sessionId,
+        packageRef: input.packageRef,
+      }),
+      providerRequest: {
+        requestedTools: ["honeydo.*"],
+        requestedContexts: ["current_route", "selected_resource", "visible_state", "workspace_settings"],
+        requestedCallbacks: ["run.started", "message.delta", "artifact.created", "run.waiting_for_confirmation", "run.succeeded", "run.failed"],
+        requestedConfirmationBridge: "product_owned",
+        contextHints: toJsonObject({ toolProviderBaseUrl: process.env.HONEYDO_AGENT_TOOL_API_BASE_URL }),
+        reason: "Honeydo AgentPackage run through product-owned Tool Provider boundary.",
+      },
+      callback: input.callbackUrl ? { onEvent: input.callbackUrl } : undefined,
+      external: {
+        requestRef: input.idempotencyKey,
+        featureArea: "honeydo-agent",
+        labels: [input.agentPackageId],
+      },
+      idempotencyKey: input.idempotencyKey,
+    };
+    const run = await this.client.runs.create(request);
+    return { runId: run.runId, status: normalizeStartStatus(run.status) };
+  }
+
+  async getRun(runId: string): Promise<WaggleRunGatewayStatus> {
+    const run = await this.client.runs.get(runId);
+    return { runId: readString(run, "runId") ?? readString(run, "id") ?? runId, status: normalizeRunStatus(readString(run, "status")) };
+  }
+
+  async cancelRun(runId: string): Promise<WaggleRunGatewayStatus> {
+    const run = await this.client.runs.cancel(runId, { reason: "cancelled_by_honeydo" });
+    return { runId: readString(run, "runId") ?? readString(run, "id") ?? runId, status: normalizeRunStatus(readString(run, "status") ?? "cancelled") };
+  }
+}
+
+export class HttpWaggleRunGateway implements WaggleRunGateway {
+  constructor(private readonly client = new WaggleClient()) {}
+
+  createRun(input: CreateWaggleRunInput): Promise<CreateWaggleRunResult> {
+    return this.client.createRun(input);
+  }
+
+  getRun(runId: string): Promise<WaggleRunGatewayStatus> {
+    return this.client.getRun(runId);
+  }
+
+  cancelRun(runId: string): Promise<WaggleRunGatewayStatus> {
+    return this.client.cancelRun(runId);
+  }
+}
+
+export function createDefaultWaggleRunGateway(options: SdkWaggleRunGatewayOptions & { httpClient?: WaggleClient } = {}): WaggleRunGateway {
+  if (process.env.HONEYDO_WAGGLE_GATEWAY === "http") {
+    return new HttpWaggleRunGateway(options.httpClient ?? new WaggleClient());
+  }
+  return new SdkWaggleRunGateway(options);
+}
+
+function toJsonObject(value: Record<string, unknown>): JsonObject {
+  return JSON.parse(JSON.stringify(value)) as JsonObject;
+}
+
+function readString(value: JsonObject, key: string): string | undefined {
+  const candidate: JsonValue | undefined = value[key];
+  return typeof candidate === "string" ? candidate : undefined;
+}
+
+function normalizeStartStatus(status: string): WaggleRunStartResult["status"] {
+  return status === "queued" ? "queued" : "started";
+}
+
+function normalizeRunStatus(status: string | undefined): WaggleRunStatus["status"] {
+  if (status === "queued" || status === "started" || status === "running" || status === "completed" || status === "failed" || status === "cancelled") {
+    return status;
+  }
+  return "running";
+}

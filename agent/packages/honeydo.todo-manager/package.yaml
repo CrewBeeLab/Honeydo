@@ -72,9 +72,9 @@ projection:
     - waggle
     - openai-agents
     - mcp
-  waggle_v06:
-    manifest_schema: waggle.agent-manifest/v0.6
-    package_ref:
+  waggle:
+    manifestSchema: waggle.agent-manifest.v0.7
+    packageRef:
       source: honeydo-repo
       path: agent/packages/honeydo.todo-manager
       version: 0.3.0

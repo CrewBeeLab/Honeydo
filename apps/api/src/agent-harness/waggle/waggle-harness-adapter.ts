@@ -1,11 +1,15 @@
-import type { AgentRunEventRecord, AgentRunRecord, HoneydoProductStore } from "../../product-store/product-store";
+import type { AgentRunRecord, HoneydoProductStore } from "../../product-store/product-store";
 import { WaggleClient } from "../../integrations/waggle.client";
 import { createTimestampedId } from "../../shared/ids";
 import { nowIso } from "../../shared/time";
-import type { AgentHarnessPort, CompleteAgentRunInput, CreateAgentRunInput, ExplainPermissionInput, FailAgentRunInput, PermissionExplanation, ProductAgentRunEvent, ProductAgentSessionRef } from "../port/agent-harness-port";
+import { ProductStoreAgentRunRepository, type AgentRunRepository } from "../repository/agent-run-repository";
+import type { AgentHarnessPort, CancelAgentRunInput, CompleteAgentRunInput, CreateAgentRunInput, ExplainPermissionInput, FailAgentRunInput, PermissionExplanation, ProductAgentRunEvent, ProductAgentSessionRef } from "../port/agent-harness-port";
+import { createDefaultWaggleRunGateway, HttpWaggleRunGateway, type WaggleRunGateway } from "./waggle-run-gateway";
 
 export interface WaggleHarnessAdapterOptions {
   provider?: "waggle" | "mock";
+  agentRunRepository?: AgentRunRepository;
+  waggleRunGateway?: WaggleRunGateway;
   waggleClient?: WaggleClient;
   startRemoteRun?: boolean;
 }
@@ -13,11 +17,13 @@ export interface WaggleHarnessAdapterOptions {
 const DEFAULT_PACKAGE_VERSION = "0.3.0";
 
 export class WaggleHarnessAdapter implements AgentHarnessPort {
-  private readonly waggleClient: WaggleClient;
+  private readonly agentRunRepository: AgentRunRepository;
+  private readonly waggleRunGateway: WaggleRunGateway;
   private readonly startRemoteRun: boolean;
 
-  constructor(private readonly productStore: HoneydoProductStore, options: WaggleHarnessAdapterOptions = {}) {
-    this.waggleClient = options.waggleClient ?? new WaggleClient();
+  constructor(agentRunRepository: AgentRunRepository, options: WaggleHarnessAdapterOptions = {}) {
+    this.agentRunRepository = options.agentRunRepository ?? agentRunRepository;
+    this.waggleRunGateway = options.waggleRunGateway ?? (options.waggleClient ? new HttpWaggleRunGateway(options.waggleClient) : createDefaultWaggleRunGateway());
     this.startRemoteRun = options.startRemoteRun ?? process.env.HONEYDO_WAGGLE_CREATE_RUN === "true";
   }
 
@@ -54,12 +60,12 @@ export class WaggleHarnessAdapter implements AgentHarnessPort {
       createdAt: now,
     };
 
-    this.productStore.agentRuns.set(run.id, run);
-    this.appendEvent(run, "run.created", { packageRef: input.packageRef, productSessionId: input.productSessionId });
+    this.agentRunRepository.createRun(run);
+    this.agentRunRepository.appendEvent({ run, eventType: "run.created", payload: { packageRef: input.packageRef, productSessionId: input.productSessionId } });
 
     if (this.startRemoteRun) {
       try {
-        const remote = await this.waggleClient.createRun({
+        const remote = await this.waggleRunGateway.createRun({
           productIntegrationId: "honeydo",
           agentPackageId: input.packageRef.id,
           sessionId: input.productSessionId,
@@ -68,16 +74,17 @@ export class WaggleHarnessAdapter implements AgentHarnessPort {
           input: input.input,
           context: run.context,
           stream: true,
+          callbackUrl: buildWaggleCallbackUrl(),
           packageRef: { source: "honeydo-repo", path: `agent/packages/${input.packageRef.id}`, version: input.packageRef.version },
         });
         const updated = { ...run, waggleRunId: remote.runId, status: remote.status === "queued" ? "queued" as const : "running" as const };
-        this.productStore.agentRuns.set(run.id, updated);
-        this.appendEvent(updated, "run.worker_scheduled", { waggleRunId: remote.runId, status: remote.status });
+        this.agentRunRepository.updateRun(updated);
+        this.agentRunRepository.appendEvent({ run: updated, eventType: "run.worker_scheduled", payload: { waggleRunId: remote.runId, status: remote.status } });
         return updated;
       } catch (error) {
         const updated = { ...run, context: { ...run.context, remoteStartError: error instanceof Error ? error.message : String(error) } };
-        this.productStore.agentRuns.set(run.id, updated);
-        this.appendEvent(updated, "run.remote_start_failed", { message: updated.context?.remoteStartError });
+        this.agentRunRepository.updateRun(updated);
+        this.agentRunRepository.appendEvent({ run: updated, eventType: "run.remote_start_failed", payload: { message: updated.context?.remoteStartError } });
         return updated;
       }
     }
@@ -86,27 +93,41 @@ export class WaggleHarnessAdapter implements AgentHarnessPort {
   }
 
   async completeRun(input: CompleteAgentRunInput): Promise<AgentRunRecord | undefined> {
-    const run = this.productStore.agentRuns.get(input.agentRunId);
+    const run = this.agentRunRepository.getRun(input.agentRunId);
     if (!run) return undefined;
     const updated = { ...run, status: "completed" as const, completedAt: nowIso() };
-    this.productStore.agentRuns.set(input.agentRunId, updated);
-    this.appendEvent(updated, input.eventType ?? "run.succeeded", input.payload ?? { status: "completed" });
+    this.agentRunRepository.updateRun(updated);
+    this.agentRunRepository.appendEvent({ run: updated, eventType: input.eventType ?? "run.succeeded", payload: input.payload ?? { status: "completed" } });
     return updated;
   }
 
   async failRun(input: FailAgentRunInput): Promise<AgentRunRecord | undefined> {
-    const run = this.productStore.agentRuns.get(input.agentRunId);
+    const run = this.agentRunRepository.getRun(input.agentRunId);
     if (!run) return undefined;
     const updated = { ...run, status: "failed" as const, error: input.error, completedAt: nowIso() };
-    this.productStore.agentRuns.set(input.agentRunId, updated);
-    this.appendEvent(updated, input.eventType ?? "run.failed", input.payload ?? { error: input.error });
+    this.agentRunRepository.updateRun(updated);
+    this.agentRunRepository.appendEvent({ run: updated, eventType: input.eventType ?? "run.failed", payload: input.payload ?? { error: input.error } });
+    return updated;
+  }
+
+  async cancelRun(input: CancelAgentRunInput): Promise<AgentRunRecord | undefined> {
+    const run = this.agentRunRepository.getRun(input.agentRunId);
+    if (!run) return undefined;
+    if (run.waggleRunId && this.startRemoteRun) {
+      try {
+        await this.waggleRunGateway.cancelRun(run.waggleRunId);
+      } catch (error) {
+        this.agentRunRepository.appendEvent({ run, eventType: "run.remote_cancel_failed", payload: { message: error instanceof Error ? error.message : String(error) } });
+      }
+    }
+    const updated = { ...run, status: "cancelled" as const, completedAt: nowIso() };
+    this.agentRunRepository.updateRun(updated);
+    this.agentRunRepository.appendEvent({ run: updated, eventType: "run.cancelled", payload: { reason: input.reason ?? "cancelled_by_product" } });
     return updated;
   }
 
   async *streamRunEvents(agentRunId: string): AsyncIterable<ProductAgentRunEvent> {
-    const events = Array.from(this.productStore.agentRunEvents.values())
-      .filter((event) => event.agentRunId === agentRunId)
-      .sort((left, right) => new Date(left.createdAt).getTime() - new Date(right.createdAt).getTime());
+    const events = this.agentRunRepository.listEvents(agentRunId);
 
     let sequence = 0;
     for (const event of events) {
@@ -133,25 +154,19 @@ export class WaggleHarnessAdapter implements AgentHarnessPort {
     return { decision: "allow", reasons: ["Read/propose tool is allowed only when the Waggle Tool Proxy validates the run boundary."], source: "local_contract" };
   }
 
-  private appendEvent(run: AgentRunRecord, eventType: string, payload: Record<string, unknown>): AgentRunEventRecord {
-    const event: AgentRunEventRecord = {
-      id: createTimestampedId("agent_run_event"),
-      workspaceId: run.workspaceId,
-      agentRunId: run.id,
-      eventType,
-      payload,
-      createdAt: nowIso(),
-    };
-    this.productStore.agentRunEvents.set(event.id, event);
-    return event;
-  }
 }
 
 export function createHoneydoWaggleHarness(productStore: HoneydoProductStore, options: WaggleHarnessAdapterOptions = {}): WaggleHarnessAdapter {
-  return new WaggleHarnessAdapter(productStore, options);
+  return new WaggleHarnessAdapter(options.agentRunRepository ?? new ProductStoreAgentRunRepository(productStore), options);
 }
 
 export const HONEYDO_DEFAULT_AGENT_PACKAGE_REF = {
   id: "honeydo.todo-manager",
   version: DEFAULT_PACKAGE_VERSION,
 } as const;
+
+function buildWaggleCallbackUrl(): string | undefined {
+  const baseUrl = process.env.HONEYDO_WAGGLE_CALLBACK_BASE_URL?.replace(/\/$/, "");
+  if (!baseUrl) return undefined;
+  return `${baseUrl}/internal/waggle-callbacks/v1/runs/{runId}/events`;
+}

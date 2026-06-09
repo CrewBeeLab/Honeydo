@@ -27,8 +27,8 @@ export function registerDevRoutes(app: FastifyInstance, productStore: HoneydoPro
       id: "honeydo",
       packagePaths: HONEYDO_AGENT_PACKAGE_IDS.map((id) => `agent/packages/${id}/package.yaml`),
       productIntegrationPath: "agent/product-integrations/honeydo/product-integration.yaml",
-      capSchemaVersion: "0.2",
-      waggleManifestTarget: "waggle.agent-manifest/v0.6",
+      capSchema: "cap.v0.2",
+      waggleManifestTarget: "waggle.agent-manifest.v0.7",
       promptVisibility: "redacted",
     };
   });

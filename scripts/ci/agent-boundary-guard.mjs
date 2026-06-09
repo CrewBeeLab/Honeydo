@@ -8,6 +8,8 @@ const devRoutes = await readText("apps/api/src/modules/dev/routes.ts");
 const waggleClient = await readText("apps/api/src/integrations/waggle.client.ts");
 const agentHarnessPort = await readText("apps/api/src/agent-harness/port/agent-harness-port.ts");
 const waggleHarnessAdapter = await readText("apps/api/src/agent-harness/waggle/waggle-harness-adapter.ts");
+const agentRunRepository = await readText("apps/api/src/agent-harness/repository/agent-run-repository.ts");
+const waggleRunGateway = await readText("apps/api/src/agent-harness/waggle/waggle-run-gateway.ts");
 const agentRoutes = [
   await readText("apps/api/src/modules/agent/routes.ts"),
   await readText("apps/api/src/modules/agent/todo-candidate-action-plan.ts"),
@@ -38,9 +40,10 @@ for (const id of requiredPackageIds) {
   if (!exists(`agent/packages/${id}/schemas/output.schema.json`)) issues.push(`Output schema missing for ${id}`);
 }
 
-if (!productIntegration.includes("schema: waggle.product-integration.v0.6")) issues.push("ProductIntegration must use schema: waggle.product-integration.v0.6.");
-if (!productIntegration.includes("tool_namespace: honeydo.*")) issues.push("ProductIntegration must declare tool_namespace: honeydo.*.");
-if (!productIntegration.includes("business_database_owner: product_backend")) issues.push("ProductIntegration must declare product backend data ownership.");
+if (!productIntegration.includes("schema: waggle.product-integration.v0.7")) issues.push("ProductIntegration must use schema: waggle.product-integration.v0.7.");
+if (!productIntegration.includes("allowedToolNamespaces:") || !productIntegration.includes("honeydo.*")) issues.push("ProductIntegration must declare allowedToolNamespaces: honeydo.*.");
+if (!productIntegration.includes("businessDatabaseOwner: product_backend")) issues.push("ProductIntegration must declare product backend data ownership.");
+if (!productIntegration.includes('package: "@crewbeelab/waggle-sdk"') || !productIntegration.includes('supportedRange: "^0.8.1"')) issues.push("ProductIntegration must declare @crewbeelab/waggle-sdk compatibility.");
 if (!productTools.includes("schema: cap.tools.v0.2")) issues.push("ProductIntegration tools.yaml must use schema: cap.tools.v0.2.");
 
 for (const tool of forbiddenProviderTools) {
@@ -78,6 +81,9 @@ if (devRoutes.includes("/agent-package/honeydo-agent") || devRoutes.includes("mo
 if (waggleClient.includes('agentId: "honeydo-agent"') || /^\s*mode\s*:/m.test(waggleClient)) issues.push("Waggle client request must use agentPackageId/packageRef instead of agentId+mode.");
 if (!agentHarnessPort.includes("AgentHarnessPort") || !agentHarnessPort.includes("packageRef")) issues.push("Agent Harness port must expose a packageRef-based interface.");
 if (!waggleHarnessAdapter.includes("createHoneydoWaggleHarness") || !waggleHarnessAdapter.includes("runPermissionBoundaryOwner")) issues.push("Waggle Harness adapter must preserve SDK-first RunPermissionBoundary boundary metadata.");
+if (!agentRunRepository.includes("AgentRunRepository") || !agentRunRepository.includes("ProductStoreAgentRunRepository")) issues.push("AgentRunRepository must isolate local AgentRun projection persistence.");
+if (!waggleRunGateway.includes("WaggleRunGateway") || !waggleRunGateway.includes("SdkWaggleRunGateway") || !waggleRunGateway.includes("@crewbeelab/waggle-sdk/client")) issues.push("WaggleRunGateway must be SDK-first using @crewbeelab/waggle-sdk.");
+if (!waggleRunGateway.includes("HttpWaggleRunGateway")) issues.push("WaggleRunGateway must keep HTTP fallback for legacy/local Waggle API calls.");
 if (!agentRoutes.includes('app.post("/context"')) issues.push("Agent context provider route missing: /api/v1/agent/context.");
 if (!agentRoutes.includes("createActionPlanViaInternalTool") || !agentRoutes.includes("/internal/agent-tools/v1/action_plans.create")) issues.push("Agent ActionPlan proposals must route through the internal Product Tool Provider boundary.");
 const councilTools = packageTexts["agent/packages/honeydo.decision-council/tools.yaml"] ?? "";
@@ -86,7 +92,7 @@ if (councilTools.includes("honeydo.todos.") || councilTools.includes("honeydo.ac
 if (!councilPolicy.includes("may_modify_todo: false") || !councilPolicy.includes("may_create_todo_action_plan: false")) issues.push("Council no-write policy is incomplete.");
 const todoPolicy = packageTexts["agent/packages/honeydo.todo-manager/policy.yaml"] ?? "";
 if (!todoPolicy.includes("required: true")) issues.push("Todo Manager policy must require user confirmation for write actions.");
-if (!todoPolicy.includes("second_confirmation: true")) issues.push("Todo Manager policy must require second confirmation for high-risk actions.");
+if (!todoPolicy.includes("secondConfirmation: true")) issues.push("Todo Manager policy must require second confirmation for high-risk actions.");
 if (!todoPolicy.includes("Never write to Honeydo database before user confirmation")) issues.push("Todo Manager policy missing no-write-before-confirmation red line.");
 if (!todoPolicy.includes("Never call action_plans.execute_confirmed")) issues.push("Todo Manager policy must deny direct confirmed execution calls.");
 if (!agentRoutes.includes("candidate_todo") || !agentRoutes.includes("duplicate_check")) issues.push("Agent message route must emit candidate and duplicate cards.");
@@ -96,8 +102,10 @@ if (!actionPlanService.includes("executeConfirmedAction")) issues.push("ActionPl
 if (!actionPlanExecutor.includes('action.type === "create_todo"')) issues.push("ActionPlan executor must explicitly handle create_todo.");
 
 const checks = [
-  ["Waggle ProductIntegration", productIntegration.includes("schema: waggle.product-integration.v0.6") && productIntegration.includes("id: honeydo") ? "pass" : "fail"],
+  ["Waggle ProductIntegration", productIntegration.includes("schema: waggle.product-integration.v0.7") && productIntegration.includes("productId: honeydo") ? "pass" : "fail"],
   ["Agent Harness adapter", agentHarnessPort.includes("AgentHarnessPort") && waggleHarnessAdapter.includes("createHoneydoWaggleHarness") ? "pass" : "fail"],
+  ["AgentRunRepository boundary", agentRunRepository.includes("AgentRunRepository") && agentRunRepository.includes("appendEvent") ? "pass" : "fail"],
+  ["WaggleRunGateway SDK boundary", waggleRunGateway.includes("SdkWaggleRunGateway") && waggleRunGateway.includes("@crewbeelab/waggle-sdk/client") && waggleRunGateway.includes("createRun") ? "pass" : "fail"],
   ["AgentPackages present", requiredPackageIds.every((id) => exists(`agent/packages/${id}/package.yaml`)) ? "pass" : "fail"],
   ["CAP package authoring format", packageYamlFiles.every((file) => packageTexts[file].includes("schema: cap.v0.2") && packageTexts[file].includes("package_kind: agent") && packageTexts[file].includes("tools:") && packageTexts[file].includes("uses:")) ? "pass" : "fail"],
   ["Model/runtime context split", requiredPackageIds.every((id) => (packageTexts[`agent/packages/${id}/context.yaml`] ?? "").includes("model_context:") && (packageTexts[`agent/packages/${id}/context.yaml`] ?? "").includes("runtime_context:")) ? "pass" : "fail"],

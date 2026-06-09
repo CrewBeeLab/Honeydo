@@ -1,22 +1,21 @@
-schema: waggle.product-integration.v0.6
+schema: waggle.product-integration.v0.7
 
-id: honeydo
+productId: honeydo
 version: 0.3.0
-name: Honeydo
+displayName: Honeydo
 description: Product boundary for Honeydo AgentPackages consumed by Waggle.
 
-tool_namespace: honeydo.*
-
-tool_provider:
+toolProvider:
   protocol: http
-  base_url_env: HONEYDO_AGENT_TOOL_API_BASE_URL
-  base_path: /internal/agent-tools/v1
+  baseUrlEnv: HONEYDO_AGENT_TOOL_API_BASE_URL
+  basePath: /internal/agent-tools/v1
   auth:
     type: bearer_service_token
-    token_env: HONEYDO_AGENT_TOOL_TOKEN
-    run_permission_boundary: required
-  timeout_ms: 30000
-  required_headers:
+    tokenEnv: HONEYDO_AGENT_TOOL_TOKEN
+  allowedToolNamespaces:
+    - honeydo.*
+  timeoutMs: 30000
+  requiredHeaders:
     - X-Waggle-Workspace-Id
     - X-Waggle-Actor-User-Id
     - X-Waggle-Agent-Package-Id
@@ -25,44 +24,57 @@ tool_provider:
     - X-Waggle-Tool-Call-Id
     - X-Waggle-Idempotency-Key
     - X-Waggle-Run-Permission-Boundary-Id
+  redactionPolicy:
+    inputs: redacted
+    outputs: summary
 
 callback:
-  protocol: http
-  event_endpoint: /internal/waggle-callbacks/v1/runs/{runId}/events
-  status_endpoint: /internal/waggle-callbacks/v1/runs/{runId}/status
+  protocol: webhook
+  eventEndpoint: /internal/waggle-callbacks/v1/runs/{runId}/events
+  statusEndpoint: /internal/waggle-callbacks/v1/runs/{runId}/status
   auth:
     type: service_token
+  eventTypes:
+    - run.started
+    - message.delta
+    - artifact.created
+    - run.waiting_for_confirmation
+    - run.succeeded
+    - run.failed
 
-context_provider:
+contextProvider:
   endpoint: /api/v1/agent/context
-  provides:
+  acceptedContextKeys:
     - current_route
     - selected_resource
     - visible_state
     - workspace_settings
+  maxContextBytes: 65536
+  redactionPolicy:
+    mode: product_owned
 
-confirmation:
-  owner: product_backend
-  protocol: business_effect_proposal
-  ui_surface: product_ui
-  required_for:
+confirmationBridge:
+  type: product_owned
+  requiredForEffects:
     - write
     - destructive
     - business_effect_commit
+  resumeRunAfterConfirmation: true
 
-data_boundary:
-  business_database_owner: product_backend
-  waggle_may_store_business_objects: false
-  waggle_may_store_summaries: true
-  trace_payload_policy: redacted
-  forbidden_direct_access:
+dataBoundary:
+  businessDatabaseOwner: product_backend
+  waggleMayStoreBusinessObjects: false
+  waggleMayStoreSummaries: true
+  waggleMayStoreTracePayloads: redacted
+  piiPolicy: product_owned
+  forbiddenDirectAccess:
     - postgresql
     - redis
     - filesystem
     - shell
     - arbitrary_network
 
-agent_packages:
+agentPackages:
   - ref: honeydo.todo-manager@0.3.0
     path: agent/packages/honeydo.todo-manager/package.yaml
   - ref: honeydo.decision-council@0.3.0
@@ -77,16 +89,20 @@ projection:
     - waggle
     - openai-agents
     - mcp
-  waggle_v06:
-    manifest_schema: waggle.agent-manifest/v0.6
+  waggle:
+    manifestSchema: waggle.agent-manifest.v0.7
     mapping:
-      productIntegrationId: id
-      packageId: agent_packages[].ref
+      productIntegrationId: productId
+      packageId: agentPackages[].ref
       productTools: tools.yaml
 
+sdkCompatibility:
+  package: "@crewbeelab/waggle-sdk"
+  supportedRange: "^0.8.1"
+
 x_honeydo:
-  canonical_api_prefix: /api/v1
-  ordinary_navigation:
+  canonicalApiPrefix: /api/v1
+  ordinaryNavigation:
     strong:
       - Todos
       - Agent
@@ -94,7 +110,7 @@ x_honeydo:
       - Docs
     weak:
       - Settings
-    forbidden_ordinary:
+    forbiddenOrdinary:
       - Dashboard
       - Candidates
       - Reviews

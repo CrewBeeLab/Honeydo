@@ -40,6 +40,11 @@ export interface FailAgentRunInput {
   payload?: Record<string, unknown>;
 }
 
+export interface CancelAgentRunInput {
+  agentRunId: string;
+  reason?: string;
+}
+
 export interface ProductAgentRunEvent {
   id: string;
   agentRunId: string;
@@ -67,6 +72,7 @@ export interface AgentHarnessPort {
   createRun(input: CreateAgentRunInput): Promise<AgentRunRecord>;
   completeRun(input: CompleteAgentRunInput): Promise<AgentRunRecord | undefined>;
   failRun(input: FailAgentRunInput): Promise<AgentRunRecord | undefined>;
+  cancelRun(input: CancelAgentRunInput): Promise<AgentRunRecord | undefined>;
   streamRunEvents(agentRunId: string): AsyncIterable<ProductAgentRunEvent>;
   explainPermission(input: ExplainPermissionInput): Promise<PermissionExplanation>;
 }
