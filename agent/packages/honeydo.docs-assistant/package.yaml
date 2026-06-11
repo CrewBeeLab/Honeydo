@@ -42,6 +42,45 @@ tools:
   uses:
     - honeydo.docs.draft_from_chat
     - honeydo.docs.propose_link_todos
+    - honeydo.todos.search
+
+providerRequirements:
+  requiredTools:
+    - honeydo.docs.draft_from_chat
+    - honeydo.docs.propose_link_todos
+  optionalTools:
+    - honeydo.todos.search
+  requiredContexts:
+    - honeydo.recent_docs_refs
+    - honeydo.workspace_settings
+  optionalContexts:
+    - honeydo.current_todos_snapshot
+  requiredCallbacks:
+    - artifact.created
+    - business_effect.proposed
+  optionalCallbacks:
+    - evidence.ready
+  requiredConfirmationBridges:
+    - honeydo.doc_save_review_card
+  businessEffects:
+    effectMode: proposal_only
+    confirmationOwner: product
+
+model:
+  default:
+    provider: zai
+    model: glm-5.1
+  small:
+    provider: zai
+    model: glm-5.1
+  allowed:
+    - provider: zai
+      models: [glm-5.1]
+    - provider: openrouter
+      models: [openai/gpt-5.5, anthropic/claude-sonnet-4.5]
+  credential:
+    source: run_required
+    persistRunKey: false
 
 contracts:
   input:

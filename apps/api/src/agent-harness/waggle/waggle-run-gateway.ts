@@ -1,6 +1,7 @@
 import { createWaggleClient, type WaggleClient as CrewBeeWaggleClient } from "@crewbeelab/waggle-sdk/client";
 import type { CreateProjectRunRequest, JsonObject, JsonValue } from "@crewbeelab/waggle-sdk/contracts";
 import { WaggleClient, type WaggleRunRequest, type WaggleRunStartResult, type WaggleRunStatus } from "../../integrations/waggle.client";
+import { buildHoneydoRunModelRequestFromEnv, buildHoneydoRunProviderRequest, getHoneydoProviderRequirement } from "../honeydo-waggle-surface";
 
 export type CreateWaggleRunInput = WaggleRunRequest;
 export type CreateWaggleRunResult = WaggleRunStartResult;
@@ -25,6 +26,10 @@ const DEFAULT_WAGGLE_BASE_URL = "http://127.0.0.1:8787";
 const DEFAULT_PROJECT_TEMPLATE_ID = "product-provider-default";
 const DEFAULT_PROJECT_DISPLAY_NAME = "Honeydo Agent Project";
 
+type HoneydoCreateProjectRunRequest = CreateProjectRunRequest & {
+  modelRequest?: JsonObject;
+};
+
 export class SdkWaggleRunGateway implements WaggleRunGateway {
   private readonly client: CrewBeeWaggleClient;
   private readonly projectTemplateId: string;
@@ -44,7 +49,8 @@ export class SdkWaggleRunGateway implements WaggleRunGateway {
   }
 
   async createRun(input: CreateWaggleRunInput): Promise<CreateWaggleRunResult> {
-    const request: CreateProjectRunRequest = {
+    const providerBaseUrl = process.env.HONEYDO_WAGGLE_PROVIDER_BASE_URL ?? buildDefaultProviderBaseUrl();
+    const request: HoneydoCreateProjectRunRequest = {
       project: {
         displayName: this.projectDisplayName,
         templateId: this.projectTemplateId,
@@ -58,12 +64,14 @@ export class SdkWaggleRunGateway implements WaggleRunGateway {
           productId: input.productIntegrationId,
           productSessionId: input.sessionId,
           sdkPackage: "@crewbeelab/waggle-sdk",
+          providerProtocol: "http-provider-protocol",
+          providerBaseUrl,
         }),
         policy: {
           memorySharing: "within_project",
           artifactSharing: "within_project",
           defaultAccessMode: "staged_write",
-          confirmation: { defaultDecision: "ask", destructiveWrite: "ask", shellCommand: "deny", businessEffect: "ask" },
+          confirmation: { defaultDecision: "product_confirmation_required", destructiveWrite: "deny", shellCommand: "deny", businessEffect: "product_confirmation_required", confirmationOwner: "product" },
           capabilities: { filesystem: "staged_write", shell: "deny", network: "product_only" },
         },
       },
@@ -75,14 +83,8 @@ export class SdkWaggleRunGateway implements WaggleRunGateway {
         productSessionId: input.sessionId,
         packageRef: input.packageRef,
       }),
-      providerRequest: {
-        requestedTools: ["honeydo.*"],
-        requestedContexts: ["current_route", "selected_resource", "visible_state", "workspace_settings"],
-        requestedCallbacks: ["run.started", "message.delta", "artifact.created", "run.waiting_for_confirmation", "run.succeeded", "run.failed"],
-        requestedConfirmationBridge: "product_owned",
-        contextHints: toJsonObject({ toolProviderBaseUrl: process.env.HONEYDO_AGENT_TOOL_API_BASE_URL }),
-        reason: "Honeydo AgentPackage run through product-owned Tool Provider boundary.",
-      },
+      providerRequest: input.providerRequest ?? buildHoneydoRunProviderRequest(input.agentPackageId, toJsonObject({ providerBaseUrl, toolProviderBaseUrl: process.env.HONEYDO_AGENT_TOOL_API_BASE_URL, providerRequirement: getHoneydoProviderRequirement(input.agentPackageId) })),
+      modelRequest: input.modelRequest ?? buildHoneydoRunModelRequestFromEnv(),
       callback: input.callbackUrl ? { onEvent: input.callbackUrl } : undefined,
       external: {
         requestRef: input.idempotencyKey,
@@ -104,6 +106,11 @@ export class SdkWaggleRunGateway implements WaggleRunGateway {
     const run = await this.client.runs.cancel(runId, { reason: "cancelled_by_honeydo" });
     return { runId: readString(run, "runId") ?? readString(run, "id") ?? runId, status: normalizeRunStatus(readString(run, "status") ?? "cancelled") };
   }
+}
+
+function buildDefaultProviderBaseUrl(): string | undefined {
+  const baseUrl = process.env.HONEYDO_AGENT_TOOL_API_BASE_URL?.replace(/\/$/, "");
+  return baseUrl ? `${baseUrl}/waggle-provider/v1` : undefined;
 }
 
 export class HttpWaggleRunGateway implements WaggleRunGateway {

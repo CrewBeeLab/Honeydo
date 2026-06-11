@@ -11,6 +11,10 @@ instruction_precedence:
 default_tool_decision: deny
 
 tool_permissions:
+  - match: honeydo.todos.search
+    decision: allow
+    effect: read
+    risk: low
   - match: honeydo.docs.draft_from_chat
     decision: allow
     effect: draft

@@ -1,3 +1,5 @@
+import type { JsonObject, RunProviderRequest } from "@crewbeelab/waggle-sdk/contracts";
+
 export type HoneydoWaggleAgentPackageId = "honeydo.todo-manager" | "honeydo.decision-council" | "honeydo.docs-assistant" | "honeydo.chat-assistant";
 
 export interface WaggleRunRequest {
@@ -8,6 +10,8 @@ export interface WaggleRunRequest {
   actorUserId: string;
   input: Record<string, unknown>;
   context?: Record<string, unknown>;
+  providerRequest?: RunProviderRequest;
+  modelRequest?: JsonObject;
   stream?: boolean;
   callbackUrl?: string;
   idempotencyKey?: string;

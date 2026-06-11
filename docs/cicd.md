@@ -130,6 +130,10 @@ Important variables:
 | `WAGGLE_TOKEN` | Waggle bearer token. |
 | `HONEYDO_WAGGLE_CREATE_RUN` | Enables real remote Waggle run creation. |
 | `HONEYDO_WAGGLE_CALLBACK_BASE_URL` | Base URL used for Waggle callbacks into Honeydo. |
+| `HONEYDO_WAGGLE_PROVIDER_BASE_URL` | Public/internal base URL for Honeydo's Waggle HTTP Provider Protocol server. |
+| `HONEYDO_WAGGLE_PROVIDER_TOKEN` | Bearer token expected by `/waggle-provider/v1/*` in non-local deployments. |
+| `HONEYDO_WAGGLE_MODEL_PROVIDER_ID` / `HONEYDO_WAGGLE_MODEL_ID` | Optional Product Mode modelRequest provider/model for remote Waggle runs. |
+| `HONEYDO_WAGGLE_MODEL_SECRET_REF` / `HONEYDO_WAGGLE_MODEL_API_KEY_ENV` / `HONEYDO_WAGGLE_MODEL_API_KEY` | Optional run-scoped model credential source; raw API key must stay local/env only and is sent with `persist:false`. |
 
 Do not commit real `.env` files or tokens.
 
@@ -185,6 +189,7 @@ The release deployment is intentionally simple:
 
 - Honeydo owns Web/API/Worker and business database access.
 - Waggle remains external and is configured through URL/token values.
+- Honeydo exposes its product capability surface through `/waggle-provider/v1/*`; Waggle still resolves RunProviderSurface and owns Tool Proxy enforcement.
 - `/internal/*` must not be publicly exposed in production ingress.
 - Agent writes must still go through ActionPlan confirmation.
 

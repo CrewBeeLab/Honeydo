@@ -11,6 +11,10 @@ instruction_precedence:
 default_tool_decision: deny
 
 tool_permissions:
+  - match: honeydo.todos.search
+    decision: allow
+    effect: read
+    risk: low
   - match: honeydo.docs.draft_decision_note
     decision: allow
     effect: draft
@@ -25,7 +29,9 @@ tool_permissions:
     risk: high
 
 forbidden_tools:
-  - honeydo.todos.*
+  - honeydo.todos.get
+  - honeydo.todos.build_candidate
+  - honeydo.dedupe.check
   - honeydo.action_plans.*
   - fs.*
   - shell.*

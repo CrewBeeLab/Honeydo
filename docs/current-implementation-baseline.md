@@ -473,6 +473,9 @@ Dev API：`apps/api/src/modules/dev/routes.ts`
 
 - `apps/api/src/agent-harness/waggle/waggle-run-gateway.ts`
 - `apps/api/src/integrations/waggle.client.ts`
+- `apps/api/src/agent-harness/honeydo-waggle-surface.ts`
+- `apps/api/src/waggle-provider/routes.ts`
+- `agent/product-integrations/honeydo/provider.bundle.yaml`
 
 类型：
 
@@ -488,7 +491,13 @@ Dev API：`apps/api/src/modules/dev/routes.ts`
 
 - `SdkWaggleRunGateway.createRun(input)`
   - 使用 `@crewbeelab/waggle-sdk/client` 的 `runs.create()`。
-  - 按 Waggle Project-first 语义传入 `project.external.provider=honeydo`、`tenantRef=workspaceId`、`agentPackageId`、`actorRef`、`providerRequest`、callback 和 idempotency key。
+  - 按 Waggle Project-first 语义传入 `project.external.provider=honeydo`、`tenantRef=workspaceId`、`agentPackageId`、`actorRef`、package-scoped `providerRequest`、可选 run-scoped `modelRequest`、callback 和 idempotency key。
+  - `providerRequest` 不再使用 `honeydo.*` wildcard；required capability 来自 AgentPackage `providerRequirements`，RunProviderRequest 只请求 optional capability。
+  - `modelRequest` 可由 `HONEYDO_WAGGLE_MODEL_*` 环境变量生成；inline key 只以 `persist:false` 形式用于本次 run。
+- `registerWaggleProviderRoutes(app, productStore)`
+  - 提供 Waggle HTTP Provider Protocol endpoint：`health`、`capabilities.resolve`、`tools.invoke`、`contexts.fetch`、`callbacks.deliver`、`confirmations.describe`。
+  - `tools.invoke` 映射到现有 `/internal/agent-tools/v1/*`，因此仍经过 Honeydo 内部 Tool Provider auth、idempotency、audit 与 AgentRun tool-call 记录。
+  - `capabilities.resolve` 按 AgentPackage 最小 surface 返回 capability subset，并拒绝 undeclared RunProviderRequest。
 - `HttpWaggleRunGateway.createRun(input)`
   - fallback 到旧 HTTP 协议：有 service token 时 POST `${baseUrl}/waggle/v1/sessions/{sessionId}/runs`；没有 token 时显式失败，不伪造远端 run。
 - `getRun(runId)`
@@ -502,8 +511,10 @@ Dev API：`apps/api/src/modules/dev/routes.ts`
 - SDK token：`WAGGLE_TOKEN ?? WAGGLE_SERVICE_TOKEN`；缺省使用 SDK `auth: none`。
 - Gateway 选择：默认 SDK-first；`HONEYDO_WAGGLE_GATEWAY=http` 可强制 HTTP fallback。
 - 远端 run 创建开关：`HONEYDO_WAGGLE_CREATE_RUN=true`。
+- Provider Server：`/waggle-provider/v1/*`；非本地部署应设置 `HONEYDO_WAGGLE_PROVIDER_TOKEN`。
+- Model request：`HONEYDO_WAGGLE_MODEL_PROVIDER_ID` + `HONEYDO_WAGGLE_MODEL_ID` 启用；credential 来源优先级为 secretRef、envRef、inline env key（persist=false）。
 
-当前限制：普通本地开发默认不创建远端 run；只有开启 `HONEYDO_WAGGLE_CREATE_RUN=true` 时才调用外部 Waggle。Waggle 仍不写 Honeydo 业务库，业务写入必须通过 ActionPlan / Product Tool Provider / 用户确认闭环。
+当前限制：普通本地开发默认不创建远端 run；只有开启 `HONEYDO_WAGGLE_CREATE_RUN=true` 时才调用外部 Waggle。Honeydo 已提供 Provider Protocol server，但 RunProviderSurface / RunModelSurface 的最终解析、签发、过期和 Tool Proxy 强制执行仍由外部 Waggle Control Plane 完成。Waggle 仍不写 Honeydo 业务库，业务写入必须通过 ActionPlan / Product Tool Provider / 用户确认闭环。
 
 ## 9. Worker 当前实现
 

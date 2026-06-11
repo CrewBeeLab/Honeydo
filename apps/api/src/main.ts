@@ -9,6 +9,7 @@ import { registerDevRoutes } from "./modules/dev/routes";
 import { registerWaggleCallbacksRoutes } from "./modules/waggle-callbacks/routes";
 import { registerTodosRoutes } from "./modules/todos/routes";
 import { registerInternalAgentToolsRoutes } from "./internal-agent-tools/routes";
+import { registerWaggleProviderRoutes } from "./waggle-provider/routes";
 import { createPrismaProductStore } from "./product-store/prisma-product-store";
 import type { HoneydoProductStore } from "./product-store/product-store";
 import { requireAppAuth } from "./shared/request-context";
@@ -21,7 +22,7 @@ export function buildApp(productStore: HoneydoProductStore): FastifyInstance {
   app.get("/health", async () => ({ status: "ok", service: "honeydo-api" }));
 
   app.addHook("preHandler", async (request, reply) => {
-    if (request.url.startsWith("/health") || request.url.startsWith("/internal/") || request.url.startsWith("/dev/")) return;
+    if (request.url.startsWith("/health") || request.url.startsWith("/internal/") || request.url.startsWith("/dev/") || request.url.startsWith("/waggle-provider/")) return;
     if (!requireAppAuth(request, reply)) return reply;
   });
 
@@ -42,6 +43,7 @@ export function buildApp(productStore: HoneydoProductStore): FastifyInstance {
   app.register(async (routes) => registerSettingsRoutes(routes, productStore), { prefix: "/api/v1/settings" });
   app.register(async (routes) => registerInternalAgentToolsRoutes(routes, productStore), { prefix: "/internal/agent-tools/v1" });
   app.register(async (routes) => registerWaggleCallbacksRoutes(routes, productStore), { prefix: "/internal/waggle-callbacks/v1" });
+  app.register(async (routes) => registerWaggleProviderRoutes(routes, productStore), { prefix: "/waggle-provider/v1" });
   app.register(async (routes) => registerDevRoutes(routes, productStore), { prefix: "/dev/api/v1" });
 
   return app;

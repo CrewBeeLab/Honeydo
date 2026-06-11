@@ -1,0 +1,62 @@
+schemaVersion: waggle.provider-bundle.v0.2
+providerId: honeydo
+version: 0.3.0
+displayName: Honeydo
+
+metadata:
+  productFamily: honeydo
+  description: Product-owned Agent capability surface for Honeydo Todo, Council and Docs flows.
+  owner: honeydo-backend
+
+transport:
+  protocol: http-provider-protocol
+  baseUrlEnv: HONEYDO_WAGGLE_PROVIDER_BASE_URL
+  basePath: /waggle-provider/v1
+  auth:
+    mode: service_token
+    tokenEnv: HONEYDO_WAGGLE_PROVIDER_TOKEN
+
+capabilities:
+  tools:
+    - honeydo.todos.search
+    - honeydo.todos.get
+    - honeydo.settings.get_taxonomy
+    - honeydo.todos.build_candidate
+    - honeydo.dedupe.check
+    - honeydo.action_plans.create
+    - honeydo.docs.draft_from_chat
+    - honeydo.docs.draft_decision_note
+    - honeydo.docs.propose_link_todos
+  contexts:
+    - honeydo.current_todos_snapshot
+    - honeydo.workspace_settings
+    - honeydo.recent_docs_refs
+    - honeydo.decision_notes_refs
+  callbacks:
+    - business_effect.proposed
+    - confirmation.required
+    - message.completed
+    - artifact.created
+    - evidence.ready
+  confirmations:
+    - honeydo.todo_delta_review_card
+    - honeydo.doc_save_review_card
+
+compatibility:
+  waggleProtocol: ">=0.8 <0.10"
+  providerSchema: waggle.provider-bundle.v0.2
+
+riskDefaults:
+  read: allow
+  propose: allow
+  write: product_confirmation_required
+  destructive: deny
+  execute: deny
+
+productVisibility:
+  exposeToolNameToUser: false
+
+dataBoundary:
+  businessDatabaseOwner: product_backend
+  directBusinessWrites: deny
+  proposalCommitSplit: required
