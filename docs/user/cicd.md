@@ -65,6 +65,7 @@ After extracting the artifact on a target machine, use the generated manual scri
 sh ./install-development.sh
 sh ./deploy-development-config.sh
 sh ./deploy-development-up.sh
+sh ./deploy-development-restart.sh
 ```
 
 On Windows, use the matching `.cmd` files.
@@ -132,8 +133,10 @@ install-release.sh / install-release.cmd
 deploy-release-config.sh / deploy-release-config.cmd
 deploy-release-build.sh / deploy-release-build.cmd
 deploy-release-up.sh / deploy-release-up.cmd
+deploy-release-restart.sh / deploy-release-restart.cmd
 deploy-release-down.sh / deploy-release-down.cmd
 HONEYDO-PACKAGE.json
+HONEYDO-MANUAL.md
 ```
 
 Manual release deployment from a package is therefore:
@@ -146,6 +149,7 @@ sh ./install-release.sh
 sh ./deploy-release-config.sh
 sh ./deploy-release-build.sh
 sh ./deploy-release-up.sh
+sh ./deploy-release-restart.sh
 ```
 
 ## 4. Environment files

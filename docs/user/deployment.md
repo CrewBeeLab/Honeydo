@@ -104,9 +104,10 @@ sh ./install-release.sh
 sh ./deploy-release-config.sh
 sh ./deploy-release-build.sh
 sh ./deploy-release-up.sh
+sh ./deploy-release-restart.sh
 ```
 
-The extracted package includes root-level `.sh` and `.cmd` scripts for manual install, config validation, image build, start and stop; invoke shell scripts with `sh ./<script>.sh` for cross-platform package compatibility.
+The extracted package includes `HONEYDO-MANUAL.md` plus root-level `.sh` and `.cmd` scripts for manual install, config validation, image build, start, restart and stop; invoke shell scripts with `sh ./<script>.sh` for cross-platform package compatibility.
 
 ## 6. Helm/K3s boundary
 

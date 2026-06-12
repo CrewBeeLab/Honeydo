@@ -155,6 +155,7 @@ dist-packages/honeydo-release-<version>.tgz
 Generated packages include:
 
 - `HONEYDO-PACKAGE.json`
+- `HONEYDO-MANUAL.md`
 - Root-level `.sh` scripts for Linux/macOS.
 - Root-level `.cmd` scripts for Windows.
 - `QUICKSTART-CICD.md` and `QUICKSTART-DEPLOYMENT.md`.
@@ -237,7 +238,13 @@ Web endpoint:
 curl -f http://127.0.0.1:${HONEYDO_WEB_PORT:-3000}/
 ```
 
-### 5.7 Stop Honeydo
+### 5.7 Restart Honeydo
+
+```bash
+sh ./deploy-release-restart.sh
+```
+
+### 5.8 Stop Honeydo
 
 ```bash
 sh ./deploy-release-down.sh

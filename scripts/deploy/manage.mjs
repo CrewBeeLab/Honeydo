@@ -3,8 +3,8 @@ import { join } from "node:path";
 import { ensureDir, killPidTree, mustRun, pathFromRoot, readJson, run, spawnDetached, writeJson } from "./lib.mjs";
 
 const [mode, command] = process.argv.slice(2);
-if (!mode || !command || !["development", "release"].includes(mode) || !["up", "down", "logs", "status", "build", "config"].includes(command)) {
-  console.error("Usage: node scripts/deploy/manage.mjs <development|release> <up|down|logs|status|build|config>");
+if (!mode || !command || !["development", "release"].includes(mode) || !["up", "down", "logs", "status", "build", "config", "restart"].includes(command)) {
+  console.error("Usage: node scripts/deploy/manage.mjs <development|release> <up|down|logs|status|build|config|restart>");
   process.exit(1);
 }
 
@@ -29,6 +29,9 @@ switch (command) {
     break;
   case "config":
     config();
+    break;
+  case "restart":
+    await restart();
     break;
 }
 
@@ -111,4 +114,9 @@ function config() {
     return;
   }
   mustRun("docker", ["compose", "-f", "docker-compose.release.yml", "config", "--quiet"]);
+}
+
+async function restart() {
+  down();
+  await up();
 }
