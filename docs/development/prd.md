@@ -66,4 +66,4 @@ Internal Agent tools remain separate under `/internal/agent-tools/v1/*`.
 - `mock`: in-memory or static behavior used for framework scaffolding.
 - `pending`: requires product-grade persistence, UI completion, model/Harness integration, or evals.
 
-See `docs/prd-traceability.md` for module-level mapping.
+See `docs/development/prd-traceability.md` for module-level mapping.

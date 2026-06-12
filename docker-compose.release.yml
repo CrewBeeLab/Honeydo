@@ -8,20 +8,32 @@ services:
     ports:
       - "${HONEYDO_POSTGRES_PORT:-15432}:5432"
     volumes:
-      - honeydo_release_postgres:/var/lib/postgresql
+      - honeydo_release_postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-honeydo} -d $${POSTGRES_DB:-honeydo}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
 
   redis:
     image: redis:8
     ports:
       - "${HONEYDO_REDIS_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
 
   api:
     build:
       context: .
       dockerfile: apps/api/Dockerfile
     depends_on:
-      - postgres
-      - redis
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
     environment:
       NODE_ENV: production
       HONEYDO_API_PORT: 4000
@@ -50,14 +62,21 @@ services:
     ports:
       - "${HONEYDO_API_PORT:-4000}:4000"
     command: ["sh", "-c", "npm run prisma:migrate:deploy && node --import tsx apps/api/src/main.ts"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
 
   worker:
     build:
       context: .
       dockerfile: apps/worker/Dockerfile
     depends_on:
-      - postgres
-      - redis
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
     environment:
       NODE_ENV: production
       DATABASE_URL: ${DATABASE_URL:-postgresql://honeydo:honeydo@postgres:5432/honeydo}
@@ -68,9 +87,15 @@ services:
       context: .
       dockerfile: apps/web/Dockerfile
     depends_on:
-      - api
+      api:
+        condition: service_healthy
     ports:
       - "${HONEYDO_WEB_PORT:-3000}:3000"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/ >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
 
 volumes:
   honeydo_release_postgres:

@@ -38,29 +38,27 @@ agent/packages/honeydo.* CAP v0.2 AgentPackages
 agent/honeydo-agent      Honeydo Agent package card schemas and package-level resources
 charts/honeydo           Honeydo Helm chart skeleton
 infra                    Caddy/K3s deployment helpers
-docs                     Architecture notes
+docs                     User/operations and development documentation
 ```
 
 The Web app is self-contained under `apps/web`; root-level files only orchestrate workspaces and shared tooling.
 
 Important docs:
 
-- `docs/product-positioning.md`: product boundary source of truth.
-- `docs/conceptual-framework.md`: concept taxonomy, subject responsibilities, and naming doctrine.
-- `docs/prd.md`: PRD/FRD engineering contract.
-- `docs/prd-traceability.md`: requirement-to-framework mapping.
-- `docs/framework-alignment.md`: engineering rules derived from positioning.
-- `docs/engineering-quality.md`: architecture quality and equivalent-refactoring contract.
-- `docs/backend-framework-v0.3.md`: canonical V0.3 backend framework, technical stack, and implementation sequence.
-- `docs/backend-architecture.md`: v0.3 backend framework baseline, API boundaries, Waggle split, and deployment target.
-- `docs/api-contracts.md`: frontend API, Agent Tool API, callback, and dev API boundaries.
-- `docs/agent-integration.md`: external Waggle Harness and PI adapter contract.
-- `docs/security-permissions.md`: Agent capability, confirmation, and internal route guard rules.
-- `docs/deployment.md`: K3s/Helm/Caddy private deployment baseline.
+- `docs/README.md`: documentation home and audience split.
+- `docs/user/user-manual.md`: end-user workflow guide.
+- `docs/user/operations-manual.md`: Windows local development and Linux server deployment guide.
+- `docs/user/cicd.md`: CI/CD, packaging and release command reference.
+- `docs/user/deployment.md`: current Docker Compose deployment baseline and future Helm/K3s boundary.
+- `docs/development/product-positioning.md`: product boundary source of truth.
+- `docs/development/prd.md`: PRD/FRD engineering contract.
+- `docs/development/backend-architecture.md`: backend framework baseline, API boundaries and Waggle split.
+- `docs/development/agent-integration.md`: external Waggle Harness and PI adapter contract.
+- `docs/development/security-permissions.md`: Agent capability, confirmation and internal route guard rules.
 
 ## Run locally
 
-**Prerequisites:** Node.js 24 LTS and PostgreSQL with pgvector for the default API runtime.
+**Prerequisites:** Node.js, npm and Docker Desktop / Docker Engine. See `docs/user/operations-manual.md` for Windows local development and Linux server deployment.
 
 Honeydo API runtime uses Prisma/PostgreSQL only. For local development, start PostgreSQL via Docker Compose and use the current Honeydo database defaults:
 

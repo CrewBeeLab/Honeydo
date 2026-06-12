@@ -3,9 +3,9 @@
 Version: v0.1 architecture quality baseline  
 Scope: Honeydo repository engineering structure, naming, module boundaries and equivalent refactoring rules.
 
-This document is an engineering contract. It records the architecture principles and small-step practices that should guide Honeydo framework changes. It does not redefine product behavior; product scope remains governed by `docs/product-positioning.md` and `docs/prd.md`.
+This document is an engineering contract. It records the architecture principles and small-step practices that should guide Honeydo framework changes. It does not redefine product behavior; product scope remains governed by `docs/development/product-positioning.md` and `docs/development/prd.md`.
 
-Concept naming and responsibility classification are governed by `docs/conceptual-framework.md`. Treat names as boundary tools: useful when they prevent ownership confusion, harmful when they reify temporary UI states into product modules.
+Concept naming and responsibility classification are governed by `docs/development/conceptual-framework.md`. Treat names as boundary tools: useful when they prevent ownership confusion, harmful when they reify temporary UI states into product modules.
 
 ## 1. Non-negotiable refactoring rule
 
@@ -116,7 +116,7 @@ API cleanup must preserve public and internal protocol semantics.
 
 Rules:
 
-1. Route paths and prefixes remain canonical as documented in `docs/api-contracts.md`.
+1. Route paths and prefixes remain canonical as documented in `docs/development/api-contracts.md`.
 2. Replacing hand-written errors with `apiError()` must preserve status code, `error.code` and `error.message`.
 3. `apiError(code, message)` must produce only `{ error: { code, message } }` by default.
 4. `details` and `retryable` are opt-in fields; they must not appear in existing errors unless a caller explicitly supplies them.

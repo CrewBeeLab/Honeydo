@@ -26,4 +26,4 @@ src/domain                  Domain services and ActionPlan executor
 src/product-store           Product store contract, Prisma runtime adapter, and unit-test fixture store
 ```
 
-See `docs/product-positioning.md` and `docs/framework-alignment.md` before changing module boundaries.
+See `docs/development/product-positioning.md` and `docs/development/framework-alignment.md` before changing module boundaries.

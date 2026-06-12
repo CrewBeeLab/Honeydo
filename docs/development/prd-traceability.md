@@ -1,6 +1,6 @@
 # PRD Traceability Matrix
 
-This matrix maps PRD P0/P1 requirements to current framework owners. The executable MVP release-candidate gate lives in [`docs/mvp-acceptance-matrix.md`](./mvp-acceptance-matrix.md).
+This matrix maps PRD P0/P1 requirements to current framework owners. The executable MVP release-candidate gate lives in [`docs/development/mvp-acceptance-matrix.md`](./mvp-acceptance-matrix.md).
 
 | PRD area | Requirement summary | Framework owner | Status |
 | --- | --- | --- | --- |
@@ -24,7 +24,7 @@ This matrix maps PRD P0/P1 requirements to current framework owners. The executa
 | Docs | From Agent/Council chat | `POST /api/v1/docs/from-chat`, draft endpoint | framework/mock |
 | Docs | Link/unlink Todo | `POST /docs/:docId/link-todo`, `DELETE /docs/:docId/link-todo/:todoId` | framework |
 | Settings | Priorities/types, Agent behavior, Council skill enablement | `apps/api/src/modules/settings` | framework/mock |
-| Settings | Agent confirmation rules not disableable | `docs/prd.md`, Agent policies, shared red lines | framework |
+| Settings | Agent confirmation rules not disableable | `docs/development/prd.md`, Agent policies, shared red lines | framework |
 | Developer Mode | Hidden from ordinary nav | Settings copy and product-shell forbidden routes | framework |
 
 ## Remaining product implementation work

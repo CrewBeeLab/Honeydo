@@ -2,7 +2,7 @@
 
 Version: v0.4 positioning baseline
 
-Concept taxonomy and naming doctrine: [`docs/conceptual-framework.md`](./conceptual-framework.md).
+Concept taxonomy and naming doctrine: [`docs/development/conceptual-framework.md`](./conceptual-framework.md).
 
 ## One-line positioning
 

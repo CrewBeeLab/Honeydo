@@ -3,8 +3,8 @@ import { join } from "node:path";
 import { ensureDir, killPidTree, mustRun, pathFromRoot, readJson, run, spawnDetached, writeJson } from "./lib.mjs";
 
 const [mode, command] = process.argv.slice(2);
-if (!mode || !command || !["development", "release"].includes(mode) || !["up", "down", "logs", "status"].includes(command)) {
-  console.error("Usage: node scripts/deploy/manage.mjs <development|release> <up|down|logs|status>");
+if (!mode || !command || !["development", "release"].includes(mode) || !["up", "down", "logs", "status", "build", "config"].includes(command)) {
+  console.error("Usage: node scripts/deploy/manage.mjs <development|release> <up|down|logs|status|build|config>");
   process.exit(1);
 }
 
@@ -23,6 +23,12 @@ switch (command) {
     break;
   case "status":
     status();
+    break;
+  case "build":
+    build();
+    break;
+  case "config":
+    config();
     break;
 }
 
@@ -88,4 +94,21 @@ function status() {
     return;
   }
   mustRun("docker", ["compose", "-f", "docker-compose.release.yml", "ps"]);
+}
+
+function build() {
+  if (mode === "development") {
+    console.log("Honeydo development deployment runs source services and only needs dependency containers; no product image build is required.");
+    mustRun("docker", ["compose", "pull", "postgres", "redis"]);
+    return;
+  }
+  mustRun("docker", ["compose", "-f", "docker-compose.release.yml", "build"]);
+}
+
+function config() {
+  if (mode === "development") {
+    mustRun("docker", ["compose", "config", "--quiet"]);
+    return;
+  }
+  mustRun("docker", ["compose", "-f", "docker-compose.release.yml", "config", "--quiet"]);
 }

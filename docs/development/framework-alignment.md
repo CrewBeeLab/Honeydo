@@ -4,7 +4,7 @@ This document translates the product positioning into repository and runtime con
 
 ## Repository ownership
 
-Conceptual source of truth: [`docs/conceptual-framework.md`](./conceptual-framework.md). Repository boundaries should follow its taxonomy: user surface, domain object, ephemeral product state, safety gate, capability boundary, runtime boundary, and developer surface.
+Conceptual source of truth: [`docs/development/conceptual-framework.md`](./conceptual-framework.md). Repository boundaries should follow its taxonomy: user surface, domain object, ephemeral product state, safety gate, capability boundary, runtime boundary, and developer surface.
 
 ```text
 apps/web                 Ordinary user product UI: Todos / Agent / Council / Docs / Settings
@@ -19,7 +19,7 @@ agent/product-integrations/honeydo ProductIntegration for external Waggle runtim
 agent/packages/honeydo.* CAP v0.2 AgentPackages for external Waggle runtime
 charts/honeydo           Honeydo Helm chart skeleton; references external Waggle only
 infra                    Honeydo Caddy/K3s helpers
-docs                     Product and architecture source of truth
+docs                     User/operations and development documentation
 ```
 
 ## Web framework rules
@@ -55,17 +55,18 @@ docs                     Product and architecture source of truth
 
 ## Documentation rules
 
-1. `docs/product-positioning.md` is the product boundary source of truth.
-2. `docs/conceptual-framework.md` defines concept taxonomy, subject responsibilities and naming doctrine.
-3. `docs/prd.md` is the PRD/FRD engineering contract.
-4. `docs/prd-traceability.md` maps requirements to current framework owners.
-5. `docs/backend-architecture.md` explains the backend/Harness split.
-6. `docs/framework-alignment.md` explains engineering constraints derived from product positioning.
-7. `docs/engineering-quality.md` defines architecture quality, naming and equivalent-refactoring rules.
-8. `docs/agent-integration.md` explains the external Waggle / PI adapter contract.
-9. `docs/security-permissions.md` explains capability, confirmation, sandbox and internal route rules.
-10. `docs/deployment.md` explains the K3s/Helm/Caddy deployment baseline.
-11. New modules should update docs in the same change when they modify product or architecture boundaries.
+1. `docs/README.md` is the documentation entry point.
+2. `docs/user/*` contains user, operations, deployment and packaging documentation.
+3. `docs/development/product-positioning.md` is the product boundary source of truth.
+4. `docs/development/conceptual-framework.md` defines concept taxonomy, subject responsibilities and naming doctrine.
+5. `docs/development/prd.md` is the PRD/FRD engineering contract.
+6. `docs/development/prd-traceability.md` maps requirements to current framework owners.
+7. `docs/development/backend-architecture.md` explains the backend/Harness split.
+8. `docs/development/framework-alignment.md` explains engineering constraints derived from product positioning.
+9. `docs/development/engineering-quality.md` defines architecture quality, naming and equivalent-refactoring rules.
+10. `docs/development/agent-integration.md` explains the external Waggle / PI adapter contract.
+11. `docs/development/security-permissions.md` explains capability, confirmation, sandbox and internal route rules.
+12. New modules should update docs in the same change when they modify product or architecture boundaries.
 
 ## Product acceptance checklist for framework changes
 

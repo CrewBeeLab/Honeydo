@@ -5,7 +5,7 @@ Honeydo uses two deployment tracks:
 1. **Development package**: fast local verification for developers and testers.
 2. **Release package**: product release artifact with Docker Compose deployment baseline.
 
-The goal is to keep commands simple while preserving professional release gates.
+The goal is to keep commands simple while preserving professional release gates. For step-by-step local and server operations, see [Operations Manual](./operations-manual.md).
 
 ## 1. Quick command map
 
@@ -15,9 +15,11 @@ The goal is to keep commands simple while preserving professional release gates.
 | Start development deployment | `npm run deploy:development:up` |
 | Stop development deployment | `npm run deploy:development:down` |
 | Show development logs | `npm run deploy:development:logs` |
-| Build development artifact | `npm run package:development` |
+| Build development artifact | `npm run build:development-package` or `npm run package:development` |
 | Install release environment | `npm run install:release` |
-| Build release artifact | `npm run package:release` |
+| Build release artifact | `npm run build:release-package` or `npm run package:release` |
+| Validate release Compose config | `npm run deploy:release:config` |
+| Build release Docker images | `npm run deploy:release:build` |
 | Start release deployment | `npm run deploy:release:up` |
 | Stop release deployment | `npm run deploy:release:down` |
 | Show release logs | `npm run deploy:release:logs` |
@@ -48,7 +50,7 @@ npm run deploy:development:down
 Create a development package for handoff/testing:
 
 ```bash
-npm run package:development
+npm run build:development-package
 ```
 
 The artifact is written to:
@@ -56,6 +58,16 @@ The artifact is written to:
 ```text
 dist-packages/honeydo-development-<version>.tgz
 ```
+
+After extracting the artifact on a target machine, use the generated manual scripts:
+
+```bash
+sh ./install-development.sh
+sh ./deploy-development-config.sh
+sh ./deploy-development-up.sh
+```
+
+On Windows, use the matching `.cmd` files.
 
 Development package gates:
 
@@ -71,7 +83,7 @@ Use this path for product releases.
 
 ```bash
 npm run install:release
-npm run package:release
+npm run build:release-package
 ```
 
 The release package is written to:
@@ -94,6 +106,8 @@ Release package gates:
 Start the release deployment baseline:
 
 ```bash
+npm run deploy:release:config
+npm run deploy:release:build
 npm run deploy:release:up
 ```
 
@@ -109,6 +123,29 @@ Stop it with:
 
 ```bash
 npm run deploy:release:down
+```
+
+The release package includes these generated manual scripts at its root:
+
+```text
+install-release.sh / install-release.cmd
+deploy-release-config.sh / deploy-release-config.cmd
+deploy-release-build.sh / deploy-release-build.cmd
+deploy-release-up.sh / deploy-release-up.cmd
+deploy-release-down.sh / deploy-release-down.cmd
+HONEYDO-PACKAGE.json
+```
+
+Manual release deployment from a package is therefore:
+
+```bash
+tar -xzf honeydo-release-<version>.tgz
+cd honeydo-release-<version>
+cp .env.example .env
+sh ./install-release.sh
+sh ./deploy-release-config.sh
+sh ./deploy-release-build.sh
+sh ./deploy-release-up.sh
 ```
 
 ## 4. Environment files
@@ -170,7 +207,9 @@ Before tagging a release:
 
 ```bash
 npm run ci:local
-npm run package:release
+npm run build:release-package
+npm run deploy:release:config
+npm run deploy:release:build
 npm run deploy:release:up
 npm run deploy:release:status
 npm run deploy:release:down

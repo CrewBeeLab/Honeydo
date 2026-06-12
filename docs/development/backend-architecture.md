@@ -3,7 +3,7 @@
 Version: v0.3 framework/document alignment  
 Scope: Honeydo repository only. Waggle is an external reusable Agent Harness repository and is not implemented in this project.
 
-Canonical full V0.3 framework baseline: [`docs/backend-framework-v0.3.md`](./backend-framework-v0.3.md). This file is the compact backend/API/Harness boundary summary.
+Canonical full V0.3 framework baseline: [`docs/development/backend-framework-v0.3.md`](./backend-framework-v0.3.md). This file is the compact backend/API/Harness boundary summary.
 
 ## 0. Final architecture
 
@@ -39,7 +39,7 @@ Core rule: **Honeydo Backend owns business data. Waggle runs agents. Agent write
 | Object storage target | MinIO / S3-compatible |
 | Event stream | SSE from Honeydo API to Web |
 | Reverse proxy | Caddy |
-| Deployment baseline | K3s + Helm |
+| Deployment baseline | Docker Compose current baseline; Helm/K3s future boundary |
 | Agent runtime | Waggle external harness using PI adapter |
 | Observability target | OpenTelemetry + structured logs |
 
