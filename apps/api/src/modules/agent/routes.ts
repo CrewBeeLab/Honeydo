@@ -99,6 +99,32 @@ async function createPendingTodoPlanFromAgentMessage(app: FastifyInstance, produ
     context: { route: request.url, implementation: "agent-harness-adapter" },
     idempotencyKey: `${sessionId}:${userMessage.id}`,
   });
+
+  if (isWagglePrimaryMode()) {
+    const remoteStartError = typeof agentRun.context?.remoteStartError === "string" ? agentRun.context.remoteStartError : undefined;
+    if (remoteStartError || !agentRun.waggleRunId) {
+      reply.status(502).send({
+        sessionId,
+        agentRunId: agentRun.id,
+        error: "WAGGLE_RUN_START_FAILED",
+        message: remoteStartError ?? "Honeydo is configured for Waggle primary mode, but no remote run was created.",
+        cards: [{ type: "agent_status", payload: { status: "failed", source: "waggle", userVisible: "Agent 暂时无法启动；没有写入 Honeydo 业务库。" } }],
+      });
+      return;
+    }
+
+    const replyText = "Honeydo Agent 已接管这次请求，正在通过 Waggle 处理。需要写入 Todo/Docs 时会回到这里生成确认卡，确认前不会写入数据库。";
+    appendChatMessage(productStore, { sessionId, role: "agent", content: replyText, messageType: "text", payload: { waggleRunId: agentRun.waggleRunId, mode: "waggle_primary", awaitingCallbacks: true }, agentRunId: agentRun.id });
+    reply.send({
+      sessionId,
+      agentRunId: agentRun.id,
+      waggleRunId: agentRun.waggleRunId,
+      reply: replyText,
+      cards: [{ type: "agent_status", payload: { status: agentRun.status, source: "waggle", awaitingCallbacks: true } }],
+    });
+    return;
+  }
+
   const readOnlyQuery = createReadOnlyTodoQueryResponse(productStore, workspaceId, sourceRawText);
   if (readOnlyQuery) {
     appendChatMessage(productStore, { sessionId, role: "agent", content: readOnlyQuery.reply, messageType: "text", payload: { todos: readOnlyQuery.todos }, agentRunId: agentRun.id });
@@ -146,6 +172,10 @@ async function createPendingTodoPlanFromAgentMessage(app: FastifyInstance, produ
   appendChatMessage(productStore, { sessionId, role: "agent", content: candidatePlan.response.reply, messageType: "candidate", payload: candidatePlan.chatPayload, agentRunId: agentRun.id });
   await agentHarness.completeRun({ agentRunId: agentRun.id });
   reply.send({ ...candidatePlan.response, agentRunId: agentRun.id });
+}
+
+function isWagglePrimaryMode(): boolean {
+  return process.env.HONEYDO_AGENT_RUN_MODE === "waggle_primary" || process.env.HONEYDO_WAGGLE_RUN_MODE === "primary";
 }
 
 function appendUserMessageUnlessAlreadyPending(productStore: HoneydoProductStore, sessionId: string, sourceRawText: string, confirmedUnderstanding: boolean): ChatMessage {

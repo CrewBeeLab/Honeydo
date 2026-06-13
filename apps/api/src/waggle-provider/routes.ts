@@ -132,6 +132,7 @@ export function registerWaggleProviderRoutes(app: FastifyInstance, productStore:
     const eventResponse = await app.inject({
       method: "POST",
       url: `/internal/waggle-callbacks/v1/runs/${encodeURIComponent(envelope.payload.runId)}/events`,
+      headers: buildInternalCallbackHeaders(),
       payload: {
         eventId: envelope.payload.eventId,
         eventType: envelope.payload.eventType,
@@ -219,11 +220,16 @@ function buildInternalToolHeaders(envelope: ProviderRequestEnvelope<ToolInvokePa
 }
 
 function fetchContext(productStore: HoneydoProductStore, payload: ContextFetchPayload, workspaceId: string): unknown {
-  if (payload.contextKey === "honeydo.current_todos_snapshot") return searchTodosForAgent(productStore, { limit: payload.maxItems ?? 50 });
+  if (payload.contextKey === "honeydo.current_todos_snapshot") return searchTodosForAgent(productStore, { limit: payload.maxItems ?? 50, workspaceId });
   if (payload.contextKey === "honeydo.workspace_settings") return getAgentReadableTaxonomy(productStore, workspaceId);
-  if (payload.contextKey === "honeydo.recent_docs_refs") return { items: Array.from(productStore.docs.values()).slice(0, payload.maxItems ?? 20).map((doc) => ({ id: doc.id, title: doc.title, updatedAt: doc.updatedAt })) };
-  if (payload.contextKey === "honeydo.decision_notes_refs") return { items: Array.from(productStore.docs.values()).filter((doc) => /decision|决策/i.test(doc.title)).slice(0, payload.maxItems ?? 20).map((doc) => ({ id: doc.id, title: doc.title, updatedAt: doc.updatedAt })) };
+  if (payload.contextKey === "honeydo.recent_docs_refs") return { items: Array.from(productStore.docs.values()).filter((doc) => doc.workspaceId === workspaceId && !doc.deletedAt).slice(0, payload.maxItems ?? 20).map((doc) => ({ id: doc.id, title: doc.title, updatedAt: doc.updatedAt })) };
+  if (payload.contextKey === "honeydo.decision_notes_refs") return { items: Array.from(productStore.docs.values()).filter((doc) => doc.workspaceId === workspaceId && !doc.deletedAt && /decision|决策/i.test(doc.title)).slice(0, payload.maxItems ?? 20).map((doc) => ({ id: doc.id, title: doc.title, updatedAt: doc.updatedAt })) };
   return { items: [], degraded: true, reason: `No Honeydo context fetcher implemented for ${payload.contextKey}` };
+}
+
+function buildInternalCallbackHeaders(): Record<string, string> {
+  const token = process.env.HONEYDO_WAGGLE_CALLBACK_TOKEN ?? process.env.WAGGLE_CALLBACK_TOKEN;
+  return token ? { authorization: `Bearer ${token}` } : {};
 }
 
 function describeConfirmation(payload: ConfirmationDescribePayload): ConfirmationDescribeOutput {

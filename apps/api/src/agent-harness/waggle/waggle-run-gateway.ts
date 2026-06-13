@@ -2,6 +2,7 @@ import { createWaggleClient, type WaggleClient as CrewBeeWaggleClient } from "@c
 import type { CreateProjectRunRequest, JsonObject, JsonValue } from "@crewbeelab/waggle-sdk/contracts";
 import { WaggleClient, type WaggleRunRequest, type WaggleRunStartResult, type WaggleRunStatus } from "../../integrations/waggle.client";
 import { buildHoneydoRunModelRequestFromEnv, buildHoneydoRunProviderRequest, getHoneydoProviderRequirement } from "../honeydo-waggle-surface";
+import { ensureHoneydoWaggleSetup } from "./honeydo-waggle-setup";
 
 export type CreateWaggleRunInput = WaggleRunRequest;
 export type CreateWaggleRunResult = WaggleRunStartResult;
@@ -49,11 +50,14 @@ export class SdkWaggleRunGateway implements WaggleRunGateway {
   }
 
   async createRun(input: CreateWaggleRunInput): Promise<CreateWaggleRunResult> {
+    const setup = await ensureHoneydoWaggleSetup(this.client, input);
     const providerBaseUrl = process.env.HONEYDO_WAGGLE_PROVIDER_BASE_URL ?? buildDefaultProviderBaseUrl();
     const request: HoneydoCreateProjectRunRequest = {
-      project: {
+      projectId: setup.project?.projectId,
+      project: setup.project ? undefined : {
         displayName: this.projectDisplayName,
         templateId: this.projectTemplateId,
+        externalRef: `${input.productIntegrationId}:${input.workspaceId}:${this.projectRef}`,
         external: {
           provider: input.productIntegrationId,
           tenantRef: input.workspaceId,
@@ -94,6 +98,7 @@ export class SdkWaggleRunGateway implements WaggleRunGateway {
       idempotencyKey: input.idempotencyKey,
     };
     const run = await this.client.runs.create(request);
+    await this.observeResolvedSurfaces(run.runId);
     return { runId: run.runId, status: normalizeStartStatus(run.status) };
   }
 
@@ -105,6 +110,11 @@ export class SdkWaggleRunGateway implements WaggleRunGateway {
   async cancelRun(runId: string): Promise<WaggleRunGatewayStatus> {
     const run = await this.client.runs.cancel(runId, { reason: "cancelled_by_honeydo" });
     return { runId: readString(run, "runId") ?? readString(run, "id") ?? runId, status: normalizeRunStatus(readString(run, "status") ?? "cancelled") };
+  }
+
+  private async observeResolvedSurfaces(runId: string): Promise<void> {
+    if (process.env.HONEYDO_WAGGLE_OBSERVE_SURFACES !== "true") return;
+    await Promise.allSettled([this.client.runs.providerSurface(runId), this.client.runs.runModelSurface(runId)]);
   }
 }
 

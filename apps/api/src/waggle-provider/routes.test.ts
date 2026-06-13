@@ -6,6 +6,9 @@ process.env.NODE_ENV = "test";
 const { buildApp } = await import("../main");
 
 const store = createInMemoryProductStore();
+store.todos.set("todo_provider_other_workspace", { ...store.todos.get("todo_seed_1")!, id: "todo_provider_other_workspace", workspaceId: "other_workspace", title: "Honeydo provider other workspace secret", createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() });
+store.docs.set("doc_provider_default", { id: "doc_provider_default", workspaceId: "default", title: "Default workspace decision", content: "default", sourceType: "manual", linkedTodoIds: [], tags: [], createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() });
+store.docs.set("doc_provider_other_workspace", { id: "doc_provider_other_workspace", workspaceId: "other_workspace", title: "Other workspace decision secret", content: "secret", sourceType: "manual", linkedTodoIds: [], tags: [], createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() });
 store.agentRuns.set("agent_run_provider_test", {
   id: "agent_run_provider_test",
   workspaceId: "default",
@@ -94,6 +97,49 @@ const contextResponse = await app.inject({
 assert.equal(contextResponse.statusCode, 200);
 assert.equal(contextResponse.json<{ output: { contextKey: string; evidence: { policy: string } } }>().output.contextKey, "honeydo.workspace_settings");
 assert.equal(contextResponse.json<{ output: { evidence: { policy: string } } }>().output.evidence.policy, "store_ref_hash");
+
+const todoContextResponse = await app.inject({
+  method: "POST",
+  url: "/waggle-provider/v1/contexts/fetch",
+  payload: envelope("contexts.fetch.todos", {
+    contextFetchId: "context_fetch_provider_todos",
+    contextKey: "honeydo.current_todos_snapshot",
+    input: { workspaceId: "default" },
+    freshness: "run_start",
+  }),
+});
+assert.equal(todoContextResponse.statusCode, 200);
+assert.equal(todoContextResponse.json<{ output: { value: { items: Array<{ id: string }> } } }>().output.value.items.some((item) => item.id === "todo_provider_other_workspace"), false, "Provider context fetch must not leak Todos from another workspace");
+
+const docsContextResponse = await app.inject({
+  method: "POST",
+  url: "/waggle-provider/v1/contexts/fetch",
+  payload: envelope("contexts.fetch.docs", {
+    contextFetchId: "context_fetch_provider_docs",
+    contextKey: "honeydo.recent_docs_refs",
+    input: { workspaceId: "default" },
+    freshness: "run_start",
+  }),
+});
+assert.equal(docsContextResponse.statusCode, 200);
+assert.equal(docsContextResponse.json<{ output: { value: { items: Array<{ id: string }> } } }>().output.value.items.some((item) => item.id === "doc_provider_other_workspace"), false, "Provider context fetch must not leak Docs from another workspace");
+
+process.env.WAGGLE_CALLBACK_TOKEN = "provider-callback-token";
+const callbackDeliverResponse = await app.inject({
+  method: "POST",
+  url: "/waggle-provider/v1/callbacks/deliver",
+  payload: envelope("callbacks.deliver", {
+    eventId: "event_provider_callback_deliver",
+    eventType: "message.completed",
+    sequence: 1,
+    runId: "agent_run_provider_test",
+    payload: { content: "Provider delivered callback" },
+    idempotencyKey: "idem_provider_callback_deliver",
+  }),
+});
+delete process.env.WAGGLE_CALLBACK_TOKEN;
+assert.equal(callbackDeliverResponse.statusCode, 200, "Provider callbacks.deliver should forward configured callback token to the internal callback route");
+assert.ok(Array.from(store.agentRunEvents.values()).some((event) => event.eventType === "message.completed" && event.agentRunId === "agent_run_provider_test"));
 
 const confirmationResponse = await app.inject({
   method: "POST",

@@ -5,7 +5,6 @@ import { appendAuditEvent } from "../domain/audit.service";
 import { apiError } from "../shared/errors";
 import { createTimestampedId } from "../shared/ids";
 import { markIdempotencyKeyCompleted, markIdempotencyKeyFailed } from "../shared/idempotency";
-import { getWorkspaceId } from "../shared/request-context";
 import { nowIso } from "../shared/time";
 import { authorizeAgentToolRequest } from "./tool-request-guard";
 import { getAgentToolContext, type AgentToolContext } from "./tool-context";
@@ -55,11 +54,13 @@ export function registerInternalAgentToolsRoutes(app: FastifyInstance, productSt
   });
 
   app.post("/todos.search", async (request) => {
-    return searchTodosForAgent(productStore, request.body as { query?: string; limit?: number });
+    const context = getAgentToolContext(request);
+    return searchTodosForAgent(productStore, { ...(request.body as { query?: string; limit?: number }), workspaceId: context.workspaceId });
   });
 
   app.post("/todos.get", async (request, reply) => {
-    const todo = getTodoForAgent(productStore, request.body as { todoId?: string });
+    const context = getAgentToolContext(request);
+    const todo = getTodoForAgent(productStore, { ...(request.body as { todoId?: string }), workspaceId: context.workspaceId });
     if (!todo || todo.deletedAt) {
       reply.status(404).send(apiError("TODO_NOT_FOUND", "Todo not found"));
       return;
@@ -68,7 +69,7 @@ export function registerInternalAgentToolsRoutes(app: FastifyInstance, productSt
   });
 
   app.post("/settings.get_taxonomy", async (request) => {
-    return getAgentReadableTaxonomy(productStore, getWorkspaceId(request));
+    return getAgentReadableTaxonomy(productStore, getAgentToolContext(request).workspaceId);
   });
 
   app.post("/todos.build_candidate", async (request) => {
@@ -76,7 +77,7 @@ export function registerInternalAgentToolsRoutes(app: FastifyInstance, productSt
   });
 
   app.post("/dedupe.check", async (request) => {
-    return await checkTodoDuplicatesForAgent(productStore, { ...(request.body as { candidate?: { title?: string; description?: string; sourceRawText?: string; dueAt?: string; priority?: string; type?: string; links?: Array<{ title?: string; url?: string }> } }), workspaceId: getWorkspaceId(request) });
+    return await checkTodoDuplicatesForAgent(productStore, { ...(request.body as { candidate?: { title?: string; description?: string; sourceRawText?: string; dueAt?: string; priority?: string; type?: string; links?: Array<{ title?: string; url?: string }> } }), workspaceId: getAgentToolContext(request).workspaceId });
   });
 
   app.post("/action_plans.create", async (request, reply) => {
@@ -93,7 +94,7 @@ export function registerInternalAgentToolsRoutes(app: FastifyInstance, productSt
   });
 
   app.post("/docs.propose_link_todos", async (request) => {
-    return proposeTodoLinksForDocument(productStore, request.body as { title?: string; content?: string; limit?: number });
+    return proposeTodoLinksForDocument(productStore, { ...(request.body as { title?: string; content?: string; limit?: number }), workspaceId: getAgentToolContext(request).workspaceId });
   });
 }
 

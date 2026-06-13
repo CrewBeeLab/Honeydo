@@ -37,6 +37,7 @@ process.env.NODE_ENV = "test";
 const { buildApp } = await import("../../main");
 const routeStore = createInMemoryProductStore();
 routeStore.todos.set("todo_route_honeydo_publish", { ...routeStore.todos.get("todo_seed_1")!, id: "todo_route_honeydo_publish", title: "准备 Honeydo 发布检查", priority: "P2", createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() });
+routeStore.todos.set("todo_other_workspace_secret", { ...routeStore.todos.get("todo_seed_1")!, id: "todo_other_workspace_secret", workspaceId: "other_workspace", title: "Honeydo other workspace secret", createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() });
 routeStore.agentRuns.set("agent_run_tool_test", { id: "agent_run_tool_test", workspaceId: "default", sessionId: "session_route_test", agentId: "honeydo.todo-manager", mode: "agent-package", status: "running", actorUserId: "dev-user", input: { message: "tool test", packageRef: { id: "honeydo.todo-manager", version: "0.3.0" } }, createdAt: new Date().toISOString(), startedAt: new Date().toISOString() });
 const app = buildApp(routeStore);
 await app.ready();
@@ -44,6 +45,7 @@ await app.ready();
 const toolHeaders = { "x-waggle-agent-package-id": "honeydo.todo-manager", "x-waggle-run-id": "agent_run_tool_test", "x-waggle-tool-call-id": "tool_call_test_1", "x-waggle-idempotency-key": "idem_tool_test_1", "x-waggle-workspace-id": "default", "x-waggle-run-permission-boundary-id": "rpb_tool_test_1" };
 const toolResponse = await app.inject({ method: "POST", url: "/internal/agent-tools/v1/todos.search", headers: toolHeaders, payload: { query: "Honeydo" } });
 assert.equal(toolResponse.statusCode, 200);
+assert.equal(toolResponse.json<{ items: Array<{ id: string }> }>().items.some((item) => item.id === "todo_other_workspace_secret"), false, "internal Agent tool search must not leak Todos from another workspace");
 assert.equal(routeStore.idempotencyKeys.get("idem_tool_test_1")?.status, "completed", "successful internal tool call should complete idempotency key");
 assert.equal(routeStore.agentToolCalls.get("tool_call_test_1")?.status, "completed", "internal tool call should be recorded against AgentRun");
 assert.ok(Array.from(routeStore.auditLogs.values()).some((event) => event.eventType === "agent_tool.call.started" && event.targetId === "todos.search"), "internal tool start should be audited");
@@ -96,11 +98,20 @@ const duplicatePayload = candidateBody.cards?.find((card) => card.type === "dupl
 const duplicate = duplicatePayload?.matches?.[0];
 assert.ok(duplicate);
 
-const callbackResponse = await app.inject({
+process.env.HONEYDO_WAGGLE_CALLBACK_TOKEN = "callback-test-token";
+const unauthorizedCallbackResponse = await app.inject({
   method: "POST",
   url: `/internal/waggle-callbacks/v1/runs/${candidateBody.agentRunId}/events`,
   payload: { type: "run.completed", payload: { status: "completed" } },
 });
+assert.equal(unauthorizedCallbackResponse.statusCode, 401, "Waggle callbacks must be service-token protected when callback token is configured");
+const callbackResponse = await app.inject({
+  method: "POST",
+  url: `/internal/waggle-callbacks/v1/runs/${candidateBody.agentRunId}/events`,
+  headers: { authorization: "Bearer callback-test-token" },
+  payload: { type: "run.completed", payload: { status: "completed" } },
+});
+delete process.env.HONEYDO_WAGGLE_CALLBACK_TOKEN;
 assert.equal(callbackResponse.statusCode, 202);
 assert.ok(Array.from(routeStore.agentRunEvents.values()).some((event) => event.agentRunId === candidateBody.agentRunId && event.eventType === "run.completed"), "Waggle callback events should be persisted against AgentRun");
 
@@ -122,6 +133,39 @@ const pendingReplayResponse = await app.inject({ method: "GET", url: "/api/v1/ag
 const pendingReplay = pendingReplayResponse.json() as { actionPlan?: { id?: string }; candidates?: unknown[]; duplicates?: unknown[] };
 assert.equal(pendingReplay.actionPlan?.id, candidateBody.actionPlanId, "pending session replay should include latest ActionPlan");
 assert.ok((pendingReplay.candidates?.length ?? 0) >= 2, "pending session replay should include candidate cards");
+
+const projectedProposalResponse = await app.inject({
+  method: "POST",
+  url: `/internal/waggle-callbacks/v1/runs/${candidateBody.agentRunId}/events`,
+  payload: {
+    eventId: "event_projection_test_1",
+    eventType: "business_effect.proposed",
+    idempotencyKey: "idem_projection_test_1",
+    payload: {
+      proposalId: "proposal_projection_test_1",
+      workspaceId: "other_workspace",
+      sessionId: "other_session",
+      title: "创建回调 Todo",
+      summary: "Waggle 回调提出一个 Todo 创建建议。",
+      riskLevel: "low",
+      actions: [{ type: "create_todo", previewText: "创建：回调 Todo", payload: { title: "回调 Todo", priority: "P3", type: "整理" } }],
+    },
+  },
+});
+assert.equal(projectedProposalResponse.statusCode, 202);
+const projectedPlan = Array.from(routeStore.actionPlans.values()).find((plan) => plan.actions.some((action) => action.payload.proposalId === "proposal_projection_test_1"));
+assert.ok(projectedPlan, "business_effect.proposed callback should project into a pending Honeydo ActionPlan");
+assert.equal(projectedPlan?.status, "pending_confirmation");
+assert.equal(projectedPlan?.workspaceId, "default", "callback projection must bind ActionPlan workspace to the matched AgentRun, not callback payload");
+assert.equal(projectedPlan?.sessionId, "session_route_test", "callback projection must bind ActionPlan session to the matched AgentRun, not callback payload");
+assert.ok(Array.from(routeStore.chatMessages.values()).some((message) => message.messageType === "confirmation" && message.payload?.actionPlanId === projectedPlan?.id), "projected proposal should append a user-visible confirmation chat card");
+const duplicateProjectionResponse = await app.inject({
+  method: "POST",
+  url: `/internal/waggle-callbacks/v1/runs/${candidateBody.agentRunId}/events`,
+  payload: { eventId: "event_projection_test_1", eventType: "business_effect.proposed", idempotencyKey: "idem_projection_test_1", payload: {} },
+});
+assert.equal(duplicateProjectionResponse.statusCode, 202);
+assert.equal(duplicateProjectionResponse.json<{ duplicate?: boolean }>().duplicate, true, "callback projection should be idempotent by event id / idempotency key");
 
 const ambiguousUpdateResponse = await app.inject({
   method: "POST",
