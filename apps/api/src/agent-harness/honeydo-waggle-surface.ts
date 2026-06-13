@@ -114,7 +114,7 @@ export function buildHoneydoRunProviderRequest(agentPackageId: HoneydoWaggleAgen
     requestedTools: surface.optionalTools,
     requestedContexts: surface.optionalContexts,
     requestedCallbacks: surface.optionalCallbacks,
-    requestedConfirmationBridge: surface.requiredConfirmationBridges[0] ?? surface.optionalConfirmationBridges[0],
+    requestedConfirmationBridge: surface.optionalConfirmationBridges[0],
     contextHints,
     businessEffectHints: { mode: "proposal_only", confirmationOwner: "product", exposeToolNameToUser: false },
     reason: "Honeydo Product Mode run: optional capabilities only; required capabilities come from AgentPackageProviderRequirement.",
@@ -154,6 +154,19 @@ export function isHoneydoCapabilityDeclared(agentPackageId: string, capability: 
       : kind === "callback"
         ? [...surface.requiredCallbacks, ...surface.optionalCallbacks]
         : [...surface.requiredConfirmationBridges, ...surface.optionalConfirmationBridges];
+  return values.includes(capability);
+}
+
+export function isHoneydoOptionalCapabilityDeclared(agentPackageId: string, capability: string, kind: "tool" | "context" | "callback" | "confirmation"): boolean {
+  const surface = getHoneydoProviderSurface(agentPackageId);
+  if (!surface) return false;
+  const values = kind === "tool"
+    ? surface.optionalTools
+    : kind === "context"
+      ? surface.optionalContexts
+      : kind === "callback"
+        ? surface.optionalCallbacks
+        : surface.optionalConfirmationBridges;
   return values.includes(capability);
 }
 

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
-import type { ProviderRequestEnvelope } from "@crewbeelab/waggle-sdk/contracts";
+import type { ProviderCapabilityResolvePayload, ProviderRequestEnvelope } from "@crewbeelab/waggle-sdk/contracts";
 import { createInMemoryProductStore } from "../product-store/in-memory-product-store";
+import { buildHoneydoRunProviderRequest, getHoneydoProviderRequirement } from "../agent-harness/honeydo-waggle-surface";
 
 process.env.NODE_ENV = "test";
 const { buildApp } = await import("../main");
@@ -25,6 +26,8 @@ store.agentRuns.set("agent_run_provider_test", {
 const app = buildApp(store);
 await app.ready();
 
+assert.equal(buildHoneydoRunProviderRequest("honeydo.todo-manager").requestedConfirmationBridge, undefined, "RunProviderRequest should request optional capabilities only; required confirmation bridge comes from AgentPackageProviderRequirement");
+
 const health = await app.inject({ method: "GET", url: "/waggle-provider/v1/health" });
 assert.equal(health.statusCode, 200);
 assert.equal(health.json<{ providerId: string; protocolVersion: string }>().providerId, "honeydo");
@@ -33,7 +36,7 @@ assert.equal(health.json<{ protocolVersion: string }>().protocolVersion, "waggle
 const capabilityResponse = await app.inject({
   method: "POST",
   url: "/waggle-provider/v1/capabilities/resolve",
-  payload: envelope("capabilities.resolve", {
+  payload: envelope("capabilities.resolve", capabilityResolvePayload({
     run: {
       runId: "agent_run_provider_test",
       agentPackageId: "honeydo.todo-manager",
@@ -41,9 +44,8 @@ const capabilityResponse = await app.inject({
       requestedTools: ["honeydo.docs.draft_from_chat"],
       requestedContexts: ["honeydo.recent_docs_refs"],
       requestedCallbacks: ["evidence.ready"],
-      requestedConfirmationBridge: "honeydo.todo_delta_review_card",
     },
-  }),
+  })),
 });
 assert.equal(capabilityResponse.statusCode, 200);
 const capabilityBody = capabilityResponse.json<{ status: string; output: { enabledTools: string[]; enabledContexts: string[]; productVisibility: { exposeToolNameToUser: boolean } } }>();
@@ -56,16 +58,45 @@ assert.equal(capabilityBody.output.productVisibility.exposeToolNameToUser, false
 const undeclaredResponse = await app.inject({
   method: "POST",
   url: "/waggle-provider/v1/capabilities/resolve",
-  payload: envelope("capabilities.resolve", {
+  payload: envelope("capabilities.resolve", capabilityResolvePayload({
     run: {
       runId: "agent_run_provider_test",
       agentPackageId: "honeydo.todo-manager",
       actorRef: "user:dev-user",
       requestedTools: ["shell.exec"],
     },
-  }),
+  })),
 });
 assert.equal(undeclaredResponse.statusCode, 400, "undeclared RunProviderRequest capability should fail closed");
+
+const requiredBridgeRequestResponse = await app.inject({
+  method: "POST",
+  url: "/waggle-provider/v1/capabilities/resolve",
+  payload: envelope("capabilities.resolve.required_bridge", capabilityResolvePayload({
+    run: {
+      runId: "agent_run_provider_test",
+      agentPackageId: "honeydo.todo-manager",
+      actorRef: "user:dev-user",
+      requestedConfirmationBridge: "honeydo.todo_delta_review_card",
+    },
+  })),
+});
+assert.equal(requiredBridgeRequestResponse.statusCode, 400, "RunProviderRequest must not request required capabilities; required bridges come from AgentPackageProviderRequirement");
+
+const optionalBridgeRequestResponse = await app.inject({
+  method: "POST",
+  url: "/waggle-provider/v1/capabilities/resolve",
+  payload: envelope("capabilities.resolve.optional_bridge", capabilityResolvePayload({
+    run: {
+      runId: "agent_run_provider_chat_test",
+      agentPackageId: "honeydo.chat-assistant",
+      actorRef: "user:dev-user",
+      requestedConfirmationBridge: "honeydo.todo_delta_review_card",
+    },
+  })),
+});
+assert.equal(optionalBridgeRequestResponse.statusCode, 200);
+assert.ok(optionalBridgeRequestResponse.json<{ output: { enabledConfirmationBridges?: string[] } }>().output.enabledConfirmationBridges?.includes("honeydo.todo_delta_review_card"), "requested optional confirmation bridge should be included in resolved enabledConfirmationBridges");
 
 const toolResponse = await app.inject({
   method: "POST",
@@ -183,5 +214,27 @@ function envelope<TPayload>(operation: string, payload: TPayload): ProviderReque
     protocolVersion: "waggle.provider.v0.2",
     payload,
     signature: { mode: "none" },
+  };
+}
+
+function capabilityResolvePayload(input: { run: ProviderCapabilityResolvePayload["run"] }): ProviderCapabilityResolvePayload {
+  const packageId = input.run.agentPackageId === "honeydo.chat-assistant" ? "honeydo.chat-assistant" : input.run.agentPackageId === "honeydo.decision-council" ? "honeydo.decision-council" : input.run.agentPackageId === "honeydo.docs-assistant" ? "honeydo.docs-assistant" : "honeydo.todo-manager";
+  return {
+    project: {
+      projectId: "project_provider_test",
+      externalRef: "honeydo:default:test",
+      external: { provider: "honeydo", tenantRef: "default", projectRef: "test" },
+    },
+    session: {
+      sessionId: "session_provider_test",
+      agentPackageId: packageId,
+    },
+    run: input.run,
+    packageRequirements: getHoneydoProviderRequirement(packageId),
+    boundaryDraft: {
+      confirmationOwner: "product",
+      directMode: false,
+      productMode: true,
+    },
   };
 }

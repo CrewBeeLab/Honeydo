@@ -8,6 +8,7 @@ import type {
   ContextFetchOutput,
   ContextFetchPayload,
   JsonObject,
+  ProviderCapabilityResolvePayload,
   ProviderCapabilityResolveOutput,
   ProviderRequestEnvelope,
   ProviderResponseEnvelope,
@@ -24,6 +25,7 @@ import {
   getHoneydoProviderSurface,
   isHoneydoAgentPackageId,
   isHoneydoCapabilityDeclared,
+  isHoneydoOptionalCapabilityDeclared,
 } from "../agent-harness/honeydo-waggle-surface";
 import { nowIso } from "../shared/time";
 
@@ -63,8 +65,9 @@ export function registerWaggleProviderRoutes(app: FastifyInstance, productStore:
     time: nowIso(),
   }));
 
-  app.post("/capabilities/resolve", async (request, reply) => respond(reply, request.body, async (envelope: ProviderRequestEnvelope<ProviderCapabilityResolvePayloadCompat>) => {
+  app.post("/capabilities/resolve", async (request, reply) => respond(reply, request.body, async (envelope: ProviderRequestEnvelope<ProviderCapabilityResolvePayload>) => {
     const payload = envelope.payload;
+    validateCapabilityResolvePayload(payload);
     const packageId = payload.run.agentPackageId;
     if (!isHoneydoAgentPackageId(packageId)) throw providerError("UNSUPPORTED_AGENT_PACKAGE", `Unsupported Honeydo AgentPackage: ${packageId}`);
     const surface = getHoneydoProviderSurface(packageId);
@@ -77,7 +80,7 @@ export function registerWaggleProviderRoutes(app: FastifyInstance, productStore:
       enabledTools: [...surface.requiredTools, ...intersection(payload.run.requestedTools, surface.optionalTools)],
       enabledContexts: [...surface.requiredContexts, ...intersection(payload.run.requestedContexts, surface.optionalContexts)],
       enabledCallbacks: [...surface.requiredCallbacks, ...intersection(payload.run.requestedCallbacks, surface.optionalCallbacks)],
-      enabledConfirmationBridges: surface.requiredConfirmationBridges,
+      enabledConfirmationBridges: [...surface.requiredConfirmationBridges, ...intersection(payload.run.requestedConfirmationBridge ? [payload.run.requestedConfirmationBridge] : undefined, surface.optionalConfirmationBridges)],
       policyHints: {
         businessEffects: { mode: "proposal_only", confirmationOwner: "product" },
         confirmationRequired: ["honeydo.action_plans.create", "honeydo.todo.propose_delta", "honeydo.doc.propose_save"],
@@ -150,16 +153,16 @@ export function registerWaggleProviderRoutes(app: FastifyInstance, productStore:
   }));
 }
 
-interface ProviderCapabilityResolvePayloadCompat {
-  run: {
-    runId: string;
-    agentPackageId: string;
-    actorRef: string;
-    requestedTools?: readonly string[];
-    requestedContexts?: readonly string[];
-    requestedCallbacks?: readonly string[];
-    requestedConfirmationBridge?: string;
-  };
+function validateCapabilityResolvePayload(payload: ProviderCapabilityResolvePayload): void {
+  if (!payload.project?.projectId || !payload.packageRequirements || !payload.boundaryDraft) {
+    throw providerError("INVALID_CAPABILITY_RESOLVE_PAYLOAD", "capabilities.resolve requires project, packageRequirements, and boundaryDraft per Waggle Provider Protocol v0.2");
+  }
+  if (payload.packageRequirements.agentPackageId !== payload.run.agentPackageId) {
+    throw providerError("PACKAGE_REQUIREMENT_MISMATCH", "packageRequirements.agentPackageId must match run.agentPackageId");
+  }
+  if (!payload.boundaryDraft.productMode || payload.boundaryDraft.confirmationOwner !== "product") {
+    throw providerError("UNSUPPORTED_BOUNDARY_MODE", "Honeydo provider only supports Product-integrated Mode with product-owned confirmation");
+  }
 }
 
 function authorizeProviderRequest(request: FastifyRequest, reply: FastifyReply): boolean {
@@ -250,14 +253,14 @@ function extractUserVisibleEffects(proposal: Record<string, unknown>): readonly 
   return effects.filter((effect): effect is JsonObject => Boolean(effect) && typeof effect === "object" && !Array.isArray(effect)).map((effect) => ({ ...effect, exposeToolNameToUser: false }));
 }
 
-function findUndeclaredRunRequests(packageId: string, run: ProviderCapabilityResolvePayloadCompat["run"]): string[] {
+function findUndeclaredRunRequests(packageId: string, run: ProviderCapabilityResolvePayload["run"]): string[] {
   const checks: Array<[readonly string[] | undefined, "tool" | "context" | "callback" | "confirmation"]> = [
     [run.requestedTools, "tool"],
     [run.requestedContexts, "context"],
     [run.requestedCallbacks, "callback"],
     [run.requestedConfirmationBridge ? [run.requestedConfirmationBridge] : undefined, "confirmation"],
   ];
-  return checks.flatMap(([values, kind]) => (values ?? []).filter((value) => !isHoneydoCapabilityDeclared(packageId, value, kind)));
+  return checks.flatMap(([values, kind]) => (values ?? []).filter((value) => !isHoneydoOptionalCapabilityDeclared(packageId, value, kind)));
 }
 
 function intersection(left: readonly string[] | undefined, right: readonly string[]): string[] {
