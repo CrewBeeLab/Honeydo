@@ -17,6 +17,7 @@ import type { AgentPlanRevisionFeedback } from "@/features/agent/api"
 import type { AgentActionPlan, AgentChatMessage, AgentPlannedAction, AgentTargetSelection, AgentUnderstandingPrompt, DuplicateMatch, ExtractionCandidate } from "@/features/agent/types"
 import type { WorkItem } from "@/types"
 import { applyCandidatePatch, buildDedupeDecisionRecords, getDuplicateDecisionKey, getSkippedDuplicates, rebuildCreateTodoActions } from "@/features/agent/action-plan-draft"
+import { formatAgentMessageFailure } from "@/features/agent/error-copy"
 
 const DEFAULT_SESSION_ID = "session_web"
 const AGENT_PROMPT_SUGGESTIONS = [
@@ -132,10 +133,9 @@ export default function AgentWorkspace({ compact = false }: { compact?: boolean 
           setTargetSelection(result.targetSelection)
         },
         onError: (error) => {
-          const content = error instanceof Error ? error.message : "Agent request failed."
           if (options.echoUser !== false) setMessages((current) => current.filter((item) => item.id !== userMessage.id))
           setChatInput(message)
-          setComposerError(content)
+          setComposerError(formatAgentMessageFailure(error))
         },
       },
     )

@@ -58,7 +58,7 @@
     "postinstall": "prisma generate",
     "lint": "tsc -p apps/web/tsconfig.json && tsc -p packages/repositories/tsconfig.json && tsc -p apps/api/tsconfig.json && tsc -p apps/worker/tsconfig.json",
     "typecheck": "npm run lint",
-    "test": "tsx apps/api/src/domain/action-plan.service.test.ts && tsx apps/api/src/domain/embedding.service.test.ts && tsx apps/api/src/modules/settings/settings-state.test.ts && tsx apps/api/src/modules/agent/routes.test.ts && tsx apps/api/src/waggle-provider/routes.test.ts && tsx apps/api/src/modules/product-routes.test.ts && tsx apps/api/src/web-app/web-app-routes.test.ts && tsx apps/api/src/shared/errors.test.ts",
+    "test": "tsx apps/api/src/domain/action-plan.service.test.ts && tsx apps/api/src/domain/embedding.service.test.ts && tsx apps/api/src/modules/settings/settings-state.test.ts && tsx apps/api/src/agent-harness/waggle/honeydo-waggle-setup.test.ts && tsx apps/api/src/modules/agent/routes.test.ts && tsx apps/api/src/waggle-provider/routes.test.ts && tsx apps/api/src/waggle-provider/health-auth.test.ts && tsx apps/api/src/modules/product-routes.test.ts && tsx apps/api/src/web-app/web-app-routes.test.ts && tsx apps/api/src/shared/errors.test.ts && tsx apps/web/src/features/agent/error-copy.test.ts",
     "test:e2e": "playwright test",
     "test:e2e:install": "playwright install chromium",
     "e2e:api": "tsx scripts/e2e/api-server.ts",
@@ -76,7 +76,7 @@
     "ci:local": "npm run ci:discover && npm run ci:doctor && npm run ci:prisma && npm run ci:static && npm run ci:product && npm run ci:contracts && npm run ci:agent-contracts && npm run ci:test && npm run ci:helm && npm run ci:report"
   },
   "dependencies": {
-    "@crewbeelab/waggle-sdk": "^0.8.2",
+    "@crewbeelab/waggle-sdk": "^0.8.3",
     "@hookform/resolvers": "^5.2.2",
     "@prisma/adapter-pg": "^7.8.0",
     "@prisma/client": "^7.8.0",

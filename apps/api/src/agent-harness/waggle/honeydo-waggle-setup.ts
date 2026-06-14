@@ -1,5 +1,6 @@
 import type { WaggleClient as CrewBeeWaggleClient } from "@crewbeelab/waggle-sdk/client";
-import type { CreateProjectRequest, JsonObject, ProviderInstallation, PublicProjectView } from "@crewbeelab/waggle-sdk/contracts";
+import type { CreateProjectRequest, CreateProviderInstallationRequest, JsonObject, ProviderInstallation, PublicProjectView } from "@crewbeelab/waggle-sdk/contracts";
+import { createProviderAvailability, installProvider, registerProviderBundle, verifyProviderInstallation } from "@crewbeelab/waggle-sdk/provider-client";
 import type { CreateWaggleRunInput } from "./waggle-run-gateway";
 import { HONEYDO_PROVIDER_BUNDLE, HONEYDO_PROVIDER_CAPABILITIES } from "./honeydo-waggle-provider-bundle";
 
@@ -36,7 +37,7 @@ export async function ensureHoneydoWaggleSetup(client: CrewBeeWaggleClient, inpu
   const projectResponse = await client.projects.upsert(buildHoneydoProjectRequest(input));
   const project = projectResponse.project;
 
-  await ignoreConflict(() => client.providers.bundles.create(HONEYDO_PROVIDER_BUNDLE), warnings, "provider bundle registration");
+  await ignoreConflict(() => registerProviderBundle(client, HONEYDO_PROVIDER_BUNDLE), warnings, "provider bundle registration");
 
   const providerBaseUrl = process.env.HONEYDO_WAGGLE_PROVIDER_BASE_URL ?? buildDefaultProviderBaseUrl();
   const providerInstallation = await ensureProviderInstallation(client, input.workspaceId, providerBaseUrl, warnings);
@@ -61,17 +62,29 @@ async function ensureProviderInstallation(client: CrewBeeWaggleClient, tenantRef
     return { providerInstallations: [] };
   });
   const existing = installations.providerInstallations.find((item) => item.providerId === HONEYDO_PROVIDER_BUNDLE.providerId && item.providerVersion === HONEYDO_PROVIDER_BUNDLE.version && item.tenantRef === tenantRef && item.transport.baseUrl === providerBaseUrl);
-  if (existing) return existing.status === "active" ? existing : await client.providers.installations.verify(existing.id).catch(() => existing);
+  if (existing) return existing.status === "active" ? existing : await verifyProviderInstallation(client, existing.id).catch(() => existing);
 
-  const created = await client.providers.installations.create({
+  const created = await installProvider(client, buildHoneydoProviderInstallationRequest(tenantRef, providerBaseUrl));
+  return await verifyProviderInstallation(client, created.id).catch(() => created);
+}
+
+export function buildHoneydoProviderInstallationRequest(tenantRef: string, providerBaseUrl: string): CreateProviderInstallationRequest {
+  const providerToken = process.env.HONEYDO_WAGGLE_PROVIDER_TOKEN;
+  const localNoAuth = !providerToken;
+  return {
     providerId: HONEYDO_PROVIDER_BUNDLE.providerId,
     providerVersion: HONEYDO_PROVIDER_BUNDLE.version,
     externalSystemId: process.env.HONEYDO_WAGGLE_EXTERNAL_SYSTEM_ID ?? "honeydo",
     tenantRef,
-    authRef: process.env.HONEYDO_WAGGLE_PROVIDER_AUTH_REF ?? "env:HONEYDO_WAGGLE_PROVIDER_TOKEN",
-    transport: { ...HONEYDO_PROVIDER_BUNDLE.transport, baseUrl: providerBaseUrl },
-  });
-  return await client.providers.installations.verify(created.id).catch(() => created);
+    authRef: process.env.HONEYDO_WAGGLE_PROVIDER_AUTH_REF ?? (localNoAuth ? "env://unused" : "env://HONEYDO_WAGGLE_PROVIDER_TOKEN"),
+    transport: {
+      ...HONEYDO_PROVIDER_BUNDLE.transport,
+      baseUrl: providerBaseUrl,
+      auth: localNoAuth
+        ? { mode: "none", credentialScope: "provider_transport_only" }
+        : HONEYDO_PROVIDER_BUNDLE.transport.auth,
+    },
+  };
 }
 
 async function ensureProviderAvailability(client: CrewBeeWaggleClient, projectId: string, installation: ProviderInstallation, warnings: string[]): Promise<string | undefined> {
@@ -81,7 +94,7 @@ async function ensureProviderAvailability(client: CrewBeeWaggleClient, projectId
   });
   const match = existing.providerAvailability.find((item) => item.providerInstallationId === installation.id && item.status === "active");
   if (match) return match.id;
-  const created = await client.providers.availability.create({ providerInstallationId: installation.id, scope: { type: "project", projectId }, allowedCapabilities: HONEYDO_PROVIDER_CAPABILITIES, policyHints: { productMode: true, confirmationOwner: "product", exposeToolNameToUser: false } as JsonObject, status: "active" });
+  const created = await createProviderAvailability(client, { providerInstallationId: installation.id, scope: { type: "project", projectId }, allowedCapabilities: HONEYDO_PROVIDER_CAPABILITIES, policyHints: { productMode: true, confirmationOwner: "product", exposeToolNameToUser: false } as JsonObject, status: "active" });
   return created.id;
 }
 

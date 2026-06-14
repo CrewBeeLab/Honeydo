@@ -52,7 +52,7 @@ const toolOperationByCapability: Record<string, string> = {
 
 export function registerWaggleProviderRoutes(app: FastifyInstance, productStore: HoneydoProductStore): void {
   app.addHook("preHandler", async (request, reply) => {
-    if (request.method === "GET" && request.url.startsWith("/health")) return;
+    if (request.method === "GET" && isProviderHealthUrl(request.url)) return;
     if (!authorizeProviderRequest(request, reply)) return reply;
   });
 
@@ -195,6 +195,11 @@ function authorizeProviderRequest(request: FastifyRequest, reply: FastifyReply):
     return false;
   }
   return true;
+}
+
+function isProviderHealthUrl(url: string): boolean {
+  const path = url.split("?", 1)[0] ?? url;
+  return path === "/health" || path.endsWith("/health");
 }
 
 async function respond<TPayload, TOutput>(reply: FastifyReply, body: unknown, handler: ProviderRequestHandler<TPayload, TOutput>): Promise<void> {

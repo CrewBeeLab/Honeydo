@@ -320,8 +320,9 @@ Important configuration variables:
 | \`HONEYDO_AGENT_TOOL_TOKEN\` | Internal Agent Tool API token. |
 | \`WAGGLE_URL\` / \`WAGGLE_TOKEN\` | External Waggle control plane configuration. |
 | \`HONEYDO_WAGGLE_CREATE_RUN\` | Set \`true\` only when real remote Waggle runs should be created. |
+| \`HONEYDO_WAGGLE_AUTO_SETUP\` / \`HONEYDO_WAGGLE_OBSERVE_SURFACES\` | Register Honeydo Provider/install/availability through \`@crewbeelab/waggle-sdk\` and optionally inspect resolved run surfaces. |
 | \`HONEYDO_WAGGLE_PROVIDER_BASE_URL\` | Honeydo Waggle Provider Protocol endpoint base URL. |
-| \`HONEYDO_WAGGLE_PROVIDER_TOKEN\` | Provider endpoint bearer token for non-local deployments. |
+| \`HONEYDO_WAGGLE_PROVIDER_TOKEN\` / \`HONEYDO_WAGGLE_PROVIDER_AUTH_REF\` | Provider endpoint bearer token and Waggle auth ref. Local no-token Provider verification uses \`env://unused\`; non-local deployments should use \`env://...\` or \`secret://...\`. |
 ${releaseConfig}
 Do not commit or package real \`.env\` files, tokens, private keys, database dumps or local database files.
 
@@ -338,7 +339,48 @@ ${track.build ? `${track.build}
 
 ${isRelease ? "Release startup runs `npm run prisma:migrate:deploy` in the app container before serving traffic." : "Development startup runs source Web/API/Worker processes plus dependency containers."}
 
-## 5. Local development deployment
+## 5. Local Waggle integration
+
+Waggle is external to Honeydo. For local Waggle 0.7.x, first merge Honeydo tool definitions into the Waggle package Tool Registry seed and restart Waggle.
+
+Execution directory: ${packageRootLabel}.
+
+\`\`\`text
+Source file: agent/product-integrations/honeydo/waggle-tool-registry.sample.json
+Target file: <waggle-package-root>/config/tool-registry.sample.json
+\`\`\`
+
+Confirm Waggle health and tool loading:
+
+Execution directory: any shell.
+
+\`\`\`powershell
+Invoke-RestMethod http://127.0.0.1:8787/waggle/v1/health
+Invoke-RestMethod http://127.0.0.1:8787/waggle/v1/doctor
+Invoke-RestMethod http://127.0.0.1:8787/waggle/v1/tools
+\`\`\`
+
+Enable SDK-backed Honeydo runs only after Waggle can reach Honeydo's Provider URL:
+
+Execution directory: ${packageRootLabel}; edit \`.env\`.
+
+\`\`\`env
+WAGGLE_URL="http://127.0.0.1:8787"
+HONEYDO_WAGGLE_CREATE_RUN="true"
+HONEYDO_WAGGLE_GATEWAY="sdk"
+HONEYDO_WAGGLE_AUTO_SETUP="true"
+HONEYDO_WAGGLE_OBSERVE_SURFACES="true"
+\`\`\`
+
+If Honeydo release and Waggle run in separate Docker Compose projects on Docker Desktop, use the host gateway for Waggle-facing Honeydo URLs:
+
+\`\`\`env
+HONEYDO_AGENT_TOOL_API_BASE_URL="http://host.docker.internal:3000"
+HONEYDO_WAGGLE_PROVIDER_BASE_URL="http://host.docker.internal:3000/waggle-provider/v1"
+HONEYDO_WAGGLE_CALLBACK_BASE_URL="http://host.docker.internal:3000"
+\`\`\`
+
+## 6. Local development deployment
 
 Execution directory: repository or development package root.
 
@@ -349,7 +391,7 @@ npm run deploy:development:up
 npm run deploy:development:down
 \`\`\`
 
-## 6. Upgrade and migration
+## 7. Upgrade and migration
 
 Copy the previous \`.env\` into the new extracted package, then validate, build and restart.
 
@@ -370,7 +412,7 @@ npm run prisma:validate
 npm run prisma:migrate:deploy
 \`\`\`
 
-## 7. Restart, stop, status and logs
+## 8. Restart, stop, status and logs
 
 Execution directory: ${packageRootLabel}.
 
@@ -381,7 +423,7 @@ ${statusCommand}
 ${logsCommand}
 \`\`\`
 
-## 8. Health, ready and doctor checks
+## 9. Health, ready and doctor checks
 
 Honeydo currently exposes \`/health\`; use the Web root \`/\` as a readiness smoke until a separate \`/ready\` endpoint exists.
 
@@ -408,7 +450,7 @@ Expected health response:
 {"status":"ok","service":"honeydo"}
 \`\`\`
 
-## 9. Data persistence and data-preserving commands
+## 10. Data persistence and data-preserving commands
 
 Normal start, restart and stop commands preserve data volumes.
 
@@ -422,7 +464,7 @@ ${track.stop}
 
 Release managed-mode volumes are stable: \`honeydo_release_postgres_data\` and \`honeydo_release_redis_data\`. External DB mode does not create or delete the PostgreSQL volume.
 
-## 10. Backup
+## 11. Backup
 
 Create and verify a backup before upgrade, rollback, clean reinstall or any destructive operation.
 
@@ -434,7 +476,7 @@ docker compose -f docker-compose.release.yml exec postgres pg_dump -U honeydo -d
 
 For \`HONEYDO_DATABASE_MODE=external\`, use the external database provider's backup tooling instead of Compose volume commands.
 
-## 11. Restore
+## 12. Restore
 
 Restore only into a target database that may be overwritten.
 
@@ -447,7 +489,7 @@ cat honeydo-backup.sql | docker compose -f docker-compose.release.yml exec -T po
 npm run restart
 \`\`\`
 
-## 12. Dangerous data deletion and clean reinstall
+## 13. Dangerous data deletion and clean reinstall
 
 The first command is dry-run only.
 
@@ -478,7 +520,7 @@ ${track.build ? `${track.build}
 
 Do not run ad hoc \`docker compose down -v\`, \`docker volume rm\`, database drop/truncate, or filesystem deletion commands outside this explicit flow.
 
-## 13. Rollback
+## 14. Rollback
 
 Keep the previous package and backup before upgrade. If rollback is required, stop the failed release and start the previous known-good package.
 
@@ -498,7 +540,7 @@ ${track.build ? `${track.build}
 
 If the failed release applied incompatible migrations, restore the pre-upgrade database backup before starting the previous package.
 
-## 14. Troubleshooting
+## 15. Troubleshooting
 
 - Docker unavailable: start Docker Engine/Desktop and rerun config validation.
 - Port conflict: change \`HONEYDO_WEB_PORT\`, \`HONEYDO_POSTGRES_PORT\`, or \`HONEYDO_REDIS_PORT\` in \`.env\`.
@@ -511,7 +553,7 @@ Execution directory: ${packageRootLabel}.
 ${logsCommand}
 \`\`\`
 
-## 15. Release package document policy
+## 16. Release package document policy
 
 Release packages must not include source \`docs/**\`, development, product, architecture, project-view or internal-only documents. Package documentation is limited to:
 
