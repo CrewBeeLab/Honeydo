@@ -1,8 +1,8 @@
-import { existsSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
 import { cp, readFile, readdir, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { dirname, join } from "node:path";
-import { copyFileIfExists, ensureDir, mustRun, pathFromRoot, readJson, relativeToRoot, removeIfExists, run } from "./lib.mjs";
+import { copyFileIfExists, ensureDir, mustRun, pathFromRoot, readJson, relativeToRoot, removeIfExists } from "./lib.mjs";
 
 const mode = process.argv[2];
 if (!mode || !["development", "release"].includes(mode)) {
@@ -35,7 +35,6 @@ if (mode === "development") {
 }
 
 const developmentDirectories = ["apps", "packages", "agent", "infra", "scripts", "docs", "tests"];
-const releaseDirectories = ["apps", "packages", "agent", "scripts/deploy"];
 const commonFiles = [
   "Dockerfile",
   "package.json",
@@ -48,15 +47,20 @@ const commonFiles = [
   ".env.example",
 ];
 const developmentFiles = [...commonFiles, "docker-compose.yml", "README.md", "playwright.config.ts"];
-const releaseFiles = [...commonFiles, "scripts/build.mjs", "scripts/deploy.mjs", "scripts/clean.mjs"];
+const releaseFiles = commonFiles.filter((file) => file !== "Dockerfile" && file !== ".dockerignore");
 
-const directories = mode === "release" ? releaseDirectories : developmentDirectories;
+const directories = mode === "release" ? [] : developmentDirectories;
 const files = mode === "release" ? releaseFiles : developmentFiles;
 const packageFilter = mode === "release" ? shouldIncludeReleasePackagePath : shouldIncludePackagePath;
 
 for (const dir of directories) await copyDirectoryIfExists(pathFromRoot(dir), join(staging, dir), packageFilter);
 for (const file of files) await copyFileIfExists(pathFromRoot(file), join(staging, file));
-if (mode === "release") await writeReleasePackageJson(staging, pkg);
+if (mode === "release") {
+  await copyReleaseRuntimeFiles(staging);
+  await writeReleaseDockerfile(staging);
+  await writeReleaseDockerignore(staging);
+  await writeReleasePackageJson(staging, pkg);
+}
 
 await writeQuickstarts(staging, mode);
 await writePackageReadme(staging, mode, version);
@@ -82,6 +86,101 @@ async function copyDirectoryIfExists(source, target, filter = shouldIncludePacka
   await ensureDir(dirname(target));
   await cp(source, target, { recursive: true, force: true, verbatimSymlinks: true, filter });
   return true;
+}
+
+async function copyReleaseRuntimeFiles(stagingPath) {
+  const runtimeCopyPlan = [
+    ["apps/api/package.json", "apps/api/package.json"],
+    ["apps/api/src", "apps/api/src"],
+    ["apps/web/package.json", "apps/web/package.json"],
+    ["apps/web/dist", "apps/web/dist"],
+    ["packages/db/package.json", "packages/db/package.json"],
+    ["packages/db/src", "packages/db/src"],
+    ["packages/db/prisma", "packages/db/prisma"],
+    ["packages/shared/package.json", "packages/shared/package.json"],
+    ["packages/shared/src", "packages/shared/src"],
+    ["agent/product-integrations/honeydo/waggle-tool-registry.sample.json", "agent/product-integrations/honeydo/waggle-tool-registry.sample.json"],
+    ["scripts/deploy", "scripts/deploy"],
+  ];
+
+  for (const [source, target] of runtimeCopyPlan) {
+    const sourcePath = pathFromRoot(source);
+    const targetPath = join(stagingPath, target);
+    if (!existsSync(sourcePath)) continue;
+    if (statSync(sourcePath).isDirectory()) {
+      await copyDirectoryIfExists(sourcePath, targetPath, shouldIncludeReleaseRuntimePath);
+    } else {
+      await copyFileIfExists(sourcePath, targetPath);
+    }
+  }
+}
+
+function shouldIncludeReleaseRuntimePath(sourcePath) {
+  const relativePath = relativeToRoot(sourcePath);
+  const segments = relativePath.split("/");
+  if (relativePath === "apps/web/dist" || relativePath.startsWith("apps/web/dist/")) return true;
+  if (!shouldIncludePackagePath(sourcePath)) return false;
+  if (relativePath === "scripts/deploy/package.mjs") return false;
+  if (relativePath.endsWith(".test.ts") || relativePath.endsWith(".test.tsx") || relativePath.endsWith(".spec.ts") || relativePath.endsWith(".spec.tsx")) return false;
+  if (segments.some((segment) => ["__tests__", "test", "tests", "fixtures"].includes(segment))) return false;
+  if (relativePath.endsWith(".md") && !relativePath.endsWith("README.md")) return false;
+  return true;
+}
+
+async function writeReleaseDockerfile(stagingPath) {
+  const content = `FROM node:22-bookworm-slim
+
+WORKDIR /app
+
+RUN apt-get update -y \\
+  && apt-get install -y --no-install-recommends openssl \\
+  && rm -rf /var/lib/apt/lists/*
+
+COPY package.json package-lock.json prisma.config.ts ./
+COPY apps/api/package.json ./apps/api/package.json
+COPY apps/api/src ./apps/api/src
+COPY apps/web/package.json ./apps/web/package.json
+COPY apps/web/dist ./apps/web/dist
+COPY packages/db/package.json ./packages/db/package.json
+COPY packages/db/src ./packages/db/src
+COPY packages/db/prisma ./packages/db/prisma
+COPY packages/shared/package.json ./packages/shared/package.json
+COPY packages/shared/src ./packages/shared/src
+
+RUN npm ci
+RUN npm run prisma:generate
+
+ENV NODE_ENV=production
+ENV HONEYDO_APP_PORT=3000
+ENV HONEYDO_WEB_DIST_DIR=/app/apps/web/dist
+
+EXPOSE 3000
+
+CMD ["sh", "-c", "npm run prisma:migrate:deploy && node --import tsx apps/api/src/main.ts"]
+`;
+  await writeFile(join(stagingPath, "Dockerfile"), content, "utf8");
+}
+
+async function writeReleaseDockerignore(stagingPath) {
+  const content = `.git
+node_modules
+apps/*/node_modules
+packages/*/node_modules
+packages/db/src/generated
+artifacts
+reports
+runtime
+.honeydo
+.honeydo-development
+.honeydo-release
+.honeydo-preview
+.honeydo-data
+test-results
+*.log
+.env*
+!.env.example
+`;
+  await writeFile(join(stagingPath, ".dockerignore"), content, "utf8");
 }
 
 function shouldIncludePackagePath(sourcePath) {
@@ -169,7 +268,7 @@ ${track.stop}
 These npm commands are the package's cross-platform product entry points.
 `;
 
-  await writeFile(join(stagingPath, "QUICKSTART-CICD.md"), quickstartCicd, "utf8");
+  if (packageMode !== "release") await writeFile(join(stagingPath, "QUICKSTART-CICD.md"), quickstartCicd, "utf8");
   await writeFile(join(stagingPath, "QUICKSTART-DEPLOYMENT.md"), quickstartDeployment, "utf8");
 }
 
@@ -185,7 +284,7 @@ Start here:
 
 - [HONEYDO-MANUAL.md](./HONEYDO-MANUAL.md): user and operations manual.
 - [QUICKSTART-DEPLOYMENT.md](./QUICKSTART-DEPLOYMENT.md): shortest deployment path.
-- [QUICKSTART-CICD.md](./QUICKSTART-CICD.md): build/package command summary.
+${packageMode === "release" ? "" : "- [QUICKSTART-CICD.md](./QUICKSTART-CICD.md): build/package command summary.\n"}
 - [${packageMode === "release" ? "release-manifest.json" : "HONEYDO-PACKAGE.json"}](./${packageMode === "release" ? "release-manifest.json" : "HONEYDO-PACKAGE.json"}): machine-readable package metadata.
 - [CHECKSUMS.sha256](./CHECKSUMS.sha256): package file checksums.
 - [PACKAGE-INSPECT.json](./PACKAGE-INSPECT.json): package safety inspection result.
@@ -199,13 +298,8 @@ async function writeReleasePackageJson(stagingPath, rootPackage) {
     private: true,
     version: rootPackage.version,
     type: rootPackage.type,
-    workspaces: rootPackage.workspaces,
+    workspaces: ["apps/api", "apps/web", "packages/db", "packages/shared"],
     scripts: {
-      "build:web": rootPackage.scripts["build:web"],
-      "build:repositories": rootPackage.scripts["build:repositories"],
-      "build:api": rootPackage.scripts["build:api"],
-      "build:worker": rootPackage.scripts["build:worker"],
-      "build:source": rootPackage.scripts["build:source"],
       build: rootPackage.scripts["deploy:release:build"],
       setup: rootPackage.scripts["install:release"],
       start: rootPackage.scripts["deploy:release:up"],
@@ -218,7 +312,6 @@ async function writeReleasePackageJson(stagingPath, rootPackage) {
       "prisma:generate": rootPackage.scripts["prisma:generate"],
       "prisma:validate": rootPackage.scripts["prisma:validate"],
       "prisma:migrate:deploy": rootPackage.scripts["prisma:migrate:deploy"],
-      clean: rootPackage.scripts.clean,
       "package:inspect": rootPackage.scripts["package:inspect"],
       postinstall: rootPackage.scripts.postinstall,
     },
@@ -238,6 +331,20 @@ async function writePackageManual(stagingPath, packageMode, packageVersion) {
   const logsCommand = isRelease ? "npm run logs" : "npm run deploy:development:logs";
   const doctorDirectoryLabel = isRelease ? packageRootLabel : "repository or development package root";
   const doctorCommands = isRelease ? "npm run config\nnpm run package:inspect -- . release" : "npm run ci:doctor";
+  const developmentDeploymentSection = isRelease
+    ? ""
+    : `
+## 6. Local development deployment
+
+Execution directory: repository or development package root.
+
+\`\`\`bash
+npm run install:development
+npm run deploy:development:config
+npm run deploy:development:up
+npm run deploy:development:down
+\`\`\`
+`;
   const serviceTable = isRelease
     ? `| Service | Purpose | Default port / endpoint |
 | --- | --- | --- |
@@ -380,16 +487,7 @@ HONEYDO_WAGGLE_PROVIDER_BASE_URL="http://host.docker.internal:3000/waggle-provid
 HONEYDO_WAGGLE_CALLBACK_BASE_URL="http://host.docker.internal:3000"
 \`\`\`
 
-## 6. Local development deployment
-
-Execution directory: repository or development package root.
-
-\`\`\`bash
-npm run install:development
-npm run deploy:development:config
-npm run deploy:development:up
-npm run deploy:development:down
-\`\`\`
+${developmentDeploymentSection}
 
 ## 7. Upgrade and migration
 
@@ -478,16 +576,18 @@ For \`HONEYDO_DATABASE_MODE=external\`, use the external database provider's bac
 
 ## 12. Restore
 
-Restore only into a target database that may be overwritten.
+Restore only into a target database that may be overwritten. In managed DB mode, start only the dependency services before importing the backup; do not start the app until after restore, because app startup runs database migrations.
 
 Execution directory: extracted release package root, managed DB mode.
 
 \`\`\`bash
 npm run stop
-npm start
+docker compose -f docker-compose.release.yml up -d postgres redis
 cat honeydo-backup.sql | docker compose -f docker-compose.release.yml exec -T postgres psql -U honeydo -d honeydo
-npm run restart
+npm start
 \`\`\`
+
+For \`HONEYDO_DATABASE_MODE=external\`, restore with the external database provider's tooling first, then run \`npm start\` from the extracted release package root.
 
 ## 13. Dangerous data deletion and clean reinstall
 
@@ -560,7 +660,6 @@ Release packages must not include source \`docs/**\`, development, product, arch
 - \`README.md\`
 - \`HONEYDO-MANUAL.md\`
 - \`QUICKSTART-DEPLOYMENT.md\`
-- \`QUICKSTART-CICD.md\`
 - \`HONEYDO-PACKAGE.json\`
 - \`release-manifest.json\`
 - \`PACKAGE-INSPECT.json\`
@@ -630,11 +729,9 @@ async function writePackageMetadata(stagingPath, metadata) {
 }
 
 async function writeReleaseManifest(stagingPath, metadata) {
-  const documentList = (await listFiles(stagingPath)).filter((file) => ["README.md", "QUICKSTART-CICD.md", "QUICKSTART-DEPLOYMENT.md", "HONEYDO-MANUAL.md", "HONEYDO-PACKAGE.json"].includes(file));
+  const documentList = (await listFiles(stagingPath)).filter((file) => ["README.md", "QUICKSTART-DEPLOYMENT.md", "HONEYDO-MANUAL.md", "HONEYDO-PACKAGE.json"].includes(file));
   const imageTag = process.env.HONEYDO_IMAGE_TAG ?? "local";
-  const images = await Promise.all([
-    imageManifest("app", `honeydo:${imageTag}`, "Dockerfile"),
-  ]);
+  const images = [{ service: "app", image: `honeydo:${imageTag}`, dockerfile: "Dockerfile", status: "build-with-npm-run-build" }];
   const manifest = {
     product: "Honeydo",
     packageMode: "release",
@@ -668,22 +765,11 @@ async function writeReleaseManifest(stagingPath, metadata) {
     },
     documents: [...new Set([...documentList, "release-manifest.json", "PACKAGE-INSPECT.json", "CHECKSUMS.sha256"])].sort(),
     packagePolicy: {
-      allowlist: ["Dockerfile", "apps/**", "packages/**", "agent/**", "scripts/deploy/**", "docker-compose.release*.yml", "package*.json", "tsconfig.json", "prisma.config.ts", ".env.example", ".dockerignore", "README.md", "HONEYDO-MANUAL.md", "QUICKSTART-*.md", "HONEYDO-PACKAGE.json", "release-manifest.json", "PACKAGE-INSPECT.json", "CHECKSUMS.sha256"],
-      denylist: ["docs/**", "**/*development*.md", "**/*product*.md", "**/*architecture*.md", "**/*internal*.md", "tests/**", "scripts/ci/**", "scripts/e2e/**", ".env", ".env.*", "*.pem", "*.key", "*.p12", "*.pfx", "*.db", "*.sqlite", "*.sqlite3", "*.bak", "*.backup", "*.dump", "*.sql", "*.sql.gz"],
+      allowlist: ["Dockerfile", "apps/api/package.json", "apps/api/src/**", "apps/web/package.json", "apps/web/dist/**", "packages/db/package.json", "packages/db/src/**", "packages/db/prisma/**", "packages/shared/package.json", "packages/shared/src/**", "agent/product-integrations/honeydo/waggle-tool-registry.sample.json", "scripts/deploy/{data-reset,inspect-package,install,lib,manage}.mjs", "docker-compose.release*.yml", "package*.json", "tsconfig.json", "prisma.config.ts", ".env.example", ".dockerignore", "README.md", "HONEYDO-MANUAL.md", "QUICKSTART-DEPLOYMENT.md", "HONEYDO-PACKAGE.json", "release-manifest.json", "PACKAGE-INSPECT.json", "CHECKSUMS.sha256"],
+      denylist: ["docs/**", "apps/web/src/**", "apps/worker/**", "packages/repositories/**", "agent/** except agent/product-integrations/honeydo/waggle-tool-registry.sample.json", "**/*development*.md", "**/*product*.md", "**/*architecture*.md", "**/*internal*.md", "tests/**", "scripts/ci/**", "scripts/e2e/**", "scripts/deploy/package.mjs", "QUICKSTART-CICD.md", ".env", ".env.*", "*.pem", "*.key", "*.p12", "*.pfx", "*.db", "*.sqlite", "*.sqlite3", "*.bak", "*.backup", "*.dump", "*.sql", "*.sql.gz"],
     },
   };
   await writeFile(join(stagingPath, "release-manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`, "utf8");
-}
-
-async function imageManifest(service, image, dockerfile) {
-  const inspected = run("docker", ["image", "inspect", image]);
-  if (!inspected.ok) return { service, image, dockerfile, digest: null, imageId: null, status: "unavailable-build-with-deploy-release-build" };
-  try {
-    const [data] = JSON.parse(inspected.stdout);
-    return { service, image, dockerfile, digest: data.RepoDigests?.[0] ?? null, imageId: data.Id ?? null, status: "available" };
-  } catch {
-    return { service, image, dockerfile, digest: null, imageId: null, status: "inspect-parse-failed" };
-  }
 }
 
 async function writeChecksums(stagingPath) {
@@ -696,6 +782,11 @@ async function writeChecksums(stagingPath) {
 async function inspectPackage(stagingPath, packageMode) {
   const files = await listFiles(stagingPath);
   const findings = [];
+  if (packageMode === "release") {
+    for (const requiredFile of requiredReleasePackageFiles()) {
+      if (!files.includes(requiredFile)) findings.push({ path: requiredFile, rule: "release-required-file-missing" });
+    }
+  }
   for (const file of files) {
     const normalized = file.replaceAll("\\", "/");
     const lower = normalized.toLowerCase();
@@ -704,8 +795,12 @@ async function inspectPackage(stagingPath, packageMode) {
     if (/\.(db|sqlite|sqlite3|mv\.db)$/i.test(normalized)) findings.push({ path: normalized, rule: "local-database-file" });
     if (/\.(bak|backup|dump)$/i.test(normalized)) findings.push({ path: normalized, rule: "backup-file" });
     if (/\.sql(\.gz)?$/i.test(normalized) && !normalized.startsWith("packages/db/prisma/migrations/")) findings.push({ path: normalized, rule: "database-dump-file" });
+    if (packageMode === "release" && !isAllowedReleasePackageFile(normalized)) findings.push({ path: normalized, rule: "release-denied-path-not-in-allowlist" });
     if (packageMode === "release" && /^docs\//.test(normalized)) findings.push({ path: normalized, rule: "release-denied-source-docs" });
-    if (packageMode === "release" && /^(tests\/|scripts\/ci\/|scripts\/e2e\/)/.test(normalized)) findings.push({ path: normalized, rule: "release-denied-internal-or-development-path" });
+    if (packageMode === "release" && /^(tests\/|scripts\/ci\/|scripts\/e2e\/|apps\/worker\/|packages\/repositories\/|infra\/)/.test(normalized)) findings.push({ path: normalized, rule: "release-denied-internal-or-development-path" });
+    if (packageMode === "release" && /^apps\/web\/src\//.test(normalized)) findings.push({ path: normalized, rule: "release-denied-web-source" });
+    if (packageMode === "release" && /^agent\//.test(normalized) && normalized !== "agent/product-integrations/honeydo/waggle-tool-registry.sample.json") findings.push({ path: normalized, rule: "release-denied-agent-source" });
+    if (packageMode === "release" && /(\/|^)(__tests__|test|tests|fixtures)(\/|$)|\.(test|spec)\.[cm]?[jt]sx?$/i.test(normalized)) findings.push({ path: normalized, rule: "release-denied-test-or-fixture" });
     if (packageMode === "release" && /(development|product|architecture|internal|project-view).*\.md$/i.test(normalized) && !isAllowedReleaseDocument(normalized)) findings.push({ path: normalized, rule: "release-denied-internal-development-product-or-architecture-document" });
     if (packageMode === "release" && normalized.endsWith(".md") && !isAllowedReleaseDocument(normalized)) findings.push({ path: normalized, rule: "release-denied-document" });
     if (await fileContainsPrivateKey(join(stagingPath, file))) findings.push({ path: normalized, rule: "private-key-content" });
@@ -714,7 +809,71 @@ async function inspectPackage(stagingPath, packageMode) {
 }
 
 function isAllowedReleaseDocument(file) {
-  return ["README.md", "QUICKSTART-CICD.md", "QUICKSTART-DEPLOYMENT.md", "HONEYDO-MANUAL.md"].includes(file);
+  return ["README.md", "QUICKSTART-DEPLOYMENT.md", "HONEYDO-MANUAL.md"].includes(file);
+}
+
+function isAllowedReleasePackageFile(file) {
+  const exactAllowed = new Set([
+    ".dockerignore",
+    ".env.example",
+    "CHECKSUMS.sha256",
+    "Dockerfile",
+    "HONEYDO-MANUAL.md",
+    "HONEYDO-PACKAGE.json",
+    "PACKAGE-INSPECT.json",
+    "QUICKSTART-DEPLOYMENT.md",
+    "README.md",
+    "docker-compose.release.external-db.yml",
+    "docker-compose.release.yml",
+    "package-lock.json",
+    "package.json",
+    "prisma.config.ts",
+    "release-manifest.json",
+    "tsconfig.json",
+    "agent/product-integrations/honeydo/waggle-tool-registry.sample.json",
+    "apps/api/package.json",
+    "apps/web/package.json",
+    "packages/db/package.json",
+    "packages/shared/package.json",
+    "scripts/deploy/data-reset.mjs",
+    "scripts/deploy/inspect-package.mjs",
+    "scripts/deploy/install.mjs",
+    "scripts/deploy/lib.mjs",
+    "scripts/deploy/manage.mjs",
+  ]);
+  if (exactAllowed.has(file)) return true;
+  return ["apps/api/src/", "apps/web/dist/", "packages/db/prisma/", "packages/db/src/", "packages/shared/src/"].some((prefix) => file.startsWith(prefix));
+}
+
+function requiredReleasePackageFiles() {
+  return [
+    ".dockerignore",
+    ".env.example",
+    "Dockerfile",
+    "HONEYDO-MANUAL.md",
+    "HONEYDO-PACKAGE.json",
+    "QUICKSTART-DEPLOYMENT.md",
+    "README.md",
+    "apps/api/package.json",
+    "apps/api/src/main.ts",
+    "apps/web/dist/index.html",
+    "apps/web/package.json",
+    "docker-compose.release.external-db.yml",
+    "docker-compose.release.yml",
+    "package-lock.json",
+    "package.json",
+    "packages/db/package.json",
+    "packages/db/prisma/schema.prisma",
+    "packages/shared/package.json",
+    "prisma.config.ts",
+    "release-manifest.json",
+    "scripts/deploy/data-reset.mjs",
+    "scripts/deploy/inspect-package.mjs",
+    "scripts/deploy/install.mjs",
+    "scripts/deploy/lib.mjs",
+    "scripts/deploy/manage.mjs",
+    "tsconfig.json",
+  ];
 }
 
 async function fileContainsPrivateKey(filePath) {
@@ -732,12 +891,19 @@ async function listFiles(root) {
     for (const entry of await readdir(current, { withFileTypes: true })) {
       const relativePath = prefix ? `${prefix}/${entry.name}` : entry.name;
       const fullPath = join(current, entry.name);
+      if (entry.isDirectory() && shouldSkipInspectGeneratedPath(relativePath)) continue;
       if (entry.isDirectory()) await walk(fullPath, relativePath);
       else if (entry.isFile()) files.push(relativePath);
     }
   }
   await walk(root);
   return files.sort();
+}
+
+function shouldSkipInspectGeneratedPath(relativePath) {
+  const normalized = relativePath.replaceAll("\\", "/");
+  const segments = normalized.split("/");
+  return segments.includes("node_modules") || normalized === "packages/db/src/generated" || normalized.startsWith("packages/db/src/generated/") || normalized === "runtime" || normalized.startsWith("runtime/");
 }
 
 async function sha256File(filePath) {
