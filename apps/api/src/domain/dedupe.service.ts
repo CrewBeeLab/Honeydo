@@ -1,21 +1,8 @@
 import type { DuplicateMatch } from "@honeydo/shared";
+import type { DedupeCandidateInput, DedupeOptions } from "./todo-dedupe-contract";
 import type { HoneydoProductStore } from "../product-store/product-store";
 
-export interface DedupeCandidateInput {
-  title?: string;
-  description?: string;
-  sourceRawText?: string;
-  dueAt?: string;
-  priority?: string;
-  type?: string;
-  links?: Array<{ title?: string; url?: string }>;
-}
-
-export interface DedupeOptions {
-  threshold?: number;
-  includeArchived?: boolean;
-  workspaceId?: string;
-}
+export type { DedupeCandidateInput, DedupeOptions, TodoDedupeCandidateInput, TodoDedupeOptions } from "./todo-dedupe-contract";
 
 const DEFAULT_DEDUPE_THRESHOLD = 0.82;
 const TITLE_WEIGHT = 0.35;

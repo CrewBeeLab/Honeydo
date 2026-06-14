@@ -1,7 +1,7 @@
 import { PrismaPg } from "@prisma/adapter-pg";
 import { Prisma, PrismaClient } from "@honeydo/db";
 import type { AgentAction, AgentActionPlan, AgentActionPlanStatus, AdvisorSkill, ChatMessage, ChatRole, ChatSession, DuplicateMatch, MarkdownDocument, MarkdownDocumentSourceType, MessageType, TodoCreatedVia, TodoItem, TodoPriority, TodoStatus, AgentBehaviorConfig, PriorityConfig, TypeConfig } from "@honeydo/shared";
-import type { DedupeCandidateInput, DedupeOptions } from "../domain/dedupe.service";
+import type { DedupeCandidateInput, DedupeOptions } from "../domain/todo-dedupe-contract";
 import { buildTodoEmbeddingText, generateTodoEmbedding, toPgVectorLiteral } from "../domain/embedding.service";
 import { createDefaultAgentBehavior, createDefaultCouncilSkills, createDefaultPriorities, createDefaultTypes } from "../modules/settings/settings-state";
 import type { AgentRunEventRecord, AgentRunRecord, AgentToolCallRecord, AuditEventRecord, DedupeFeedbackRecord, IdempotencyKeyRecord, HoneydoProductStore } from "./product-store";

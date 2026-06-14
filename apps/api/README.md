@@ -23,7 +23,7 @@ src/modules/action-plans    User confirmation and deterministic execution
 src/modules/council         Decision Skill chat, no Todo writes
 src/modules/settings        Priority/type/Agent behavior boundaries
 src/internal-agent-tools    Service-to-service Agent tool API; no confirmed write executor
-src/domain                  Domain services and ActionPlan executor
+src/domain                  Domain rules, executors and stable local contracts
 src/product-store           Product store contract, Prisma runtime adapter, and unit-test fixture store
 ```
 

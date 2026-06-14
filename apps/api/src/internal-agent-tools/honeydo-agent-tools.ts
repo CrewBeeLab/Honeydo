@@ -1,5 +1,6 @@
 import { createActionPlan } from "../domain/action-plan.service";
 import type { AgentActionPlan, CreateActionPlanInput, TodoItem } from "@honeydo/shared";
+import type { DedupeCandidateInput } from "../domain/todo-dedupe-contract";
 import { findTodoDuplicateMatchesWithSemanticFallback, textSimilarity } from "../domain/dedupe.service";
 import type { HoneydoProductStore } from "../product-store/product-store";
 import { createTimestampedId } from "../shared/ids";
@@ -53,7 +54,7 @@ export function buildTodoCandidatesFromText(input: { sourceRawText?: string }): 
   };
 }
 
-export async function checkTodoDuplicatesForAgent(productStore: HoneydoProductStore, input: { candidate?: { title?: string; description?: string; sourceRawText?: string; dueAt?: string; priority?: string; type?: string; links?: Array<{ title?: string; url?: string }> }; workspaceId?: string }): Promise<Record<string, unknown>> {
+export async function checkTodoDuplicatesForAgent(productStore: HoneydoProductStore, input: { candidate?: DedupeCandidateInput; workspaceId?: string }): Promise<Record<string, unknown>> {
   const workspaceId = input.workspaceId ?? "default";
   const matches = await findTodoDuplicateMatchesWithSemanticFallback(productStore, input.candidate ?? {}, { threshold: readAgentBehaviorSettingsFromStore(productStore, workspaceId).dedupeThreshold, workspaceId });
   return {

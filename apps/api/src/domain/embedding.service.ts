@@ -1,5 +1,5 @@
 import type { TodoItem } from "@honeydo/shared";
-import type { DedupeCandidateInput } from "./dedupe.service";
+import type { DedupeCandidateInput } from "./todo-dedupe-contract";
 
 export const TODO_EMBEDDING_DIMENSIONS = 256;
 

@@ -1,5 +1,5 @@
 import type { AgentActionPlan, AdvisorSkill, ChatMessage, ChatSession, MarkdownDocument, TodoItem, PriorityConfig, TypeConfig, AgentBehaviorConfig, DuplicateMatch } from "@honeydo/shared";
-import type { DedupeCandidateInput, DedupeOptions } from "../domain/dedupe.service";
+import type { DedupeCandidateInput, DedupeOptions } from "../domain/todo-dedupe-contract";
 
 export interface AuditEventRecord {
   id: string;

@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { CreateActionPlanInput } from "@honeydo/shared";
+import type { DedupeCandidateInput } from "../domain/todo-dedupe-contract";
 import type { HoneydoProductStore } from "../product-store/product-store";
 import { appendAuditEvent } from "../domain/audit.service";
 import { apiError } from "../shared/errors";
@@ -77,7 +78,7 @@ export function registerInternalAgentToolsRoutes(app: FastifyInstance, productSt
   });
 
   app.post("/dedupe.check", async (request) => {
-    return await checkTodoDuplicatesForAgent(productStore, { ...(request.body as { candidate?: { title?: string; description?: string; sourceRawText?: string; dueAt?: string; priority?: string; type?: string; links?: Array<{ title?: string; url?: string }> } }), workspaceId: getAgentToolContext(request).workspaceId });
+    return await checkTodoDuplicatesForAgent(productStore, { ...(request.body as { candidate?: DedupeCandidateInput }), workspaceId: getAgentToolContext(request).workspaceId });
   });
 
   app.post("/action_plans.create", async (request, reply) => {
