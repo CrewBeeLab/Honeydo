@@ -1,3 +1,5 @@
+name: honeydo-development
+
 services:
   postgres:
     image: pgvector/pgvector:pg18
@@ -12,8 +14,14 @@ services:
 
   redis:
     image: redis:8
+    command: ["redis-server", "--appendonly", "yes"]
     ports:
       - "6379:6379"
+    volumes:
+      - honeydo_redis:/data
 
 volumes:
   honeydo_postgres:
+    name: honeydo_development_postgres_data
+  honeydo_redis:
+    name: honeydo_development_redis_data

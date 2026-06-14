@@ -27,7 +27,7 @@ const env = {
     packageLock: exists("package-lock.json"),
     envExample: exists(".env.example"),
     dockerCompose: exists("docker-compose.yml"),
-    helmChart: exists("charts/honeydo/Chart.yaml"),
+    helmChart: exists("infra/charts/honeydo/Chart.yaml"),
   },
 };
 

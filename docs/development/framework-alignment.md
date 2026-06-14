@@ -17,9 +17,10 @@ packages/ui-contracts    Persisted chat card payload contracts
 packages/policy-contracts Capability and policy contracts shared by Honeydo-side code
 agent/product-integrations/honeydo ProductIntegration for external Waggle runtime
 agent/packages/honeydo.* CAP v0.2 AgentPackages for external Waggle runtime
-charts/honeydo           Honeydo Helm chart skeleton; references external Waggle only
-infra                    Honeydo Caddy/K3s helpers
+infra/charts/honeydo     Honeydo Helm chart skeleton; references external Waggle only
+infra                    Honeydo Caddy/K3s/deployment helpers
 docs                     User/operations and development documentation
+tests/e2e                Product acceptance tests
 ```
 
 ## Web framework rules

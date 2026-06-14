@@ -6,8 +6,8 @@ Status legend: `Automated E2E` = covered by `npm run test:e2e` against Prisma/Po
 
 | Area | PRD acceptance | Status | Evidence |
 | --- | --- | --- | --- |
-| IA | `/` redirects to `/todos` | Automated E2E | `e2e/mvp.spec.ts` information architecture test |
-| IA | Ordinary nav only shows Todos / Agent / Council / Docs / Settings | Automated E2E + Static guard | `e2e/mvp.spec.ts`, `npm run ci:product` |
+| IA | `/` redirects to `/todos` | Automated E2E | `tests/e2e/mvp.spec.ts` information architecture test |
+| IA | Ordinary nav only shows Todos / Agent / Council / Docs / Settings | Automated E2E + Static guard | `tests/e2e/mvp.spec.ts`, `npm run ci:product` |
 | IA | Dashboard/Candidates/Reviews/Harness/Packages/Ideas are not ordinary routes | Automated E2E + Static guard | forbidden route assertions, product guard |
 | Todos | View active/open Todo list | Automated E2E + API/domain test | manual Todo flow, product routes test |
 | Todos | Priority View and Type View work | Automated E2E | manual Todo flow switches to Type view |

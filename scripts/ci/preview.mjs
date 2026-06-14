@@ -5,7 +5,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { pathFromRoot, run } from "./lib.mjs";
 
 const command = process.argv[2] ?? "help";
-const stateDir = pathFromRoot(".honeydo-preview");
+const stateDir = pathFromRoot("runtime", "preview");
 const pidFile = join(stateDir, "pids.json");
 
 async function start() {

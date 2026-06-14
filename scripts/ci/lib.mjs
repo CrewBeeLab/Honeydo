@@ -45,7 +45,7 @@ export async function walkFiles(relativeDir = ".", predicate = () => true) {
   async function walk(current) {
     const entries = await readdir(current, { withFileTypes: true });
     for (const entry of entries) {
-      if (entry.name === "node_modules" || entry.name === ".git" || entry.name === "dist" || entry.name === "dist-api" || entry.name === "dist-worker") continue;
+      if (["node_modules", ".git", "build", "artifacts", "reports", "runtime", ".honeydo", ".honeydo-development", ".honeydo-preview", ".honeydo-release", ".honeydo-data", "dist", "dist-api", "dist-worker", "dist-repositories", "dist-packages", "test-results"].includes(entry.name)) continue;
       const fullPath = join(current, entry.name);
       if (entry.isDirectory()) {
         await walk(fullPath);

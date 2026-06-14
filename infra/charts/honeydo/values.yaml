@@ -4,16 +4,10 @@ global:
   imagePullPolicy: IfNotPresent
 
 honeydo:
-  web:
-    image: honeydo-web:0.2.0
+  app:
+    image: honeydo:0.2.0
     replicas: 1
-  api:
-    image: honeydo-api:0.2.0
-    replicas: 1
-    port: 4000
-  worker:
-    image: honeydo-worker:0.2.0
-    replicas: 1
+    port: 3000
 
 waggle:
   external: true

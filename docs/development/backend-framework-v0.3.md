@@ -77,19 +77,16 @@ Fastify 延续当前实现且避免 NestJS 重框架抽象；Prisma 延续 `pack
 ## 4. 总体架构与组件职责
 
 ```text
-Browser -> Caddy/Ingress -> honeydo-web -> honeydo-api
-honeydo-api -> Domain Services -> Repository Layer -> PostgreSQL + pgvector
-honeydo-api -> Redis
-honeydo-worker -> Redis / Repository / MinIO
-honeydo-api -> Waggle Control Plane -> Sandbox Runner -> PI Adapter -> Waggle Tool Proxy -> Honeydo Internal Agent Tool API -> Domain
-Waggle -> /internal/waggle-callbacks/v1 -> honeydo-api -> SSE -> Browser
+Browser -> Caddy/Ingress -> honeydo app
+honeydo app -> Domain Services -> Repository Layer -> PostgreSQL + pgvector
+honeydo app -> Redis
+honeydo app -> Waggle Control Plane -> Sandbox Runner -> PI Adapter -> Waggle Tool Proxy -> Honeydo Internal Agent Tool API -> Domain
+Waggle -> /internal/waggle-callbacks/v1 -> honeydo app -> SSE -> Browser
 ```
 
 | 组件 | 职责 | 不负责 |
 | --- | --- | --- |
-| honeydo-web | Todos/Agent/Council/Docs/Settings UI | 不访问 Waggle/Internal Tools |
-| honeydo-api | 前端 API、Agent BFF、Internal Tool API、ActionPlan 执行、审计 | 不运行 Agent loop |
-| honeydo-worker | embedding、dedupe batch、doc summary、event retry、audit archive | 不承载 HTTP API |
+| honeydo app | Todos/Agent/Council/Docs/Settings UI、前端 API、Agent BFF、Internal Tool API、ActionPlan 执行、审计、内部异步任务边界 | 不运行 Waggle Agent loop，不拆成多个独立产品服务 |
 | PostgreSQL | 业务数据唯一主库 | 不给 Agent 直连 |
 | Redis | 队列、幂等、短期缓存、事件 fanout | 不作为业务主库 |
 | MinIO | 附件/导出/资产 | 不存业务核心状态 |
@@ -166,7 +163,7 @@ Worker 队列：`embedding.generate`、`dedupe.batch_check`、`doc.summarize`、
 
 OpenTelemetry spans：`http.request`、`honeydo.domain.todo.create`、`honeydo.domain.action_plan.confirm`、`honeydo.repository.query`、`honeydo.agent_run.create`、`waggle.run.create`、`waggle.callback.receive`、`agent_tool.call`、`dedupe.check`、`worker.job`。日志必须结构化，不记录 secret/token/session cookie/完整 prompt 密钥。
 
-正式部署：K3s + Helm + Caddy；workloads 包含 honeydo-web/api/worker、waggle-control-plane、waggle-runner Job template、postgres、redis、minio、caddy、otel-collector、migration-job、seed-job。Ingress 必须阻断 `/internal/*`。
+正式部署：K3s + Helm + Caddy；workloads 包含单一 honeydo app、waggle-control-plane、waggle-runner Job template、postgres、redis、minio、caddy、otel-collector、migration-job、seed-job。Ingress 必须阻断 `/internal/*`。
 
 ## 15. CI/CD 与质量门禁
 

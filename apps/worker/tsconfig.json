@@ -2,7 +2,7 @@
   "extends": "../../tsconfig.json",
   "compilerOptions": {
     "rootDir": "../..",
-    "outDir": "../../dist-worker",
+    "outDir": "../../build/worker",
     "module": "ESNext",
     "moduleResolution": "bundler",
     "noEmit": false,

@@ -46,6 +46,7 @@ Important variables:
 | Variable | Purpose | Local default |
 | --- | --- | --- |
 | `DATABASE_URL` | PostgreSQL connection string. | `postgresql://honeydo:honeydo@localhost:15432/honeydo` for local dependencies. |
+| `HONEYDO_DATABASE_MODE` | `managed` uses the Compose database service; `external` skips the Compose database and uses `DATABASE_URL`. | `managed`. |
 | `HONEYDO_APP_TOKEN` | Optional product API bearer token. | Empty for local unauthenticated development. |
 | `HONEYDO_AGENT_TOOL_TOKEN` | Internal Agent Tool API token. | Empty only for local development. |
 | `HONEYDO_DEV_TOKEN` | Developer-mode token. | Empty for local development. |
@@ -109,7 +110,7 @@ npm run deploy:development:status
 npm run deploy:development:logs
 ```
 
-Development logs are written under `.honeydo-development/`.
+Development logs are written under `runtime/development/`.
 
 ### 3.5 Stop the local stack
 
@@ -137,7 +138,7 @@ npm run build:development-package
 Output:
 
 ```text
-dist-packages/honeydo-development-<version>.tgz
+artifacts/packages/honeydo-development-<version>.tgz
 ```
 
 ### 4.3 Release package
@@ -149,15 +150,14 @@ npm run build:release-package
 Output:
 
 ```text
-dist-packages/honeydo-release-<version>.tgz
+artifacts/packages/honeydo-release-<version>.tgz
 ```
 
 Generated packages include:
 
-- `HONEYDO-PACKAGE.json`
+- `release-manifest.json` for release packages and `HONEYDO-PACKAGE.json` for package metadata.
 - `HONEYDO-MANUAL.md`
-- Root-level `.sh` scripts for Linux/macOS.
-- Root-level `.cmd` scripts for Windows.
+- Standard npm product commands for setup, build, start, stop, status and logs.
 - `QUICKSTART-CICD.md` and `QUICKSTART-DEPLOYMENT.md`.
 
 ## 5. Linux server release deployment
@@ -166,7 +166,7 @@ Use this path when deploying Honeydo as a server-hosted Web application.
 
 ### 5.1 Upload and extract the release package
 
-Copy `dist-packages/honeydo-release-<version>.tgz` to the server, then:
+Copy `artifacts/packages/honeydo-release-<version>.tgz` to the server, then:
 
 ```bash
 tar -xzf honeydo-release-<version>.tgz
@@ -179,8 +179,8 @@ Edit `.env` for server values. For a single-host Compose deployment, the default
 ```env
 DATABASE_URL=postgresql://honeydo:honeydo@postgres:5432/honeydo
 HONEYDO_WAGGLE_CREATE_RUN=false
-HONEYDO_AGENT_TOOL_API_BASE_URL=http://api:4000
-HONEYDO_WAGGLE_PROVIDER_BASE_URL=http://api:4000/waggle-provider/v1
+HONEYDO_AGENT_TOOL_API_BASE_URL=http://app:3000
+HONEYDO_WAGGLE_PROVIDER_BASE_URL=http://app:3000/waggle-provider/v1
 ```
 
 Set non-empty tokens before exposing the service beyond localhost or a trusted private network.
@@ -188,48 +188,46 @@ Set non-empty tokens before exposing the service beyond localhost or a trusted p
 ### 5.2 Install dependencies and build app artifacts
 
 ```bash
-sh ./install-release.sh
+npm run setup
 ```
 
 ### 5.3 Validate release Compose config
 
 ```bash
-sh ./deploy-release-config.sh
+npm run config
 ```
 
-### 5.4 Build release Docker images
+### 5.4 Build the release Docker image
 
 ```bash
-sh ./deploy-release-build.sh
+npm run build
 ```
 
 ### 5.5 Start Honeydo
 
 ```bash
-sh ./deploy-release-up.sh
+npm start
 ```
 
 The release Compose stack starts:
 
-- `web` on host port `${HONEYDO_WEB_PORT:-3000}`.
-- `api` on host port `${HONEYDO_API_PORT:-4000}`.
-- `worker`.
+- `app` on host port `${HONEYDO_WEB_PORT:-3000}`. This single product container serves the Web UI, API routes, Agent Tool routes and Provider Protocol routes.
 - `postgres` on host port `${HONEYDO_POSTGRES_PORT:-15432}`.
 - `redis` on host port `${HONEYDO_REDIS_PORT:-6379}`.
 
-Health checks gate service startup for PostgreSQL, Redis, API and Web.
+Health checks gate service startup for PostgreSQL, Redis and the Honeydo app.
 
 ### 5.6 Check status and logs
 
 ```bash
-npm run deploy:release:status
-npm run deploy:release:logs
+npm run status
+npm run logs
 ```
 
-API health endpoint:
+Application health endpoint:
 
 ```bash
-curl -f http://127.0.0.1:${HONEYDO_API_PORT:-4000}/health
+curl -f http://127.0.0.1:${HONEYDO_WEB_PORT:-3000}/health
 ```
 
 Web endpoint:
@@ -241,13 +239,13 @@ curl -f http://127.0.0.1:${HONEYDO_WEB_PORT:-3000}/
 ### 5.7 Restart Honeydo
 
 ```bash
-sh ./deploy-release-restart.sh
+npm run restart
 ```
 
 ### 5.8 Stop Honeydo
 
 ```bash
-sh ./deploy-release-down.sh
+npm run stop
 ```
 
 ## 6. Reverse proxy and network boundary
@@ -270,10 +268,25 @@ Recommended single-user baseline:
 
 ## 7. Data and backup notes
 
-Release PostgreSQL data is stored in the Docker volume:
+Compose project names and volume names are fixed so restart/redeploy does not depend on the current directory name:
+
+| Track | Compose project | Persistent data volumes |
+| --- | --- | --- |
+| development | `honeydo-development` | `honeydo_development_postgres_data`, `honeydo_development_redis_data` |
+| release | `honeydo-release` | `honeydo_release_postgres_data`, `honeydo_release_redis_data` |
+
+If `HONEYDO_DATABASE_MODE=external`, Honeydo does not create or delete the Compose database volume for that track; `DATABASE_URL` points to the externally managed database.
+
+Release database data managed by Compose is stored in the Compose volume key:
 
 ```text
 honeydo_release_postgres
+```
+
+The fixed Docker volume name is:
+
+```text
+honeydo_release_postgres_data
 ```
 
 Before destructive maintenance, back up PostgreSQL data with standard PostgreSQL tooling, for example `pg_dump` from inside or alongside the container.
@@ -284,7 +297,27 @@ Stopping the stack does not remove volumes:
 npm run deploy:release:down
 ```
 
-Do not run volume deletion commands unless you intentionally want to delete Honeydo data.
+These commands preserve data by default:
+
+```bash
+npm run deploy:development:up
+npm run deploy:development:restart
+npm run deploy:development:down
+npm run deploy:release:up
+npm run deploy:release:restart
+npm run deploy:release:down
+```
+
+The only supported data deletion entry is `data-reset`. It is a dry-run unless `--confirm` is provided; release also requires `--backup-first`:
+
+```bash
+npm run deploy:development:data-reset
+npm run deploy:development:data-reset -- --confirm
+npm run deploy:release:data-reset
+npm run deploy:release:data-reset -- --confirm --backup-first
+```
+
+Do not run ad hoc `docker compose down -v`, `docker volume rm`, database drop/truncate, or filesystem data deletion commands outside this explicit data-reset flow.
 
 ## 8. Troubleshooting
 
@@ -307,7 +340,6 @@ Change host ports in `.env`:
 
 ```env
 HONEYDO_WEB_PORT=3001
-HONEYDO_API_PORT=4001
 HONEYDO_POSTGRES_PORT=15433
 HONEYDO_REDIS_PORT=6380
 ```
@@ -345,7 +377,7 @@ npm run deploy:release:config
 npm run deploy:release:build
 npm run deploy:release:up
 npm run deploy:release:status
-curl -f http://127.0.0.1:${HONEYDO_API_PORT:-4000}/health
+curl -f http://127.0.0.1:${HONEYDO_WEB_PORT:-3000}/health
 curl -f http://127.0.0.1:${HONEYDO_WEB_PORT:-3000}/
 npm run deploy:release:down
 ```

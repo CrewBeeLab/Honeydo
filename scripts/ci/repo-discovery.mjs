@@ -38,7 +38,7 @@ const discovery = {
   },
   deployment: {
     dockerCompose: exists("docker-compose.yml") ? "docker-compose.yml" : null,
-    helmChart: exists("charts/honeydo/Chart.yaml") ? "charts/honeydo" : null,
+    helmChart: exists("infra/charts/honeydo/Chart.yaml") ? "infra/charts/honeydo" : null,
     dockerfiles: await walkFiles(".", (filePath) => filePath.endsWith("Dockerfile") || filePath.includes("Dockerfile.")),
   },
   existingScripts: rootPackage.scripts ?? {},

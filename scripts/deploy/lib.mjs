@@ -3,11 +3,16 @@ import { copyFile, cp, mkdir } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
 import { spawn, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { config as loadDotenv } from "dotenv";
 
 export const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
 export function pathFromRoot(...parts) {
   return join(repoRoot, ...parts);
+}
+
+export function loadProjectEnv() {
+  loadDotenv({ path: pathFromRoot(".env"), quiet: true });
 }
 
 export function run(command, args = [], options = {}) {

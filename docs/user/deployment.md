@@ -12,11 +12,9 @@ For a step-by-step operations guide, see [Operations Manual](./operations-manual
 
 ## 1. Honeydo-owned workloads
 
-The release Docker Compose stack owns these Honeydo-side workloads:
+The release Docker Compose stack treats Honeydo as one product application plus infrastructure dependencies:
 
-- `web`: React/Vite build served by nginx on port `3000` by default.
-- `api`: Fastify API and internal Agent Tool / Provider Protocol routes on port `4000` by default.
-- `worker`: Honeydo async worker boundary.
+- `app`: Honeydo Web application image. It serves the React UI, `/api/v1/*`, `/waggle-provider/v1/*`, and trusted internal routes on port `3000` by default.
 - `postgres`: PostgreSQL/pgvector data store.
 - `redis`: queue/cache dependency.
 
@@ -26,15 +24,15 @@ Waggle remains external. Honeydo references Waggle through URL/token/provider co
 
 ```text
 Browser
-  -> Honeydo Web
-  -> /api/v1/*                  -> honeydo-api
-  -> /waggle-provider/v1/*      -> honeydo-api provider surface, token-protected outside local dev
+  -> Honeydo app
+  -> /api/v1/*                  -> same Honeydo app process
+  -> /waggle-provider/v1/*      -> same Honeydo app process, token-protected outside local dev
 
 Trusted service-to-service path only
   -> /internal/agent-tools/v1/*
   -> /internal/waggle-callbacks/v1/*
 
-honeydo-api / honeydo-worker
+Honeydo app
   -> PostgreSQL
   -> Redis
   -> external Waggle, when configured
@@ -84,14 +82,23 @@ Stop it with:
 npm run deploy:release:down
 ```
 
-The release Compose file includes health checks for PostgreSQL, Redis, API and Web. API/Web startup is gated by dependency health where applicable.
+The release Compose file includes health checks for PostgreSQL, Redis and the Honeydo app. App startup is gated by dependency health where applicable.
+
+Compose project and persistent volume names are fixed by the deployment contract, not by the current directory name:
+
+| Track | Compose project | Persistent volume |
+| --- | --- | --- |
+| development | `honeydo-development` | `honeydo_development_postgres_data`, `honeydo_development_redis_data` |
+| release | `honeydo-release` | `honeydo_release_postgres_data`, `honeydo_release_redis_data` |
+
+Set `HONEYDO_DATABASE_MODE=external` when the primary database is externally hosted. In release mode this uses `docker-compose.release.external-db.yml`, does not create the Compose `postgres` service, and still keeps Redis in the fixed `honeydo_release_redis_data` volume. `DATABASE_URL` must point to the external database.
 
 ## 5. Manual package deployment
 
 Release artifacts are written to:
 
 ```text
-dist-packages/honeydo-release-<version>.tgz
+artifacts/packages/honeydo-release-<version>.tgz
 ```
 
 After extracting on a Linux server:
@@ -100,18 +107,18 @@ After extracting on a Linux server:
 tar -xzf honeydo-release-<version>.tgz
 cd honeydo-release-<version>
 cp .env.example .env
-sh ./install-release.sh
-sh ./deploy-release-config.sh
-sh ./deploy-release-build.sh
-sh ./deploy-release-up.sh
-sh ./deploy-release-restart.sh
+npm run setup
+npm run config
+npm run build
+npm start
+npm run restart
 ```
 
-The extracted package includes `HONEYDO-MANUAL.md` plus root-level `.sh` and `.cmd` scripts for manual install, config validation, image build, start, restart and stop; invoke shell scripts with `sh ./<script>.sh` for cross-platform package compatibility.
+The extracted package includes `HONEYDO-MANUAL.md` and standard npm product commands for install, config validation, image build, start, restart and stop.
 
 ## 6. Helm/K3s boundary
 
-`charts/honeydo` remains the intended future Kubernetes boundary for Honeydo-owned workloads, but it still needs full Kubernetes templates before it can replace Docker Compose as the primary release installer.
+`infra/charts/honeydo` remains the intended future Kubernetes boundary for Honeydo-owned workloads, but it still needs full Kubernetes templates before it can replace Docker Compose as the primary release installer.
 
 When Helm/K3s becomes active, it should continue to preserve these boundaries:
 

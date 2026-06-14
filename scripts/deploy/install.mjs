@@ -11,7 +11,7 @@ mustRun("npm", ["ci"]);
 mustRun("npm", ["run", "prisma:generate"]);
 
 if (mode === "release") {
-  mustRun("npm", ["run", "build"]);
+  mustRun("npm", ["run", "build:source"]);
   mustRun("npm", ["run", "prisma:validate"]);
 }
 

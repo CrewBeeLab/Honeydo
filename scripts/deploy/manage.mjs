@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { ensureDir, killPidTree, mustRun, pathFromRoot, readJson, run, spawnDetached, writeJson } from "./lib.mjs";
+import { ensureDir, killPidTree, loadProjectEnv, mustRun, pathFromRoot, readJson, run, spawnDetached, writeJson } from "./lib.mjs";
 
 const [mode, command] = process.argv.slice(2);
 if (!mode || !command || !["development", "release"].includes(mode) || !["up", "down", "logs", "status", "build", "config", "restart"].includes(command)) {
@@ -8,8 +8,10 @@ if (!mode || !command || !["development", "release"].includes(mode) || !["up", "
   process.exit(1);
 }
 
-const stateDir = pathFromRoot(`.honeydo-${mode}`);
+const stateDir = pathFromRoot("runtime", mode);
 const pidFile = join(stateDir, "pids.json");
+const composeProjectNames = { development: "honeydo-development", release: "honeydo-release" };
+loadProjectEnv();
 
 switch (command) {
   case "up":
@@ -38,7 +40,8 @@ switch (command) {
 async function up() {
   await ensureDir(stateDir);
   if (mode === "development") {
-    mustRun("docker", ["compose", "up", "-d", "postgres", "redis"]);
+    const dependencyServices = isExternalDatabaseMode() ? ["redis"] : ["postgres", "redis"];
+    mustRun("docker", ["compose", "up", "-d", ...dependencyServices], { env: composeEnv() });
     mustRun("npm", ["run", "prisma:migrate:deploy"]);
     const services = [
       { name: "api", command: "npm", args: ["run", "dev:api"], log: "api.log", env: { NODE_ENV: "development" } },
@@ -54,10 +57,11 @@ async function up() {
     return;
   }
 
-  mustRun("docker", ["compose", "-f", "docker-compose.release.yml", "up", "-d", "--build"]);
-  console.log("Honeydo release deployment started with docker-compose.release.yml:");
+  const composeFile = releaseComposeFile();
+  mustRun("docker", ["compose", "-f", composeFile, "up", "-d", "--build"], { env: composeEnv() });
+  console.log(`Honeydo release deployment started with ${composeFile}:`);
   console.log("- Web: http://localhost:3000/");
-  console.log("- API: http://localhost:4000/health");
+  console.log("- Health: http://localhost:3000/health");
 }
 
 function down() {
@@ -67,11 +71,11 @@ function down() {
       killPidTree(item.pid);
       console.log(`Stopped ${item.name} (${item.pid})`);
     }
-    const docker = run("docker", ["compose", "down"]);
+    const docker = run("docker", ["compose", "down"], { env: composeEnv() });
     if (!docker.ok) console.warn(docker.stderr || docker.stdout);
     return;
   }
-  mustRun("docker", ["compose", "-f", "docker-compose.release.yml", "down"]);
+  mustRun("docker", [...releaseComposeArgs(), "down"], { env: composeEnv() });
 }
 
 function logs() {
@@ -84,7 +88,7 @@ function logs() {
     for (const item of state.pids ?? []) console.log(`${item.name}: ${item.log}`);
     return;
   }
-  mustRun("docker", ["compose", "-f", "docker-compose.release.yml", "logs", "--tail", "200"]);
+  mustRun("docker", [...releaseComposeArgs(), "logs", "--tail", "200"], { env: composeEnv() });
 }
 
 function status() {
@@ -96,27 +100,44 @@ function status() {
     console.log(readFileSync(pidFile, "utf8"));
     return;
   }
-  mustRun("docker", ["compose", "-f", "docker-compose.release.yml", "ps"]);
+  mustRun("docker", [...releaseComposeArgs(), "ps"], { env: composeEnv() });
 }
 
 function build() {
   if (mode === "development") {
     console.log("Honeydo development deployment runs source services and only needs dependency containers; no product image build is required.");
-    mustRun("docker", ["compose", "pull", "postgres", "redis"]);
+    const dependencyServices = isExternalDatabaseMode() ? ["redis"] : ["postgres", "redis"];
+    mustRun("docker", ["compose", "pull", ...dependencyServices], { env: composeEnv() });
     return;
   }
-  mustRun("docker", ["compose", "-f", "docker-compose.release.yml", "build"]);
+  mustRun("docker", [...releaseComposeArgs(), "build"], { env: composeEnv() });
 }
 
 function config() {
   if (mode === "development") {
-    mustRun("docker", ["compose", "config", "--quiet"]);
+    mustRun("docker", ["compose", "config", "--quiet"], { env: composeEnv() });
     return;
   }
-  mustRun("docker", ["compose", "-f", "docker-compose.release.yml", "config", "--quiet"]);
+  mustRun("docker", [...releaseComposeArgs(), "config", "--quiet"], { env: composeEnv() });
 }
 
 async function restart() {
   down();
   await up();
+}
+
+function composeEnv() {
+  return { COMPOSE_PROJECT_NAME: composeProjectNames[mode] };
+}
+
+function releaseComposeArgs() {
+  return ["compose", "-f", releaseComposeFile()];
+}
+
+function releaseComposeFile() {
+  return isExternalDatabaseMode() ? "docker-compose.release.external-db.yml" : "docker-compose.release.yml";
+}
+
+function isExternalDatabaseMode() {
+  return process.env.HONEYDO_DATABASE_MODE === "external";
 }

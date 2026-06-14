@@ -36,12 +36,13 @@ packages/policy-contracts Capability/policy contract boundary
 agent/product-integrations/honeydo Honeydo ProductIntegration CAP source
 agent/packages/honeydo.* CAP v0.2 AgentPackages
 agent/honeydo-agent      Honeydo Agent package card schemas and package-level resources
-charts/honeydo           Honeydo Helm chart skeleton
-infra                    Caddy/K3s deployment helpers
+infra/charts/honeydo     Honeydo Helm chart skeleton
+infra                    Caddy/K3s/deployment helpers
 docs                     User/operations and development documentation
+tests/e2e                Playwright product acceptance tests
 ```
 
-The Web app is self-contained under `apps/web`; root-level files only orchestrate workspaces and shared tooling.
+The Web app is self-contained under `apps/web`; root-level files only orchestrate workspaces and shared tooling. Generated output uses explicit ignored root directories: `build/` for compiled output, `artifacts/` for package archives, `reports/` for CI/test reports, and `runtime/` for local PID/log state.
 
 Important docs:
 

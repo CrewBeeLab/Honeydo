@@ -65,9 +65,10 @@ packages/policy-contracts Capability/policy contract boundary
 agent/product-integrations/honeydo Honeydo ProductIntegration consumed by Waggle
 agent/packages/honeydo.* CAP v0.2 AgentPackages consumed by Waggle
 agent/honeydo-agent      Honeydo Agent card schemas and package-level resources
-charts/honeydo           Honeydo Helm chart skeleton
-infra                    Caddy/K3s deployment helpers for Honeydo
+infra/charts/honeydo     Honeydo Helm chart skeleton
+infra                    Caddy/K3s/deployment helpers for Honeydo
 docs                     Product, backend, API, security and deployment source of truth
+tests/e2e                Playwright product acceptance tests
 ```
 
 Waggle code must not be added to this repository. Honeydo may only define the expected Waggle API, callback contracts, ProductIntegration and AgentPackages.
@@ -278,9 +279,7 @@ The product deployment baseline is K3s + Helm from day one. This repository owns
 
 Honeydo workloads:
 
-- `honeydo-web`
-- `honeydo-api`
-- `honeydo-worker`
+- `honeydo` application workload: Web UI, API, internal tool routes, Provider Protocol routes and internal async worker boundary packaged as one product application
 - `migration-job`
 - optional dependencies in customer/self-hosted installs: PostgreSQL, Redis, MinIO, Caddy
 

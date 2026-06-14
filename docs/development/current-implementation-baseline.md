@@ -52,9 +52,10 @@ Honeydo/
   agent/product-integrations/    Honeydo ProductIntegration Waggle v0.7 source
   agent/packages/                honeydo.* AgentPackage CAP v0.2 sources
   agent/honeydo-agent/           HoneydoAgent card schemas and package-level resources
-  charts/honeydo/                Helm chart skeleton / values
+  infra/charts/honeydo/          Helm chart skeleton / values
   infra/                         Caddy / K3s helper skeleton
   docs/                          架构、产品和工程文档
+  tests/e2e/                     Playwright product acceptance tests
 ```
 
 ## 3. 运行与框架基线
@@ -536,15 +537,14 @@ Dev API：`apps/api/src/modules/dev/routes.ts`
 
 ## 10. 部署与基础设施当前实现
 
-- `charts/honeydo/values.yaml`
-  - 声明 web/api/worker image、外部 Waggle、Postgres、Redis、MinIO、Caddy、安全开关。
+- `infra/charts/honeydo/values.yaml`
+  - 声明单一 `honeydo` application image、外部 Waggle、Postgres、Redis、MinIO、Caddy、安全开关。
   - 当前没有完整 template 实现。
-- `charts/honeydo/README.md`
+- `infra/charts/honeydo/README.md`
   - 明确这是 K3s/Helm skeleton，Waggle 不在这里实现。
 - `infra/caddy/Caddyfile`
   - `/internal/*` 返回 404。
-  - `/api/v1/*`、`/dev/api/v1/*` 反代到 `honeydo-api:4000`。
-  - 其他路由反代到 `honeydo-web:3000`。
+  - `/api/v1/*`、`/dev/api/v1/*` 和其他用户路由均反代到单一 Honeydo app。
 - `infra/k3s/README.md`
   - K3s + Helm private deployment baseline notes。
 

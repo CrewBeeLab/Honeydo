@@ -70,4 +70,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: honeydo-development-package
-          path: dist-packages/honeydo-development-*.tgz
+          path: artifacts/packages/honeydo-development-*.tgz

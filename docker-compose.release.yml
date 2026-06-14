@@ -1,3 +1,5 @@
+name: honeydo-release
+
 services:
   postgres:
     image: pgvector/pgvector:pg18
@@ -17,18 +19,22 @@ services:
 
   redis:
     image: redis:8
+    command: ["redis-server", "--appendonly", "yes"]
     ports:
       - "${HONEYDO_REDIS_PORT:-6379}:6379"
+    volumes:
+      - honeydo_release_redis:/data
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 10s
       timeout: 5s
       retries: 10
 
-  api:
+  app:
+    image: honeydo:${HONEYDO_IMAGE_TAG:-local}
     build:
       context: .
-      dockerfile: apps/api/Dockerfile
+      dockerfile: Dockerfile
     depends_on:
       postgres:
         condition: service_healthy
@@ -36,7 +42,8 @@ services:
         condition: service_healthy
     environment:
       NODE_ENV: production
-      HONEYDO_API_PORT: 4000
+      HONEYDO_APP_PORT: 3000
+      HONEYDO_WEB_DIST_DIR: /app/apps/web/dist
       DATABASE_URL: ${DATABASE_URL:-postgresql://honeydo:honeydo@postgres:5432/honeydo}
       HONEYDO_APP_TOKEN: ${HONEYDO_APP_TOKEN:-}
       HONEYDO_AGENT_TOOL_TOKEN: ${HONEYDO_AGENT_TOOL_TOKEN:-}
@@ -47,8 +54,8 @@ services:
       HONEYDO_WAGGLE_GATEWAY: ${HONEYDO_WAGGLE_GATEWAY:-sdk}
       HONEYDO_WAGGLE_CALLBACK_BASE_URL: ${HONEYDO_WAGGLE_CALLBACK_BASE_URL:-}
       HONEYDO_WAGGLE_CALLBACK_TOKEN: ${HONEYDO_WAGGLE_CALLBACK_TOKEN:-}
-      HONEYDO_AGENT_TOOL_API_BASE_URL: ${HONEYDO_AGENT_TOOL_API_BASE_URL:-http://api:4000}
-      HONEYDO_WAGGLE_PROVIDER_BASE_URL: ${HONEYDO_WAGGLE_PROVIDER_BASE_URL:-http://api:4000/waggle-provider/v1}
+      HONEYDO_AGENT_TOOL_API_BASE_URL: ${HONEYDO_AGENT_TOOL_API_BASE_URL:-http://app:3000}
+      HONEYDO_WAGGLE_PROVIDER_BASE_URL: ${HONEYDO_WAGGLE_PROVIDER_BASE_URL:-http://app:3000/waggle-provider/v1}
       HONEYDO_WAGGLE_PROVIDER_TOKEN: ${HONEYDO_WAGGLE_PROVIDER_TOKEN:-}
       HONEYDO_WAGGLE_MODEL_PROVIDER_ID: ${HONEYDO_WAGGLE_MODEL_PROVIDER_ID:-}
       HONEYDO_WAGGLE_MODEL_ID: ${HONEYDO_WAGGLE_MODEL_ID:-}
@@ -61,42 +68,15 @@ services:
       HONEYDO_WAGGLE_MODEL_MAX_OUTPUT_TOKENS: ${HONEYDO_WAGGLE_MODEL_MAX_OUTPUT_TOKENS:-8192}
       HONEYDO_WAGGLE_MODEL_KEY_TTL_SECONDS: ${HONEYDO_WAGGLE_MODEL_KEY_TTL_SECONDS:-7200}
     ports:
-      - "${HONEYDO_API_PORT:-4000}:4000"
-    command: ["sh", "-c", "npm run prisma:migrate:deploy && node --import tsx apps/api/src/main.ts"]
-    healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
-      interval: 10s
-      timeout: 5s
-      retries: 12
-
-  worker:
-    build:
-      context: .
-      dockerfile: apps/worker/Dockerfile
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-    environment:
-      NODE_ENV: production
-      DATABASE_URL: ${DATABASE_URL:-postgresql://honeydo:honeydo@postgres:5432/honeydo}
-    command: ["node", "--import", "tsx", "apps/worker/src/main.ts"]
-
-  web:
-    build:
-      context: .
-      dockerfile: apps/web/Dockerfile
-    depends_on:
-      api:
-        condition: service_healthy
-    ports:
       - "${HONEYDO_WEB_PORT:-3000}:3000"
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/ >/dev/null"]
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 10s
       timeout: 5s
       retries: 12
 
 volumes:
   honeydo_release_postgres:
+    name: honeydo_release_postgres_data
+  honeydo_release_redis:
+    name: honeydo_release_redis_data

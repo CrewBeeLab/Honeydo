@@ -84,7 +84,7 @@ Run creation shape:
     "path": "agent/packages/honeydo.todo-manager",
     "version": "0.3.0"
   },
-  "callbackUrl": "http://honeydo-api/internal/waggle-callbacks/v1/runs/run_123/events"
+  "callbackUrl": "http://honeydo/internal/waggle-callbacks/v1/runs/run_123/events"
 }
 ```
 

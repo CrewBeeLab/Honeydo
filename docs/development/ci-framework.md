@@ -35,7 +35,7 @@ npm run preview:report  # regenerate implementation report
 - Agent packages: `agent/packages/honeydo.*`.
 - DB boundary: `packages/db/prisma/schema.prisma`.
 - Local dependency preview: `docker-compose.yml` for Postgres/Redis.
-- Helm boundary: `charts/honeydo` skeleton.
+- Helm boundary: `infra/charts/honeydo` skeleton.
 
 ## Hard guards
 

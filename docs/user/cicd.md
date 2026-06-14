@@ -14,6 +14,7 @@ The goal is to keep commands simple while preserving professional release gates.
 | Install developer environment | `npm run install:development` |
 | Start development deployment | `npm run deploy:development:up` |
 | Stop development deployment | `npm run deploy:development:down` |
+| Preview development data reset | `npm run deploy:development:data-reset` |
 | Show development logs | `npm run deploy:development:logs` |
 | Build development artifact | `npm run build:development-package` or `npm run package:development` |
 | Install release environment | `npm run install:release` |
@@ -22,6 +23,7 @@ The goal is to keep commands simple while preserving professional release gates.
 | Build release Docker images | `npm run deploy:release:build` |
 | Start release deployment | `npm run deploy:release:up` |
 | Stop release deployment | `npm run deploy:release:down` |
+| Preview release data reset | `npm run deploy:release:data-reset` |
 | Show release logs | `npm run deploy:release:logs` |
 | Full local CI gate | `npm run ci:local` |
 
@@ -56,19 +58,17 @@ npm run build:development-package
 The artifact is written to:
 
 ```text
-dist-packages/honeydo-development-<version>.tgz
+artifacts/packages/honeydo-development-<version>.tgz
 ```
 
-After extracting the artifact on a target machine, use the generated manual scripts:
+After extracting the artifact on a target machine, use the npm deployment commands:
 
 ```bash
-sh ./install-development.sh
-sh ./deploy-development-config.sh
-sh ./deploy-development-up.sh
-sh ./deploy-development-restart.sh
+npm run install:development
+npm run deploy:development:config
+npm run deploy:development:up
+npm run deploy:development:restart
 ```
-
-On Windows, use the matching `.cmd` files.
 
 Development package gates:
 
@@ -90,7 +90,7 @@ npm run build:release-package
 The release package is written to:
 
 ```text
-dist-packages/honeydo-release-<version>.tgz
+artifacts/packages/honeydo-release-<version>.tgz
 ```
 
 Release package gates:
@@ -114,11 +114,11 @@ npm run deploy:release:up
 
 This uses `docker-compose.release.yml` and builds:
 
-- `honeydo-web`
-- `honeydo-api`
-- `honeydo-worker`
+- `honeydo` product application image
 - PostgreSQL/pgvector
 - Redis
+
+Use `HONEYDO_DATABASE_MODE=external` to deploy against an externally hosted database; release deployment then uses `docker-compose.release.external-db.yml` and does not create the Compose `postgres` service. In all modes, deploy/restart/down preserve named volumes by default.
 
 Stop it with:
 
@@ -126,17 +126,23 @@ Stop it with:
 npm run deploy:release:down
 ```
 
-The release package includes these generated manual scripts at its root:
+The release package uses standard npm product commands instead of generated shell wrappers:
 
 ```text
-install-release.sh / install-release.cmd
-deploy-release-config.sh / deploy-release-config.cmd
-deploy-release-build.sh / deploy-release-build.cmd
-deploy-release-up.sh / deploy-release-up.cmd
-deploy-release-restart.sh / deploy-release-restart.cmd
-deploy-release-down.sh / deploy-release-down.cmd
-HONEYDO-PACKAGE.json
+npm run setup
+npm run config
+npm run build
+npm start
+npm run restart
+npm run stop
+release-manifest.json
 HONEYDO-MANUAL.md
+```
+
+Data reset is intentionally explicit and dry-run by default:
+
+```text
+npm run data:reset
 ```
 
 Manual release deployment from a package is therefore:
@@ -145,11 +151,11 @@ Manual release deployment from a package is therefore:
 tar -xzf honeydo-release-<version>.tgz
 cd honeydo-release-<version>
 cp .env.example .env
-sh ./install-release.sh
-sh ./deploy-release-config.sh
-sh ./deploy-release-build.sh
-sh ./deploy-release-up.sh
-sh ./deploy-release-restart.sh
+npm run setup
+npm run config
+npm run build
+npm start
+npm run restart
 ```
 
 ## 4. Environment files
@@ -236,4 +242,4 @@ The release deployment is intentionally simple:
 - `/internal/*` must not be publicly exposed in production ingress.
 - Agent writes must still go through ActionPlan confirmation.
 
-For K3s/Helm production deployment, `charts/honeydo` is the chart boundary. The current chart still needs full Kubernetes templates before it can replace Docker Compose as the primary release installer.
+For K3s/Helm production deployment, `infra/charts/honeydo` is the chart boundary. The current chart still needs full Kubernetes templates before it can replace Docker Compose as the primary release installer.
