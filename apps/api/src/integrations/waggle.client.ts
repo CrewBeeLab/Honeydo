@@ -25,6 +25,7 @@ export interface WaggleRunRequest {
 export interface WaggleRunStartResult {
   runId: string;
   status: "started" | "queued";
+  projectId?: string;
   eventsUrl?: string;
 }
 

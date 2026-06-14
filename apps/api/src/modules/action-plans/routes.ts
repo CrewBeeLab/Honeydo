@@ -3,6 +3,7 @@ import type { AgentActionPlan, DedupeDecisionRecord, MessageType } from "@honeyd
 import { appendAuditEvent } from "../../domain/audit.service";
 import { confirmAndExecuteActionPlan } from "../../domain/action-plan.service";
 import { recordDedupeDecisions } from "../../domain/dedupe-feedback.service";
+import { reportProductCommitToWaggle } from "../../agent-harness/waggle/waggle-product-commit-reporter";
 import type { HoneydoProductStore } from "../../product-store/product-store";
 import { apiError } from "../../shared/errors";
 import { getWorkspaceId } from "../../shared/request-context";
@@ -30,7 +31,8 @@ export function registerActionPlanRoutes(app: FastifyInstance, productStore: Hon
       }
       const wasPending = plan.status === "pending_confirmation";
       const confirmedPlan = await confirmAndExecuteActionPlan(productStore, planId);
-      appendAuditEvent(productStore, { workspaceId: confirmedPlan.workspaceId, actorType: "agent", eventType: "action_plan_confirmed", targetType: "action_plan", targetId: confirmedPlan.id, payload: { status: confirmedPlan.status, actions: confirmedPlan.actions.map((action) => ({ type: action.type, status: action.status, targetId: action.targetId, result: action.result, error: action.error })) } });
+      const auditEvent = appendAuditEvent(productStore, { workspaceId: confirmedPlan.workspaceId, actorType: "agent", eventType: "action_plan_confirmed", targetType: "action_plan", targetId: confirmedPlan.id, payload: { status: confirmedPlan.status, actions: confirmedPlan.actions.map((action) => ({ type: action.type, status: action.status, targetId: action.targetId, result: action.result, error: action.error })) } });
+      await reportProductCommitToWaggle(productStore, confirmedPlan, { productAuditRef: auditEvent.id });
       if (wasPending && confirmedPlan.sessionId) appendChatMessage(productStore, { sessionId: confirmedPlan.sessionId, role: "agent", content: confirmedPlan.status === "executed" ? "ActionPlan executed." : "ActionPlan execution finished with failures.", messageType: "execution_result", payload: { actionPlanId: confirmedPlan.id, plan: confirmedPlan } });
       return confirmedPlan;
     } catch (error) {

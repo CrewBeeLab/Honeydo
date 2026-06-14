@@ -143,6 +143,10 @@ const projectedProposalResponse = await app.inject({
     idempotencyKey: "idem_projection_test_1",
     payload: {
       proposalId: "proposal_projection_test_1",
+      confirmationId: "confirmation_projection_test_1",
+      projectId: "project_projection_test_1",
+      runId: "waggle_run_projection_test_1",
+      actorRef: "user:dev-user",
       workspaceId: "other_workspace",
       sessionId: "other_session",
       title: "创建回调 Todo",
@@ -166,6 +170,58 @@ const duplicateProjectionResponse = await app.inject({
 });
 assert.equal(duplicateProjectionResponse.statusCode, 202);
 assert.equal(duplicateProjectionResponse.json<{ duplicate?: boolean }>().duplicate, true, "callback projection should be idempotent by event id / idempotency key");
+
+const originalFetch = globalThis.fetch;
+const waggleCommitReports: Array<{ url: string; body: Record<string, unknown>; authorization?: string }> = [];
+globalThis.fetch = async (input: string | URL | Request, init?: RequestInit) => {
+  const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+  const headers = init?.headers instanceof Headers ? Object.fromEntries(init.headers.entries()) : init?.headers && !Array.isArray(init.headers) ? init.headers as Record<string, string> : {};
+  const body = typeof init?.body === "string" ? JSON.parse(init.body) as Record<string, unknown> : {};
+  waggleCommitReports.push({ url, body, authorization: headers.Authorization ?? headers.authorization });
+  return new Response(JSON.stringify({ accepted: true }), { status: 200, headers: { "Content-Type": "application/json" } });
+};
+process.env.WAGGLE_TOKEN = "waggle-report-token";
+process.env.WAGGLE_URL = "http://waggle.test";
+const projectedPlanConfirmResponse = await app.inject({ method: "POST", url: `/api/v1/agent/action-plans/${projectedPlan?.id}/confirm` }).finally(() => {
+  delete process.env.WAGGLE_TOKEN;
+  delete process.env.WAGGLE_URL;
+  globalThis.fetch = originalFetch;
+});
+assert.equal(projectedPlanConfirmResponse.statusCode, 200);
+assert.equal(waggleCommitReports.length, 1, "confirmed Waggle proposal should report ProductCommitResult back to Waggle evidence");
+assert.match(waggleCommitReports[0].url, /confirmation_projection_test_1/);
+assert.equal(waggleCommitReports[0].authorization, "Bearer waggle-report-token");
+const commitMetadata = waggleCommitReports[0].body.metadata as { productCommit?: { proposalId?: string; confirmationId?: string; projectId?: string; runId?: string; status?: string; payloadHash?: string }; committedEffects?: unknown[] } | undefined;
+assert.equal(commitMetadata?.productCommit?.proposalId, "proposal_projection_test_1");
+assert.equal(commitMetadata?.productCommit?.confirmationId, "confirmation_projection_test_1");
+assert.equal(commitMetadata?.productCommit?.projectId, "project_projection_test_1");
+assert.equal(commitMetadata?.productCommit?.runId, "waggle_run_projection_test_1");
+assert.equal(commitMetadata?.productCommit?.status, "committed");
+assert.match(commitMetadata?.productCommit?.payloadHash ?? "", /^sha256:/);
+assert.ok(Array.from(routeStore.agentRunEvents.values()).some((event) => event.agentRunId === candidateBody.agentRunId && event.eventType === "product_commit.reported"), "Honeydo should retain local product_commit.reported evidence event");
+
+const evidenceReadyResponse = await app.inject({
+  method: "POST",
+  url: `/internal/waggle-callbacks/v1/runs/${candidateBody.agentRunId}/events`,
+  payload: {
+    eventId: "event_evidence_ready_test_1",
+    eventType: "evidence.ready",
+    idempotencyKey: "idem_evidence_ready_test_1",
+    payload: {
+      summary: "Evidence bundle ready for developer inspection.",
+      apiKey: "must-not-persist",
+      modelRequest: { credential: { apiKey: "must-not-persist-nested" } },
+      credentialFingerprint: "fp_safe_to_store",
+    },
+  },
+});
+assert.equal(evidenceReadyResponse.statusCode, 202);
+const evidenceEvent = Array.from(routeStore.agentRunEvents.values()).find((event) => event.eventType === "evidence.ready" && event.agentRunId === candidateBody.agentRunId);
+const evidencePayload = (evidenceEvent?.payload as { payload?: { apiKey?: unknown; modelRequest?: unknown; credentialFingerprint?: unknown } } | undefined)?.payload;
+assert.equal(evidencePayload?.apiKey, "[REDACTED]", "callback persistence must redact raw model/api keys");
+assert.equal(evidencePayload?.modelRequest, "[REDACTED]", "callback persistence must redact modelRequest credentials");
+assert.equal(evidencePayload?.credentialFingerprint, "fp_safe_to_store", "callback persistence should keep safe credential fingerprint evidence");
+assert.ok(Array.from(routeStore.chatMessages.values()).some((message) => message.messageType === "text" && message.payload?.redacted === true && /Evidence bundle ready/.test(message.content)), "evidence.ready should project a redacted evidence-ready message");
 
 const ambiguousUpdateResponse = await app.inject({
   method: "POST",

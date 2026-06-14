@@ -77,7 +77,7 @@ export class WaggleHarnessAdapter implements AgentHarnessPort {
           callbackUrl: buildWaggleCallbackUrl(),
           packageRef: { source: "honeydo-repo", path: `agent/packages/${input.packageRef.id}`, version: input.packageRef.version },
         });
-        const updated = { ...run, waggleRunId: remote.runId, status: remote.status === "queued" ? "queued" as const : "running" as const };
+        const updated = { ...run, waggleRunId: remote.runId, status: remote.status === "queued" ? "queued" as const : "running" as const, context: { ...run.context, waggleProjectId: remote.projectId } };
         this.agentRunRepository.updateRun(updated);
         this.agentRunRepository.appendEvent({ run: updated, eventType: "run.worker_scheduled", payload: { waggleRunId: remote.runId, status: remote.status } });
         return updated;

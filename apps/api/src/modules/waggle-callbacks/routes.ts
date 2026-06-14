@@ -16,11 +16,11 @@ export function registerWaggleCallbacksRoutes(app: FastifyInstance, productStore
 
   app.post("/runs/:runId/events", async (request, reply) => {
     const { runId } = request.params as { runId: string };
-    const event = {
+    const event = redactWaggleCallbackPayload({
       runId,
       ...(request.body as Record<string, unknown>),
       receivedAt: nowIso(),
-    };
+    });
     if (isDuplicateEvent(productStore, runId, event)) {
       reply.status(202).send({ accepted: true, duplicate: true, eventCount: receivedWaggleEvents.length });
       return;
@@ -97,6 +97,12 @@ function projectWaggleEventToProductState(productStore: HoneydoProductStore, run
       ? [{ type: "action_plan", payload: actionPlan }, { type: "confirmation_required", payload: { actionPlanId: actionPlan.id, proposalId: readString(payload, "proposalId") ?? readString(payload, "id"), exposeToolNameToUser: false } }]
       : [{ type: "confirmation_required", payload: { proposal: payload, exposeToolNameToUser: false } }];
     appendChatMessage(productStore, { sessionId: run.sessionId, role: "agent", content: `${summary} 确认前不会写入 Honeydo 业务库。`, messageType: "confirmation", payload: { cards, actionPlanId: actionPlan?.id, proposal: payload, waggleRunId: run.waggleRunId ?? run.id }, agentRunId: run.id });
+    return;
+  }
+
+  if (eventType === "evidence.ready") {
+    const summary = readString(payload, "summary") ?? "Waggle evidence bundle is ready.";
+    appendChatMessage(productStore, { sessionId: run.sessionId, role: "agent", content: summary, messageType: "text", payload: { evidence: payload, waggleRunId: run.waggleRunId ?? run.id, redacted: true }, agentRunId: run.id });
   }
 }
 
@@ -145,6 +151,7 @@ function authorizeWaggleCallbackRequest(request: FastifyRequest, reply: FastifyR
 function extractAgentActions(payload: Record<string, unknown>): AgentAction[] {
   const rawActions = Array.isArray(payload.actions) ? payload.actions : Array.isArray(payload.effects) ? payload.effects : [];
   const proposalId = readString(payload, "proposalId") ?? readString(payload, "id");
+  const waggleMetadata = extractWaggleProposalMetadata(payload);
   return rawActions.flatMap((raw, index) => {
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) return [];
     const item = raw as Record<string, unknown>;
@@ -155,9 +162,19 @@ function extractAgentActions(payload: Record<string, unknown>): AgentAction[] {
       type,
       targetId: readString(item, "targetId"),
       previewText: readString(item, "previewText") ?? readString(item, "summary") ?? `${type} #${index + 1}`,
-      payload: { ...nestedPayload, proposalId, source: "waggle_callback" },
+      payload: { ...nestedPayload, ...waggleMetadata, proposalId, source: "waggle_callback" },
     } satisfies AgentAction];
   });
+}
+
+function extractWaggleProposalMetadata(payload: Record<string, unknown>): Record<string, string> {
+  return Object.fromEntries(Object.entries({
+    confirmationId: readString(payload, "confirmationId"),
+    projectId: readString(payload, "projectId"),
+    waggleRunId: readString(payload, "runId") ?? readString(payload, "waggleRunId"),
+    actorRef: readString(payload, "actorRef"),
+    agentPackageId: readString(payload, "agentPackageId"),
+  }).filter((entry): entry is [string, string] => typeof entry[1] === "string" && entry[1].trim().length > 0));
 }
 
 function normalizeActionType(value: string | undefined): AgentActionType | undefined {
@@ -177,6 +194,23 @@ function unwrapPayload(event: Record<string, unknown>): Record<string, unknown> 
 function readString(value: Record<string, unknown> | undefined, key: string): string | undefined {
   const candidate = value?.[key];
   return typeof candidate === "string" && candidate.trim() ? candidate : undefined;
+}
+
+function redactWaggleCallbackPayload(value: unknown): Record<string, unknown> {
+  const redacted = redactValue(value);
+  return redacted && typeof redacted === "object" && !Array.isArray(redacted) ? redacted as Record<string, unknown> : {};
+}
+
+function redactValue(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map((item) => redactValue(item));
+  if (!value || typeof value !== "object") return value;
+  return Object.fromEntries(Object.entries(value as Record<string, unknown>).map(([key, entry]) => [key, shouldRedactKey(key) ? "[REDACTED]" : redactValue(entry)]));
+}
+
+function shouldRedactKey(key: string): boolean {
+  const normalized = key.toLowerCase();
+  if (normalized.includes("fingerprint") || normalized === "credentialsource") return false;
+  return /apikey|authorization|credential|secret|token|modelrequest|inline_api_key/.test(normalized);
 }
 
 function findAgentRun(productStore: HoneydoProductStore, runId: string) {

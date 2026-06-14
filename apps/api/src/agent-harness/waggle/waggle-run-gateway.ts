@@ -99,7 +99,7 @@ export class SdkWaggleRunGateway implements WaggleRunGateway {
     };
     const run = await this.client.runs.create(request);
     await this.observeResolvedSurfaces(run.runId);
-    return { runId: run.runId, status: normalizeStartStatus(run.status) };
+    return { runId: run.runId, projectId: run.projectId, status: normalizeStartStatus(run.status) };
   }
 
   async getRun(runId: string): Promise<WaggleRunGatewayStatus> {

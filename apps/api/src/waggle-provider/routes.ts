@@ -70,6 +70,7 @@ export function registerWaggleProviderRoutes(app: FastifyInstance, productStore:
     validateCapabilityResolvePayload(payload);
     const packageId = payload.run.agentPackageId;
     if (!isHoneydoAgentPackageId(packageId)) throw providerError("UNSUPPORTED_AGENT_PACKAGE", `Unsupported Honeydo AgentPackage: ${packageId}`);
+    validatePackageRequirements(payload.packageRequirements, getHoneydoProviderRequirement(packageId));
     const surface = getHoneydoProviderSurface(packageId);
     if (!surface) throw providerError("SURFACE_NOT_FOUND", `No Honeydo provider surface found for ${packageId}`);
 
@@ -163,6 +164,18 @@ function validateCapabilityResolvePayload(payload: ProviderCapabilityResolvePayl
   if (!payload.boundaryDraft.productMode || payload.boundaryDraft.confirmationOwner !== "product") {
     throw providerError("UNSUPPORTED_BOUNDARY_MODE", "Honeydo provider only supports Product-integrated Mode with product-owned confirmation");
   }
+}
+
+function validatePackageRequirements(actual: ProviderCapabilityResolvePayload["packageRequirements"], expected: ReturnType<typeof getHoneydoProviderRequirement>): void {
+  const fields: Array<keyof Pick<ProviderCapabilityResolvePayload["packageRequirements"], "requiredTools" | "optionalTools" | "requiredContexts" | "optionalContexts" | "requiredCallbacks" | "optionalCallbacks" | "requiredConfirmationBridges" | "optionalConfirmationBridges">> = ["requiredTools", "optionalTools", "requiredContexts", "optionalContexts", "requiredCallbacks", "optionalCallbacks", "requiredConfirmationBridges", "optionalConfirmationBridges"];
+  const mismatched = fields.filter((field) => !sameStringList(actual[field], expected[field]));
+  if (mismatched.length > 0 || actual.businessEffects?.mode !== expected.businessEffects?.mode || actual.businessEffects?.confirmationOwner !== expected.businessEffects?.confirmationOwner) {
+    throw providerError("PACKAGE_REQUIREMENT_MISMATCH", `packageRequirements must match Honeydo AgentPackage declaration: ${mismatched.join(", ") || "businessEffects"}`);
+  }
+}
+
+function sameStringList(left: readonly string[] | undefined, right: readonly string[] | undefined): boolean {
+  return JSON.stringify([...(left ?? [])]) === JSON.stringify([...(right ?? [])]);
 }
 
 function authorizeProviderRequest(request: FastifyRequest, reply: FastifyReply): boolean {

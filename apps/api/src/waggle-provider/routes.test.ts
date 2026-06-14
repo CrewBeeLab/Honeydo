@@ -69,6 +69,23 @@ const undeclaredResponse = await app.inject({
 });
 assert.equal(undeclaredResponse.statusCode, 400, "undeclared RunProviderRequest capability should fail closed");
 
+const mismatchedRequirementPayload = capabilityResolvePayload({
+  run: {
+    runId: "agent_run_provider_test",
+    agentPackageId: "honeydo.todo-manager",
+    actorRef: "user:dev-user",
+  },
+});
+const mismatchedRequirementResponse = await app.inject({
+  method: "POST",
+  url: "/waggle-provider/v1/capabilities/resolve",
+  payload: envelope("capabilities.resolve.mismatched_requirements", {
+    ...mismatchedRequirementPayload,
+    packageRequirements: { ...mismatchedRequirementPayload.packageRequirements, requiredTools: ["honeydo.todos.search"] },
+  }),
+});
+assert.equal(mismatchedRequirementResponse.statusCode, 400, "capabilities.resolve should fail closed when packageRequirements drift from Honeydo AgentPackage declaration");
+
 const requiredBridgeRequestResponse = await app.inject({
   method: "POST",
   url: "/waggle-provider/v1/capabilities/resolve",
