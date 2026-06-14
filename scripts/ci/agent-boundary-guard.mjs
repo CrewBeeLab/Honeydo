@@ -12,6 +12,7 @@ const agentRunRepository = await readText("apps/api/src/agent-harness/repository
 const waggleRunGateway = await readText("apps/api/src/agent-harness/waggle/waggle-run-gateway.ts");
 const agentRoutes = [
   await readText("apps/api/src/modules/agent/routes.ts"),
+  await readText("apps/api/src/modules/agent/agent-message-workflow.ts"),
   await readText("apps/api/src/modules/agent/todo-candidate-action-plan.ts"),
   await readText("apps/api/src/modules/agent/todo-write-action-plan.ts"),
 ].join("\n");

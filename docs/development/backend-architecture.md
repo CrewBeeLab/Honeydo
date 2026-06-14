@@ -275,7 +275,7 @@ The worker may use Redis/BullMQ in production. It must not host Waggle runtime l
 
 ## 11. Deployment baseline
 
-The product deployment baseline is K3s + Helm from day one. This repository owns the Honeydo chart skeleton and Caddy routing rules. Waggle is installed from its own chart/repo and referenced through values.
+The current runnable product deployment baseline is Docker Compose. This repository keeps the Honeydo chart skeleton and Caddy routing rules as the future K3s/Helm boundary. Waggle remains external and should be installed from its own chart/repo when that boundary becomes active.
 
 Honeydo workloads:
 

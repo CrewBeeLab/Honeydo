@@ -59,27 +59,29 @@ Important docs:
 
 ## Run locally
 
-**Prerequisites:** Node.js, npm and Docker Desktop / Docker Engine. See `docs/user/operations-manual.md` for Windows local development and Linux server deployment.
+**Prerequisites:** Node.js, npm and Docker Desktop / Docker Engine. See `docs/user/operations-manual.md` for the authoritative local development and Linux release runbook.
 
-Honeydo API runtime uses Prisma/PostgreSQL only. For local development, start PostgreSQL via Docker Compose and use the current Honeydo database defaults:
-
-```bash
-docker compose up -d postgres
-DATABASE_URL=postgresql://honeydo:honeydo@localhost:15432/honeydo
-npm run prisma:migrate:deploy
-npm run prisma:generate
-```
+Execution directory: repository root.
 
 ```bash
-npm install
-npm run dev:api
-npm run dev:web
-npm run dev:worker
+npm run install:development
+npm run deploy:development:config
+npm run deploy:development:up
 ```
 
-`npm run preview:up` also starts Docker Compose and runs Prisma migrations before launching the API/Web/Worker preview stack.
+Open `http://localhost:3000`. Stop the local stack when finished.
+
+Execution directory: repository root.
+
+```bash
+npm run deploy:development:down
+```
+
+`npm run preview:up` remains available as a CI-style preview helper, but the deploy commands above are the documented local operations path.
 
 ## Checks
+
+Execution directory: repository root.
 
 ```bash
 npm run lint

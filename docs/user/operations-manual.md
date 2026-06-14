@@ -1,342 +1,318 @@
 # Honeydo Operations Manual
 
-This manual explains how to build and deploy Honeydo during development and on a Linux server.
+This is the single source of truth for installing, operating, upgrading and recovering Honeydo. Other deployment documents should link here instead of repeating operational steps.
 
-Current deployment position:
+Honeydo release deployment is one product Web application container plus infrastructure dependencies. Local development uses source processes for fast iteration.
 
-- **Windows local development**: Node.js runs Web/API/Worker; Docker Compose runs PostgreSQL and Redis dependencies.
-- **Linux server release deployment**: Docker Compose runs Web/API/Worker/PostgreSQL/Redis from `docker-compose.release.yml`.
-- **Helm/K3s**: kept as a future production boundary; the chart is currently a skeleton and is not the primary installer.
+## 1. Service inventory, ports and resources
 
-## 1. Prerequisites
+| Track | Service | Purpose | Default endpoint / port | Persistent data | Minimum single-host baseline |
+| --- | --- | --- | --- | --- | --- |
+| release | `app` | Honeydo Web UI, `/api/v1/*`, `/internal/*`, `/waggle-provider/v1/*`, `/health` | `http://localhost:${HONEYDO_WEB_PORT:-3000}` | PostgreSQL/Redis | 1 CPU / 768 MiB+ |
+| release | `postgres` | PostgreSQL/pgvector data store in managed DB mode | `${HONEYDO_POSTGRES_PORT:-15432}` -> container `5432` | `honeydo_release_postgres_data` | 1 CPU / 1 GiB+ |
+| release | `redis` | Queue/cache dependency with AOF enabled | `${HONEYDO_REDIS_PORT:-6379}` -> container `6379` | `honeydo_release_redis_data` | 0.5 CPU / 256 MiB+ |
+| development | `web` | Vite UI source process | `http://localhost:3000` | none | local workstation |
+| development | `api` | Fastify API source process | `http://localhost:4000`; health `/health` | PostgreSQL/Redis | local workstation |
+| development | `worker` | async worker boundary | no public port | PostgreSQL/Redis | local workstation |
+| development | `postgres` | local dependency DB | `15432` -> container `5432` | `honeydo_development_postgres_data` | local Docker |
+| development | `redis` | local dependency cache | `6379` -> container `6379` | `honeydo_development_redis_data` | local Docker |
 
-### Windows development machine
+Public ingress should expose only the Web app and intended product API routes. Keep `/internal/*` private. Protect `/waggle-provider/v1/*` with `HONEYDO_WAGGLE_PROVIDER_TOKEN` outside local development.
 
-- Windows 10/11.
-- Node.js compatible with the repository scripts. Current local environment has been validated with Node 24; CI uses Node 22.
-- npm.
-- Docker Desktop with Linux containers enabled.
-- Git.
+## 2. Configuration and secrets
 
-### Linux server
-
-- Linux host with Docker Engine and Docker Compose plugin.
-- Node.js and npm for package install/build scripts.
-- Ability to open the required ports or place Honeydo behind a reverse proxy.
-- Optional external Waggle control plane if remote Agent runs are enabled.
-
-## 2. Environment files
-
-Copy the example file before running locally or on a server:
+Execution directory: repository root or extracted package root.
 
 ```bash
 cp .env.example .env
 ```
 
-On Windows PowerShell:
+Execution directory: repository root or extracted package root, PowerShell.
 
 ```powershell
 Copy-Item .env.example .env
 ```
 
-Do not commit `.env` or real tokens.
-
 Important variables:
 
-| Variable | Purpose | Local default |
+| Variable | Purpose | Release note |
 | --- | --- | --- |
-| `DATABASE_URL` | PostgreSQL connection string. | `postgresql://honeydo:honeydo@localhost:15432/honeydo` for local dependencies. |
-| `HONEYDO_DATABASE_MODE` | `managed` uses the Compose database service; `external` skips the Compose database and uses `DATABASE_URL`. | `managed`. |
-| `HONEYDO_APP_TOKEN` | Optional product API bearer token. | Empty for local unauthenticated development. |
-| `HONEYDO_AGENT_TOOL_TOKEN` | Internal Agent Tool API token. | Empty only for local development. |
-| `HONEYDO_DEV_TOKEN` | Developer-mode token. | Empty for local development. |
-| `WAGGLE_URL` | External Waggle control plane URL. | `http://127.0.0.1:8787`. |
-| `WAGGLE_TOKEN` | Waggle bearer token. | Empty. |
-| `HONEYDO_WAGGLE_CREATE_RUN` | Enables real remote Waggle run creation. | `false`. |
-| `HONEYDO_WAGGLE_GATEWAY` | Waggle gateway mode; `sdk` by default, `http` for fallback. | `sdk`. |
-| `HONEYDO_WAGGLE_PROVIDER_BASE_URL` | Base URL for Honeydo Provider Protocol endpoint. | `http://localhost:4000/waggle-provider/v1`. |
-| `HONEYDO_WAGGLE_PROVIDER_TOKEN` | Bearer token expected by `/waggle-provider/v1/*` in non-local deployments. | Empty locally. |
+| `HONEYDO_DATABASE_MODE` | `managed` uses Compose PostgreSQL; `external` uses an externally hosted database. | `external` uses `docker-compose.release.external-db.yml` and requires `DATABASE_URL`. |
+| `DATABASE_URL` | PostgreSQL connection string. | Managed release usually uses `postgresql://honeydo:honeydo@postgres:5432/honeydo`. |
+| `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` | Managed PostgreSQL bootstrap values. | Treat password as a secret on shared hosts. |
+| `HONEYDO_WEB_PORT` | Host port for release Web app. | Default `3000`. |
+| `HONEYDO_POSTGRES_PORT` / `HONEYDO_REDIS_PORT` | Host ports for managed dependencies. | Defaults `15432` and `6379`. |
+| `HONEYDO_APP_TOKEN` | Optional product API bearer token. | Set before exposing beyond trusted local network. |
+| `HONEYDO_AGENT_TOOL_TOKEN` | Internal Agent Tool API token. | Secret; required for trusted tool calls in non-local deployments. |
+| `HONEYDO_DEV_TOKEN` | Developer-mode token. | Secret if Developer Mode is enabled. |
+| `WAGGLE_URL` / `WAGGLE_TOKEN` | External Waggle control plane URL and bearer token. | Waggle is external; do not package Waggle secrets. |
+| `HONEYDO_WAGGLE_CREATE_RUN` | Enables real remote Waggle run creation. | Keep `false` unless callbacks/tooling are configured. |
+| `HONEYDO_WAGGLE_CALLBACK_BASE_URL` / `HONEYDO_WAGGLE_CALLBACK_TOKEN` | Callback URL/token for Waggle events into Honeydo. | Secret token; callback route is internal. |
+| `HONEYDO_WAGGLE_PROVIDER_BASE_URL` / `HONEYDO_WAGGLE_PROVIDER_TOKEN` | Provider Protocol base URL/token. | Token required outside local dev. |
+| `HONEYDO_WAGGLE_MODEL_*` | Optional run-scoped model provider settings. | Raw API keys must stay in local/server environment values only. |
 
-For model-provider variables, keep raw API keys only in local/server environment values. Do not commit them.
+Never commit or package real `.env`, `*.pem`, `*.key`, `*.p12`, `*.pfx`, database dump, backup or local database files.
 
-## 3. Windows local development deployment
+## 3. First release deployment
 
-Use this path while developing or validating the Web application locally.
+Use this flow on a Linux server after copying `artifacts/packages/honeydo-release-<version>.tgz` from a build machine.
 
-### 3.1 Install dependencies
+Execution directory: directory containing the uploaded archive.
 
-```powershell
+```bash
+tar -xzf honeydo-release-<version>.tgz
+```
+
+Execution directory: extracted release package root, for example `honeydo-release-<version>/`.
+
+```bash
+cp .env.example .env
+npm run setup
+npm run config
+npm run build
+npm start
+```
+
+`npm run setup` installs dependencies, generates Prisma client, builds source artifacts and validates Prisma. `npm start` starts the Docker Compose release stack. App startup applies `npm run prisma:migrate:deploy` inside the product image before serving traffic.
+
+## 4. Local development deployment
+
+Execution directory: repository root or extracted development package root.
+
+```bash
 npm run install:development
-```
-
-This runs `npm ci` and Prisma client generation.
-
-### 3.2 Validate Docker Compose dependency config
-
-```powershell
 npm run deploy:development:config
-```
-
-### 3.3 Start the local development stack
-
-```powershell
 npm run deploy:development:up
 ```
 
-This starts:
+Execution directory: repository root or extracted development package root.
 
-- PostgreSQL/pgvector through `docker compose` on host port `15432`.
-- Redis through `docker compose` on host port `6379`.
-- API through `npm run dev:api` on `http://localhost:4000`.
-- Web through `npm run dev:web` on `http://localhost:3000`.
-- Worker through `npm run dev:worker`.
-
-Open:
-
-```text
-http://localhost:3000
-```
-
-Health check:
-
-```powershell
-Invoke-WebRequest http://localhost:4000/health
-```
-
-### 3.4 Logs and status
-
-```powershell
+```bash
 npm run deploy:development:status
 npm run deploy:development:logs
-```
-
-Development logs are written under `runtime/development/`.
-
-### 3.5 Stop the local stack
-
-```powershell
 npm run deploy:development:down
 ```
 
-## 4. Build and package artifacts
+Development logs are written under `runtime/development/`. The stop command preserves data volumes.
 
-### 4.1 Local quality gates
+## 5. Build and publish package artifacts
+
+Execution directory: repository root.
 
 ```bash
 npm run lint
 npm run test
-npm run build
-npm run ci:local
-```
-
-### 4.2 Development package
-
-```bash
-npm run build:development-package
-```
-
-Output:
-
-```text
-artifacts/packages/honeydo-development-<version>.tgz
-```
-
-### 4.3 Release package
-
-```bash
+npm run build:source
 npm run build:release-package
 ```
 
-Output:
+Artifacts are written to `artifacts/packages/`. The release package includes only package-root user/operations documents plus runtime files needed to install and run Honeydo.
 
-```text
-artifacts/packages/honeydo-release-<version>.tgz
-```
+## 6. Upgrade and migrations
 
-Generated packages include:
+Before upgrade, keep the previous release package and create a verified database backup.
 
-- `release-manifest.json` for release packages and `HONEYDO-PACKAGE.json` for package metadata.
-- `HONEYDO-MANUAL.md`
-- Standard npm product commands for setup, build, start, stop, status and logs.
-- `QUICKSTART-CICD.md` and `QUICKSTART-DEPLOYMENT.md`.
-
-## 5. Linux server release deployment
-
-Use this path when deploying Honeydo as a server-hosted Web application.
-
-### 5.1 Upload and extract the release package
-
-Copy `artifacts/packages/honeydo-release-<version>.tgz` to the server, then:
+Execution directory: new extracted release package root.
 
 ```bash
-tar -xzf honeydo-release-<version>.tgz
-cd honeydo-release-<version>
-cp .env.example .env
-```
-
-Edit `.env` for server values. For a single-host Compose deployment, the default internal service names are usually correct:
-
-```env
-DATABASE_URL=postgresql://honeydo:honeydo@postgres:5432/honeydo
-HONEYDO_WAGGLE_CREATE_RUN=false
-HONEYDO_AGENT_TOOL_API_BASE_URL=http://app:3000
-HONEYDO_WAGGLE_PROVIDER_BASE_URL=http://app:3000/waggle-provider/v1
-```
-
-Set non-empty tokens before exposing the service beyond localhost or a trusted private network.
-
-### 5.2 Install dependencies and build app artifacts
-
-```bash
-npm run setup
-```
-
-### 5.3 Validate release Compose config
-
-```bash
+cp ../honeydo-release-previous/.env .env
 npm run config
-```
-
-### 5.4 Build the release Docker image
-
-```bash
 npm run build
-```
-
-### 5.5 Start Honeydo
-
-```bash
-npm start
-```
-
-The release Compose stack starts:
-
-- `app` on host port `${HONEYDO_WEB_PORT:-3000}`. This single product container serves the Web UI, API routes, Agent Tool routes and Provider Protocol routes.
-- `postgres` on host port `${HONEYDO_POSTGRES_PORT:-15432}`.
-- `redis` on host port `${HONEYDO_REDIS_PORT:-6379}`.
-
-Health checks gate service startup for PostgreSQL, Redis and the Honeydo app.
-
-### 5.6 Check status and logs
-
-```bash
-npm run status
-npm run logs
-```
-
-Application health endpoint:
-
-```bash
-curl -f http://127.0.0.1:${HONEYDO_WEB_PORT:-3000}/health
-```
-
-Web endpoint:
-
-```bash
-curl -f http://127.0.0.1:${HONEYDO_WEB_PORT:-3000}/
-```
-
-### 5.7 Restart Honeydo
-
-```bash
 npm run restart
 ```
 
-### 5.8 Stop Honeydo
+Migration behavior:
+
+- Release startup runs `npm run prisma:migrate:deploy` in the app container.
+- Manual migration validation can be run before restart.
+
+Execution directory: extracted release package root.
 
 ```bash
+npm run prisma:validate
+npm run prisma:migrate:deploy
+```
+
+For `HONEYDO_DATABASE_MODE=external`, confirm the external database backup and migration policy with the database owner before running migrations.
+
+## 7. Restart, stop, status and logs
+
+Execution directory: extracted release package root.
+
+```bash
+npm run restart
+npm run status
+npm run logs
 npm run stop
 ```
 
-## 6. Reverse proxy and network boundary
+These commands preserve data volumes. `npm run logs` shows the latest Docker Compose service logs.
 
-For a public server, place Honeydo behind Caddy, Nginx or another reverse proxy.
+## 8. Health, ready and doctor checks
 
-Expose only the user-facing Web/API routes that you intend to serve. Do **not** publicly expose:
+Honeydo currently exposes `/health`; Compose service health checks use that endpoint plus PostgreSQL/Redis health checks. Treat Web root `/` as the readiness smoke until a separate `/ready` endpoint exists.
 
-```text
-/internal/*
+Execution directory: extracted release package root for npm commands; any server shell for `curl`.
+
+```bash
+npm run config
+npm run status
+curl -f http://127.0.0.1:${HONEYDO_WEB_PORT:-3000}/health
+curl -f http://127.0.0.1:${HONEYDO_WEB_PORT:-3000}/
 ```
 
-If Waggle needs to reach Honeydo internal tool or callback endpoints, route those over a private network or trusted service-to-service path.
+Execution directory: repository root or development package root.
 
-Recommended single-user baseline:
+```bash
+npm run ci:doctor
+```
 
-- Public: Web UI and `/api/v1/*` if needed by the Web frontend.
-- Private/trusted only: `/internal/agent-tools/v1/*`, `/internal/waggle-callbacks/v1/*`.
-- Protected: `/waggle-provider/v1/*` with `HONEYDO_WAGGLE_PROVIDER_TOKEN` outside local development.
+Expected health response:
 
-## 7. Data and backup notes
+```json
+{"status":"ok","service":"honeydo"}
+```
 
-Compose project names and volume names are fixed so restart/redeploy does not depend on the current directory name:
+## 9. Data persistence and data-preserving commands
 
-| Track | Compose project | Persistent data volumes |
+Compose project and volume names are fixed so data does not depend on the current directory name.
+
+| Track | Compose project | Persistent volumes |
 | --- | --- | --- |
 | development | `honeydo-development` | `honeydo_development_postgres_data`, `honeydo_development_redis_data` |
 | release | `honeydo-release` | `honeydo_release_postgres_data`, `honeydo_release_redis_data` |
 
-If `HONEYDO_DATABASE_MODE=external`, Honeydo does not create or delete the Compose database volume for that track; `DATABASE_URL` points to the externally managed database.
-
-Release database data managed by Compose is stored in the Compose volume key:
-
-```text
-honeydo_release_postgres
-```
-
-The fixed Docker volume name is:
-
-```text
-honeydo_release_postgres_data
-```
-
-Before destructive maintenance, back up PostgreSQL data with standard PostgreSQL tooling, for example `pg_dump` from inside or alongside the container.
-
-Stopping the stack does not remove volumes:
+Execution directory: extracted release package root. These commands preserve data:
 
 ```bash
-npm run deploy:release:down
+npm start
+npm run restart
+npm run stop
 ```
 
-These commands preserve data by default:
+Execution directory: repository root or development package root. These commands preserve data:
 
 ```bash
 npm run deploy:development:up
 npm run deploy:development:restart
 npm run deploy:development:down
-npm run deploy:release:up
-npm run deploy:release:restart
-npm run deploy:release:down
 ```
 
-The only supported data deletion entry is `data-reset`. It is a dry-run unless `--confirm` is provided; release also requires `--backup-first`:
+When `HONEYDO_DATABASE_MODE=external`, Honeydo does not create or delete the PostgreSQL Compose volume; `DATABASE_URL` points to the externally managed database. Redis remains Compose-managed unless replaced by future configuration.
+
+## 10. Backup
+
+Create and verify a backup before upgrade, rollback, clean reinstall or any destructive operation.
+
+Execution directory: extracted release package root, managed DB mode.
 
 ```bash
-npm run deploy:development:data-reset
-npm run deploy:development:data-reset -- --confirm
-npm run deploy:release:data-reset
-npm run deploy:release:data-reset -- --confirm --backup-first
+docker compose -f docker-compose.release.yml exec postgres pg_dump -U honeydo -d honeydo > honeydo-backup.sql
 ```
 
-Do not run ad hoc `docker compose down -v`, `docker volume rm`, database drop/truncate, or filesystem data deletion commands outside this explicit data-reset flow.
+Execution directory: extracted release package root, optional Redis backup for managed Redis.
 
-## 8. Troubleshooting
+```bash
+docker compose -f docker-compose.release.yml exec redis redis-cli BGSAVE
+```
+
+For external DB mode, use the external database provider's backup tooling and retention policy instead of Compose volume commands.
+
+## 11. Restore
+
+Restore only into a target database that may be overwritten. Stop the app first unless you are following a database-owner approved online restore process.
+
+Execution directory: extracted release package root, managed DB mode.
+
+```bash
+npm run stop
+npm start
+cat honeydo-backup.sql | docker compose -f docker-compose.release.yml exec -T postgres psql -U honeydo -d honeydo
+npm run restart
+```
+
+If the backup came from an older release, run migration validation after restore.
+
+Execution directory: extracted release package root.
+
+```bash
+npm run prisma:validate
+npm run prisma:migrate:deploy
+```
+
+## 12. Dangerous deletion and clean reinstall
+
+`data-reset` is the only supported data deletion entry. It is dry-run by default.
+
+Execution directory: extracted release package root.
+
+```bash
+npm run data:reset
+```
+
+Dangerous command: the following command stops the release stack and permanently deletes Compose-managed release data volumes. Release reset refuses to run without `--backup-first`, but you must still create and verify the backup yourself.
+
+Execution directory: extracted release package root.
+
+```bash
+npm run data:reset -- --confirm --backup-first
+```
+
+Execution directory: repository root or development package root. This permanently deletes Compose-managed development data volumes.
+
+```bash
+npm run deploy:development:data-reset -- --confirm
+```
+
+Do not run ad hoc `docker compose down -v`, `docker volume rm`, database drop/truncate, or filesystem deletion commands outside the explicit reset flow.
+
+Clean reinstall after intentional data deletion:
+
+Execution directory: extracted release package root.
+
+```bash
+npm run setup
+npm run config
+npm run build
+npm start
+```
+
+## 13. Rollback
+
+Rollback requires the previous package and a backup compatible with that package.
+
+Execution directory: failed release package root.
+
+```bash
+npm run stop
+```
+
+Execution directory: previous known-good release package root.
+
+```bash
+cp ../honeydo-release-failed/.env .env
+npm run config
+npm run build
+npm start
+```
+
+If the failed release applied migrations incompatible with the previous version, restore the pre-upgrade database backup before starting the previous package.
+
+## 14. Troubleshooting
 
 ### Docker daemon unavailable
 
-Symptom:
+Fix: start Docker Desktop/Engine, ensure Linux containers are enabled on Windows, and ensure the current user can run Docker commands.
 
-```text
-failed to connect to the docker API ...
+Execution directory: repository root or extracted package root.
+
+```bash
+npm run config
 ```
-
-Fix:
-
-- Windows: start Docker Desktop and ensure Linux containers are enabled.
-- Linux: start Docker Engine and ensure the current user can run Docker commands.
 
 ### Ports already in use
 
-Change host ports in `.env`:
+Edit `.env` and choose free host ports:
 
 ```env
 HONEYDO_WEB_PORT=3001
@@ -344,49 +320,52 @@ HONEYDO_POSTGRES_PORT=15433
 HONEYDO_REDIS_PORT=6380
 ```
 
-Then rerun config validation and start commands.
+Execution directory: extracted release package root.
+
+```bash
+npm run config
+npm run restart
+```
 
 ### API cannot connect to PostgreSQL
 
-For release Compose, `DATABASE_URL` should usually point to the Compose service name `postgres`, not `localhost`:
+Managed release mode usually needs:
 
 ```env
 DATABASE_URL=postgresql://honeydo:honeydo@postgres:5432/honeydo
 ```
 
-For Windows local development outside release Compose, use the host port:
+Local development usually needs:
 
 ```env
 DATABASE_URL=postgresql://honeydo:honeydo@localhost:15432/honeydo
 ```
 
-### Remote Waggle runs do not start
-
-Check:
-
-- `HONEYDO_WAGGLE_CREATE_RUN=true` only when remote run creation is intended.
-- `WAGGLE_URL` and `WAGGLE_TOKEN` are correct.
-- `HONEYDO_WAGGLE_CALLBACK_BASE_URL` is reachable by Waggle when callbacks are required.
-
-## 9. Verification checklist
-
-Before declaring a deployment ready:
+Execution directory: extracted release package root.
 
 ```bash
-npm run deploy:release:config
-npm run deploy:release:build
-npm run deploy:release:up
-npm run deploy:release:status
-curl -f http://127.0.0.1:${HONEYDO_WEB_PORT:-3000}/health
-curl -f http://127.0.0.1:${HONEYDO_WEB_PORT:-3000}/
-npm run deploy:release:down
+npm run logs
 ```
 
-For local development, use:
+### Remote Waggle runs do not start
 
-```powershell
-npm run deploy:development:config
-npm run deploy:development:up
-Invoke-WebRequest http://localhost:4000/health
-npm run deploy:development:down
+Check `HONEYDO_WAGGLE_CREATE_RUN`, `WAGGLE_URL`, `WAGGLE_TOKEN`, callback base URL and callback token. Keep remote run creation disabled unless the external control plane can reach the configured callback URL.
+
+Execution directory: extracted release package root.
+
+```bash
+npm run logs
 ```
+
+## 15. Release package document policy
+
+Release packages must not include source `docs/**`, development, product, architecture, project-view or internal-only documents. The package root may include only generated user/operations files:
+
+- `README.md`
+- `HONEYDO-MANUAL.md`
+- `QUICKSTART-DEPLOYMENT.md`
+- `QUICKSTART-CICD.md`
+- `HONEYDO-PACKAGE.json`
+- `release-manifest.json`
+- `PACKAGE-INSPECT.json`
+- `CHECKSUMS.sha256`

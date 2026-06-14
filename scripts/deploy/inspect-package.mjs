@@ -31,7 +31,9 @@ async function inspectPackage(root, packageMode) {
     if (/\.(db|sqlite|sqlite3|mv\.db)$/i.test(file)) findings.push({ path: file, rule: "local-database-file" });
     if (/\.(bak|backup|dump)$/i.test(file)) findings.push({ path: file, rule: "backup-file" });
     if (/\.sql(\.gz)?$/i.test(file) && !file.startsWith("packages/db/prisma/migrations/")) findings.push({ path: file, rule: "database-dump-file" });
-    if (packageMode === "release" && /^(docs\/(development|product|project-view)|tests\/|scripts\/ci\/|scripts\/e2e\/)/.test(file)) findings.push({ path: file, rule: "release-denied-internal-or-development-path" });
+    if (packageMode === "release" && /^docs\//.test(file)) findings.push({ path: file, rule: "release-denied-source-docs" });
+    if (packageMode === "release" && /^(tests\/|scripts\/ci\/|scripts\/e2e\/)/.test(file)) findings.push({ path: file, rule: "release-denied-internal-or-development-path" });
+    if (packageMode === "release" && /(development|product|architecture|internal|project-view).*\.md$/i.test(file) && !["README.md", "QUICKSTART-CICD.md", "QUICKSTART-DEPLOYMENT.md", "HONEYDO-MANUAL.md"].includes(file)) findings.push({ path: file, rule: "release-denied-internal-development-product-or-architecture-document" });
     if (packageMode === "release" && file.endsWith(".md") && !["README.md", "QUICKSTART-CICD.md", "QUICKSTART-DEPLOYMENT.md", "HONEYDO-MANUAL.md"].includes(file)) findings.push({ path: file, rule: "release-denied-document" });
     if (await containsPrivateKey(join(root, file))) findings.push({ path: file, rule: "private-key-content" });
   }

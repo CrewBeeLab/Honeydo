@@ -10,7 +10,7 @@
 
 当前实现是 `React/Vite Web + Fastify API + Prisma/PostgreSQL-backed ProductStore + ActionPlan 门禁 + Internal Agent Tool API scaffold + @crewbeelab/waggle-sdk-first RunGateway + Waggle callback scaffold + Worker scaffold`。
 
-V0.3 目标是 `React/Vite Web + Fastify API + PostgreSQL Repository + 持久化 ActionPlan/Chat/AgentRun/Audit + Waggle 真实 Agent 主链 + Honeydo ProductIntegration + 多 CAP v0.2 AgentPackage + Internal Agent Tool API 唯一能力边界 + Redis/BullMQ Worker + pgvector 语义查重 + K3s/Helm 私有化部署`。
+V0.3 目标是 `React/Vite Web + Fastify API + PostgreSQL Repository + 持久化 ActionPlan/Chat/AgentRun/Audit + Waggle 真实 Agent 主链 + Honeydo ProductIntegration + 多 CAP v0.2 AgentPackage + Internal Agent Tool API 唯一能力边界 + Redis/BullMQ Worker + pgvector 语义查重 + Docker Compose 当前发布基线，并保留 K3s/Helm 私有化部署边界`。
 
 一句话架构：**Honeydo Backend 是业务系统与数据主权边界；Waggle 是独立 Agent Harness 控制平面；Honeydo 通过 ProductIntegration 暴露受控 Product Tool Provider，并以多个单能力 AgentPackage 运行在 Waggle 上；Agent 只能通过 Honeydo Internal Agent Tool API 创建待确认 ActionPlan，最终写库永远由 Honeydo Backend 的确定性 Executor 完成。**
 
@@ -44,7 +44,7 @@ V0.3 目标：
 6. 将 Internal Agent Tool API 固化为 Agent 唯一业务能力接口。
 7. 将 Worker 升级为 Redis/BullMQ 消费者。
 8. 将 Developer Mode trace/tool/package 状态隐藏于普通导航之外。
-9. 将 K3s + Helm 固定为正式私有化部署基线。
+9. 将 Docker Compose 固定为当前可运行发布基线，并把 K3s + Helm 保留为后续正式私有化部署边界。
 
 非目标：Waggle 不成为 Honeydo 业务后端；Waggle 不托管 Web；Agent 不直连 DB、不调用前端 CRUD API；普通用户不暴露 Harness/Package/Tool Registry；不新增独立 Candidates/Reviews 页面；Council 不自动创建或修改 Todo；不拆复杂微服务，API 保持单后端应用，Worker 独立进程。
 
@@ -67,12 +67,12 @@ V0.3 目标：
 | 实时流 | SSE | Agent/Council 消息流和执行状态 |
 | 认证 | HttpOnly session cookie + CSRF + OIDC adapter | 本地账户 + 企业 OIDC |
 | Service Auth | mTLS 可选 + HMAC/JWT service token + RunPermissionBoundary | Waggle → Honeydo 双层鉴权 |
-| 部署 | K3s + Helm | 单节点到多节点同一套 Chart |
+| 部署 | Docker Compose 当前基线；K3s + Helm 未来边界 | 当前 release 包以 Compose 交付；后续私有化部署继续收敛到 Chart |
 | 反向代理 | Caddy | HTTPS、反代、内部路由封锁 |
 | 可观测性 | OpenTelemetry + structured logs + audit logs | Trace API、Agent run、tool call、ActionPlan、DB 写入 |
 | 测试 | Node test / Vitest + Testcontainers | Domain、Repository、API、tool、worker、integration |
 
-Fastify 延续当前实现且避免 NestJS 重框架抽象；Prisma 延续 `packages/db/prisma/schema.prisma` 边界；PostgreSQL + pgvector 避免独立向量库扩大部署面；K3s + Helm 是正式部署基线，Compose 仅可作为本地开发辅助。
+Fastify 延续当前实现且避免 NestJS 重框架抽象；Prisma 延续 `packages/db/prisma/schema.prisma` 边界；PostgreSQL + pgvector 避免独立向量库扩大部署面；当前可运行发布基线是 Docker Compose，K3s + Helm 保留为后续私有化部署边界。
 
 ## 4. 总体架构与组件职责
 
@@ -163,7 +163,7 @@ Worker 队列：`embedding.generate`、`dedupe.batch_check`、`doc.summarize`、
 
 OpenTelemetry spans：`http.request`、`honeydo.domain.todo.create`、`honeydo.domain.action_plan.confirm`、`honeydo.repository.query`、`honeydo.agent_run.create`、`waggle.run.create`、`waggle.callback.receive`、`agent_tool.call`、`dedupe.check`、`worker.job`。日志必须结构化，不记录 secret/token/session cookie/完整 prompt 密钥。
 
-正式部署：K3s + Helm + Caddy；workloads 包含单一 honeydo app、waggle-control-plane、waggle-runner Job template、postgres、redis、minio、caddy、otel-collector、migration-job、seed-job。Ingress 必须阻断 `/internal/*`。
+当前正式可运行发布：Docker Compose 单一 honeydo app + postgres + redis；K3s + Helm + Caddy 是后续私有化部署边界。未来 workloads 可包含单一 honeydo app、可选 postgres/redis/minio/caddy/otel-collector、migration-job、seed-job；Ingress 必须阻断 `/internal/*`。
 
 ## 15. CI/CD 与质量门禁
 

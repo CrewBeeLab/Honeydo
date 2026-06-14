@@ -5,15 +5,15 @@ Use these documents when installing, operating or using Honeydo.
 ## Manuals
 
 - [User Manual](./user-manual.md): product concepts, navigation and day-to-day workflows.
-- [Operations Manual](./operations-manual.md): build, packaging and deployment on Windows local development machines and Linux servers.
+- [Operations Manual](./operations-manual.md): the single authoritative runbook for deployment and operations.
 
-## Build and deployment references
+## References
 
-- [CI/CD and Packaging Guide](./cicd.md): command map, package artifacts, release checks and GitHub Actions.
-- [Deployment Baseline](./deployment.md): current deployment topology, security boundaries and runnable scripts.
+- [CI/CD and Packaging Guide](./cicd.md): repository/package command map and release package policy.
+- [Deployment Baseline](./deployment.md): topology, service boundaries and stable identifiers.
 
-## Recommended reading order
+## Reading order
 
-1. Read the [User Manual](./user-manual.md) to understand Todos, Agent, Council and Docs.
-2. Read the [Operations Manual](./operations-manual.md) for the deployment path you need.
-3. Use [CI/CD and Packaging Guide](./cicd.md) as the command reference.
+1. Read the [User Manual](./user-manual.md) for Todos, Agent, Council and Docs.
+2. Read the [Operations Manual](./operations-manual.md) before running any deployment, backup, restore, reset or rollback command.
+3. Use [CI/CD and Packaging Guide](./cicd.md) only as a command index.

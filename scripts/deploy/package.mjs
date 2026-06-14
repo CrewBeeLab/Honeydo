@@ -110,11 +110,13 @@ async function writeQuickstarts(stagingPath, packageMode) {
 
   const quickstartCicd = `# ${track.title}: CI/CD and Packaging
 
-This package contains the full CI/CD and packaging guide at [docs/user/cicd.md](./docs/user/cicd.md).
+This package contains the package-local CI/CD command summary in this quickstart. The full source-tree CI/CD guide is not included in release packages.
 
 Useful package metadata is available in [HONEYDO-PACKAGE.json](./HONEYDO-PACKAGE.json).
 
 Common commands:
+
+Execution directory: package root.
 
 \`\`\`bash
 ${track.install}
@@ -138,6 +140,8 @@ Deployment baseline details are documented in [release-manifest.json](./release-
 
 Manual ${packageMode} flow:
 
+Execution directory: package root.
+
 \`\`\`bash
 cp .env.example .env
 ${track.install}
@@ -148,11 +152,15 @@ ${track.build ? `${track.build}
 
 Restart Honeydo with:
 
+Execution directory: package root.
+
 \`\`\`bash
 ${track.restart}
 \`\`\`
 
 Stop Honeydo with:
+
+Execution directory: package root.
 
 \`\`\`bash
 ${track.stop}
@@ -223,6 +231,13 @@ async function writeReleasePackageJson(stagingPath, rootPackage) {
 async function writePackageManual(stagingPath, packageMode, packageVersion) {
   const track = getPackageTrack(packageMode);
   const isRelease = packageMode === "release";
+  const packageRootLabel = isRelease ? "extracted release package root" : "repository or extracted development package root";
+  const healthUrl = isRelease ? "http://127.0.0.1:${HONEYDO_WEB_PORT:-3000}/health" : "http://localhost:4000/health";
+  const readyUrl = isRelease ? "http://127.0.0.1:${HONEYDO_WEB_PORT:-3000}/" : "http://localhost:3000/";
+  const statusCommand = isRelease ? "npm run status" : "npm run deploy:development:status";
+  const logsCommand = isRelease ? "npm run logs" : "npm run deploy:development:logs";
+  const doctorDirectoryLabel = isRelease ? packageRootLabel : "repository or development package root";
+  const doctorCommands = isRelease ? "npm run config\nnpm run package:inspect -- . release" : "npm run ci:doctor";
   const serviceTable = isRelease
     ? `| Service | Purpose | Default port / endpoint |
 | --- | --- | --- |
@@ -250,22 +265,46 @@ DATABASE_URL=postgresql://honeydo:honeydo@postgres:5432/honeydo
     : `
 Development defaults use \`DATABASE_URL=postgresql://honeydo:honeydo@localhost:15432/honeydo\`. Copy \`.env.example\` to \`.env\` before local customization.
 `;
-  const content = `# ${track.title}: Manual
+  const content = `# ${track.title}: User and Operations Manual
 
 Package version: \`${packageVersion}\`
 Package mode: \`${packageMode}\`
 
 Honeydo is a single-user Agent Todo management Web application. It provides four ordinary user areas: **Todos / Agent / Council / Docs**.
 
-## 1. Configuration
+This package manual is the release/package-local user and operations guide. Every command block states its execution directory.
+
+## 1. User workflow summary
+
+- **Todos**: create, search, update and link action items.
+- **Agent**: turn rough input into candidate Todos and confirmed ActionPlans. Agent writes require user confirmation.
+- **Council**: advisory chat and decision-note drafting; it does not directly modify Todos.
+- **Docs**: Markdown notes, summaries and decision records linked to Todos.
+- **Settings**: secondary configuration entry for priorities, types, Agent behavior and Council skills.
+
+## 2. Services, ports and resource baseline
+
+${serviceTable}
+
+| Service | Minimum single-host baseline |
+| --- | --- |
+| app/API/Web | 1 CPU / 768 MiB+ |
+| postgres | 1 CPU / 1 GiB+ |
+| redis | 0.5 CPU / 256 MiB+ |
+
+## 3. Configuration and secrets
 
 Copy the example environment file before installation or deployment:
+
+Execution directory: ${packageRootLabel}.
 
 \`\`\`bash
 cp .env.example .env
 \`\`\`
 
 On Windows:
+
+Execution directory: ${packageRootLabel}, PowerShell.
 
 \`\`\`powershell
 Copy-Item .env.example .env
@@ -284,143 +323,11 @@ Important configuration variables:
 | \`HONEYDO_WAGGLE_PROVIDER_BASE_URL\` | Honeydo Waggle Provider Protocol endpoint base URL. |
 | \`HONEYDO_WAGGLE_PROVIDER_TOKEN\` | Provider endpoint bearer token for non-local deployments. |
 ${releaseConfig}
-Do not commit real \`.env\` files or tokens.
+Do not commit or package real \`.env\` files, tokens, private keys, database dumps or local database files.
 
-## 2. Services and ports
+## 4. First deployment
 
-${serviceTable}
-
-## 3. Install
-
-Linux/macOS shell:
-
-\`\`\`bash
-${track.install}
-\`\`\`
-
-Windows command prompt:
-
-\`\`\`cmd
-${track.installCmd}
-\`\`\`
-
-## 4. Validate configuration
-
-\`\`\`bash
-${track.validate}
-\`\`\`
-
-${track.build ? `## 5. Build release images
-
-\`\`\`bash
-${track.build}
-\`\`\`
-
-## 6. Start` : "## 5. Start"}
-
-\`\`\`bash
-${track.start}
-\`\`\`
-
-Windows command prompt:
-
-\`\`\`cmd
-${track.startCmd}
-\`\`\`
-
-## ${track.build ? "7" : "6"}. Restart
-
-\`\`\`bash
-${track.restart}
-\`\`\`
-
-Windows command prompt:
-
-\`\`\`cmd
-${track.restartCmd}
-\`\`\`
-
-## ${track.build ? "8" : "7"}. Stop
-
-\`\`\`bash
-${track.stop}
-\`\`\`
-
-Windows command prompt:
-
-\`\`\`cmd
-${track.stopCmd}
-\`\`\`
-
-## ${track.build ? "9" : "8"}. Data reset
-
-Normal deploy, restart and stop commands preserve data volumes. Data deletion is only available through the explicit data-reset command, which is dry-run by default:
-
-\`\`\`bash
-${track.dataReset}
-\`\`\`
-
-To actually delete Compose-managed data volumes, pass confirmation flags. Release reset also requires \`--backup-first\`:
-
-\`\`\`bash
-${track.dataResetConfirm}
-\`\`\`
-
-## ${track.build ? "10" : "9"}. Access Honeydo
-
-Open the Web UI:
-
-\`\`\`text
-http://localhost:3000
-\`\`\`
-
-Check API health:
-
-\`\`\`text
-http://localhost:4000/health
-\`\`\`
-
-Expected health response:
-
-\`\`\`json
-{"status":"ok","service":"honeydo"}
-\`\`\`
-
-## ${track.build ? "11" : "10"}. Simple user guide
-
-- **Todos**: create, search, update and link action items.
-- **Agent**: turn rough input into candidate Todos and confirmed ActionPlans. Agent writes require user confirmation.
-- **Council**: advisory chat and decision-note drafting; it does not directly modify Todos.
-- **Docs**: Markdown notes, summaries and decision records linked to Todos.
-- **Settings**: secondary configuration entry for priorities, types, Agent behavior and Council skills.
-
-Package user and operations documentation is included in this manual, the quickstarts, \`release-manifest.json\`, \`CHECKSUMS.sha256\`, and \`PACKAGE-INSPECT.json\`.
-
-## ${track.build ? "12" : "11"}. Operations command reference
-
-Unless stated otherwise, run package commands from the extracted package root: \`${packageName}/\`.
-
-### Services, ports and resources
-
-| Service | Port | Data | Minimum single-host baseline |
-| --- | --- | --- | --- |
-| app | \`${isRelease ? "${HONEYDO_WEB_PORT:-3000}" : "3000/4000 during source dev"}\` | PostgreSQL/Redis | 1 CPU / 768MiB+ |
-| postgres | \`${isRelease ? "${HONEYDO_POSTGRES_PORT:-15432}" : "15432"}\` | Docker volume or external DB | 1 CPU / 1GiB+ |
-| redis | \`${isRelease ? "${HONEYDO_REDIS_PORT:-6379}" : "6379"}\` | Docker volume with AOF | 0.5 CPU / 256MiB+ |
-
-### Configuration and secrets
-
-Execution directory: package root.
-
-\`\`\`bash
-cp .env.example .env
-\`\`\`
-
-Put real secrets only in local/server environment values. Do not commit or package real \`.env\`, \`*.pem\`, or \`*.key\` files. Required secret-like values include app/API tokens, Waggle tokens, provider tokens and any model provider key references.
-
-### First deployment
-
-Execution directory: package root.
+Execution directory: ${packageRootLabel}.
 
 \`\`\`bash
 ${track.install}
@@ -429,19 +336,24 @@ ${track.build ? `${track.build}
 ` : ""}${track.start}
 \`\`\`
 
-### Local development deployment
+${isRelease ? "Release startup runs `npm run prisma:migrate:deploy` in the app container before serving traffic." : "Development startup runs source Web/API/Worker processes plus dependency containers."}
+
+## 5. Local development deployment
 
 Execution directory: repository or development package root.
 
 \`\`\`bash
+npm run install:development
 npm run deploy:development:config
 npm run deploy:development:up
 npm run deploy:development:down
 \`\`\`
 
-### Upgrade
+## 6. Upgrade and migration
 
-Execution directory: new extracted release package root. Copy the previous \`.env\` into the new package first, then run:
+Copy the previous \`.env\` into the new extracted package, then validate, build and restart.
+
+Execution directory: new extracted release package root.
 
 \`\`\`bash
 ${track.validate}
@@ -449,32 +361,58 @@ ${track.build ? `${track.build}
 ` : ""}${track.restart}
 \`\`\`
 
-The API container runs \`npm run prisma:migrate:deploy\` during release startup, so database migrations are applied as part of deployment.
+Manual migration validation can be run before restart.
 
-### Restart, stop and logs
+Execution directory: ${packageRootLabel}.
 
-Execution directory: package root.
+\`\`\`bash
+npm run prisma:validate
+npm run prisma:migrate:deploy
+\`\`\`
+
+## 7. Restart, stop, status and logs
+
+Execution directory: ${packageRootLabel}.
 
 \`\`\`bash
 ${track.restart}
 ${track.stop}
-${isRelease ? "npm run deploy:release:status\nnpm run deploy:release:logs" : "npm run deploy:development:status\nnpm run deploy:development:logs"}
+${statusCommand}
+${logsCommand}
 \`\`\`
 
-### Health, ready and doctor
+## 8. Health, ready and doctor checks
 
-Execution directory: package root for npm commands; any host shell for curl.
+Honeydo currently exposes \`/health\`; use the Web root \`/\` as a readiness smoke until a separate \`/ready\` endpoint exists.
+
+Execution directory: ${packageRootLabel} for npm commands; any host shell for curl.
 
 \`\`\`bash
 ${track.validate}
-${isRelease ? "npm run deploy:release:status" : "npm run deploy:development:status"}
-curl -f http://127.0.0.1:${isRelease ? "${HONEYDO_WEB_PORT:-3000}" : "4000"}/health
-curl -f http://127.0.0.1:${isRelease ? "${HONEYDO_WEB_PORT:-3000}" : "3000"}/
+${statusCommand}
+curl -f ${healthUrl}
+curl -f ${readyUrl}
 \`\`\`
 
-### Data persistence and data-preserving commands
+Doctor check:
 
-Execution directory: package root. These commands preserve Docker volumes by default:
+Execution directory: ${doctorDirectoryLabel}.
+
+\`\`\`bash
+${doctorCommands}
+\`\`\`
+
+Expected health response:
+
+\`\`\`json
+{"status":"ok","service":"honeydo"}
+\`\`\`
+
+## 9. Data persistence and data-preserving commands
+
+Normal start, restart and stop commands preserve data volumes.
+
+Execution directory: ${packageRootLabel}.
 
 \`\`\`bash
 ${track.start}
@@ -484,63 +422,107 @@ ${track.stop}
 
 Release managed-mode volumes are stable: \`honeydo_release_postgres_data\` and \`honeydo_release_redis_data\`. External DB mode does not create or delete the PostgreSQL volume.
 
-### Dangerous data deletion
+## 10. Backup
 
-Execution directory: package root. The first command is dry-run. The confirmed command permanently deletes Compose-managed data volumes after the stack is stopped.
+Create and verify a backup before upgrade, rollback, clean reinstall or any destructive operation.
 
-\`\`\`bash
-${track.dataReset}
-${track.dataResetConfirm}
-\`\`\`
-
-Do not run ad hoc \`docker compose down -v\`, \`docker volume rm\`, database drop/truncate, or filesystem deletion commands outside this explicit flow.
-
-### Backup and restore
-
-Execution directory: package root. Create and verify a backup before destructive maintenance:
+Execution directory: extracted release package root, managed DB mode.
 
 \`\`\`bash
 docker compose -f docker-compose.release.yml exec postgres pg_dump -U honeydo -d honeydo > honeydo-backup.sql
 \`\`\`
 
-Restore into a stopped/new release stack only after confirming the target database may be overwritten:
+For \`HONEYDO_DATABASE_MODE=external\`, use the external database provider's backup tooling instead of Compose volume commands.
+
+## 11. Restore
+
+Restore only into a target database that may be overwritten.
+
+Execution directory: extracted release package root, managed DB mode.
 
 \`\`\`bash
+npm run stop
+npm start
 cat honeydo-backup.sql | docker compose -f docker-compose.release.yml exec -T postgres psql -U honeydo -d honeydo
+npm run restart
 \`\`\`
 
-For \`HONEYDO_DATABASE_MODE=external\`, use the external database provider's backup and restore tooling instead of Compose volume commands.
+## 12. Dangerous data deletion and clean reinstall
 
-### Clean reinstall
+The first command is dry-run only.
 
-Execution directory: package root. This deletes Compose-managed data and should only be used for intentional rebuilds:
+Execution directory: ${packageRootLabel}.
+
+\`\`\`bash
+${track.dataReset}
+\`\`\`
+
+Dangerous command: the following command permanently deletes Compose-managed data volumes after stopping the stack. Release reset also requires \`--backup-first\`, but you must create and verify the backup yourself.
+
+Execution directory: ${packageRootLabel}.
 
 \`\`\`bash
 ${track.dataResetConfirm}
+\`\`\`
+
+Clean reinstall after intentional deletion:
+
+Execution directory: ${packageRootLabel}.
+
+\`\`\`bash
 ${track.install}
 ${track.validate}
 ${track.build ? `${track.build}
 ` : ""}${track.start}
 \`\`\`
 
-### Rollback
+Do not run ad hoc \`docker compose down -v\`, \`docker volume rm\`, database drop/truncate, or filesystem deletion commands outside this explicit flow.
 
-Execution directory: previous known-good release package root. Keep the previous package and backup before upgrade. If rollback is required:
+## 13. Rollback
+
+Keep the previous package and backup before upgrade. If rollback is required, stop the failed release and start the previous known-good package.
+
+Execution directory: failed release package root.
 
 \`\`\`bash
-${track.stop}
-# restore database backup if the failed release applied incompatible migrations
+npm run stop
+\`\`\`
+
+Execution directory: previous known-good release package root.
+
+\`\`\`bash
 ${track.validate}
 ${track.build ? `${track.build}
 ` : ""}${track.start}
 \`\`\`
 
-### Troubleshooting
+If the failed release applied incompatible migrations, restore the pre-upgrade database backup before starting the previous package.
 
-- Docker unavailable: start Docker Engine/Desktop and rerun \`${track.validate}\`.
+## 14. Troubleshooting
+
+- Docker unavailable: start Docker Engine/Desktop and rerun config validation.
 - Port conflict: change \`HONEYDO_WEB_PORT\`, \`HONEYDO_POSTGRES_PORT\`, or \`HONEYDO_REDIS_PORT\` in \`.env\`.
 - API cannot reach DB: in Compose managed mode, \`DATABASE_URL\` should usually use host \`postgres\`; in external mode it must point to the external DB.
 - Remote Waggle disabled: keep \`HONEYDO_WAGGLE_CREATE_RUN=false\` unless the control plane and callback URL are configured.
+
+Execution directory: ${packageRootLabel}.
+
+\`\`\`bash
+${logsCommand}
+\`\`\`
+
+## 15. Release package document policy
+
+Release packages must not include source \`docs/**\`, development, product, architecture, project-view or internal-only documents. Package documentation is limited to:
+
+- \`README.md\`
+- \`HONEYDO-MANUAL.md\`
+- \`QUICKSTART-DEPLOYMENT.md\`
+- \`QUICKSTART-CICD.md\`
+- \`HONEYDO-PACKAGE.json\`
+- \`release-manifest.json\`
+- \`PACKAGE-INSPECT.json\`
+- \`CHECKSUMS.sha256\`
 `;
   await writeFile(join(stagingPath, "HONEYDO-MANUAL.md"), content, "utf8");
 }
@@ -644,8 +626,8 @@ async function writeReleaseManifest(stagingPath, metadata) {
     },
     documents: [...new Set([...documentList, "release-manifest.json", "PACKAGE-INSPECT.json", "CHECKSUMS.sha256"])].sort(),
     packagePolicy: {
-      allowlist: ["Dockerfile", "apps/**", "packages/**", "agent/**", "scripts/deploy/**", "docker-compose.release*.yml", "package*.json", "tsconfig.json", "prisma.config.ts", ".env.example", ".dockerignore", "*.md", "*.json", "*.sha256"],
-      denylist: ["docs/development/**", "docs/product/**", "docs/project-view/**", "tests/**", "scripts/ci/**", "scripts/e2e/**", "*.pem", "*.key", ".env", "*.db", "*.sqlite", "*.bak", "*.backup", "*.dump"],
+      allowlist: ["Dockerfile", "apps/**", "packages/**", "agent/**", "scripts/deploy/**", "docker-compose.release*.yml", "package*.json", "tsconfig.json", "prisma.config.ts", ".env.example", ".dockerignore", "README.md", "HONEYDO-MANUAL.md", "QUICKSTART-*.md", "HONEYDO-PACKAGE.json", "release-manifest.json", "PACKAGE-INSPECT.json", "CHECKSUMS.sha256"],
+      denylist: ["docs/**", "**/*development*.md", "**/*product*.md", "**/*architecture*.md", "**/*internal*.md", "tests/**", "scripts/ci/**", "scripts/e2e/**", ".env", ".env.*", "*.pem", "*.key", "*.p12", "*.pfx", "*.db", "*.sqlite", "*.sqlite3", "*.bak", "*.backup", "*.dump", "*.sql", "*.sql.gz"],
     },
   };
   await writeFile(join(stagingPath, "release-manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`, "utf8");
@@ -680,7 +662,9 @@ async function inspectPackage(stagingPath, packageMode) {
     if (/\.(db|sqlite|sqlite3|mv\.db)$/i.test(normalized)) findings.push({ path: normalized, rule: "local-database-file" });
     if (/\.(bak|backup|dump)$/i.test(normalized)) findings.push({ path: normalized, rule: "backup-file" });
     if (/\.sql(\.gz)?$/i.test(normalized) && !normalized.startsWith("packages/db/prisma/migrations/")) findings.push({ path: normalized, rule: "database-dump-file" });
-    if (packageMode === "release" && /^(docs\/(development|product|project-view)|tests\/|scripts\/ci\/|scripts\/e2e\/)/.test(normalized)) findings.push({ path: normalized, rule: "release-denied-internal-or-development-path" });
+    if (packageMode === "release" && /^docs\//.test(normalized)) findings.push({ path: normalized, rule: "release-denied-source-docs" });
+    if (packageMode === "release" && /^(tests\/|scripts\/ci\/|scripts\/e2e\/)/.test(normalized)) findings.push({ path: normalized, rule: "release-denied-internal-or-development-path" });
+    if (packageMode === "release" && /(development|product|architecture|internal|project-view).*\.md$/i.test(normalized) && !isAllowedReleaseDocument(normalized)) findings.push({ path: normalized, rule: "release-denied-internal-development-product-or-architecture-document" });
     if (packageMode === "release" && normalized.endsWith(".md") && !isAllowedReleaseDocument(normalized)) findings.push({ path: normalized, rule: "release-denied-document" });
     if (await fileContainsPrivateKey(join(stagingPath, file))) findings.push({ path: normalized, rule: "private-key-content" });
   }

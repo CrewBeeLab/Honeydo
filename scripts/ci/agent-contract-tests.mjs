@@ -4,7 +4,10 @@ const issues = [];
 const productIntegration = await readText("agent/product-integrations/honeydo/product-integration.yaml");
 const providerBundle = await readText("agent/product-integrations/honeydo/provider.bundle.yaml");
 const tools = await readText("agent/product-integrations/honeydo/tools.yaml");
-const agentRoutes = await readText("apps/api/src/modules/agent/routes.ts");
+const agentRoutes = [
+  await readText("apps/api/src/modules/agent/routes.ts"),
+  await readText("apps/api/src/modules/agent/agent-message-workflow.ts"),
+].join("\n");
 const waggleCallbacks = await readText("apps/api/src/modules/waggle-callbacks/routes.ts");
 const waggleProviderRoutes = await readText("apps/api/src/waggle-provider/routes.ts");
 const harnessPort = await readText("apps/api/src/agent-harness/port/agent-harness-port.ts");

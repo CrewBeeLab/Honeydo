@@ -1,26 +1,17 @@
 # Honeydo Deployment Baseline
 
-Honeydo's current runnable deployment baseline is **Docker Compose**.
+This document describes deployment topology and boundaries only. For executable steps, commands, backups, restore, migration, rollback and troubleshooting, use the [Operations Manual](./operations-manual.md).
 
-For the current single-user Agent Todo Web application:
+## Current baseline
 
-- Use development deployment for local feature work and fast verification.
-- Use release deployment for Linux server installation and manual operations.
-- Keep Helm/K3s as a future production boundary; the current chart is a skeleton and is not the primary installer.
+Honeydo's current runnable baseline is Docker Compose:
 
-For a step-by-step operations guide, see [Operations Manual](./operations-manual.md). For package and CI commands, see [CI/CD and Packaging Guide](./cicd.md).
+- **Development**: source Web/API/Worker processes plus Docker Compose PostgreSQL/Redis dependencies.
+- **Release**: one Honeydo `app` image plus PostgreSQL and Redis dependency containers.
+- **External DB release**: one Honeydo `app` image plus Redis; PostgreSQL is externally managed through `DATABASE_URL`.
+- **Helm/K3s**: future production boundary; current chart material is not the primary installer.
 
-## 1. Honeydo-owned workloads
-
-The release Docker Compose stack treats Honeydo as one product application plus infrastructure dependencies:
-
-- `app`: Honeydo Web application image. It serves the React UI, `/api/v1/*`, `/waggle-provider/v1/*`, and trusted internal routes on port `3000` by default.
-- `postgres`: PostgreSQL/pgvector data store.
-- `redis`: queue/cache dependency.
-
-Waggle remains external. Honeydo references Waggle through URL/token/provider configuration and must not contain Waggle Core source code.
-
-## 2. Runtime topology
+## Runtime topology
 
 ```text
 Browser
@@ -38,91 +29,17 @@ Honeydo app
   -> external Waggle, when configured
 ```
 
-`/internal/*` must not be reachable from public ingress.
+`/internal/*` must not be reachable from public ingress. Waggle remains external; Honeydo references it through URL/token/provider configuration and must not package Waggle Core source code.
 
-## 3. Development deployment
+## Stable deployment identifiers
 
-Development deployment uses source processes for Honeydo and Docker Compose for dependencies:
-
-```bash
-npm run install:development
-npm run deploy:development:config
-npm run deploy:development:up
-```
-
-It starts:
-
-- PostgreSQL/pgvector through `docker compose`.
-- Redis through `docker compose`.
-- API through `npm run dev:api`.
-- Web through `npm run dev:web`.
-- Worker through `npm run dev:worker`.
-
-Stop it with:
-
-```bash
-npm run deploy:development:down
-```
-
-## 4. Release deployment
-
-Release deployment uses `docker-compose.release.yml`:
-
-```bash
-npm run install:release
-npm run build:release-package
-npm run deploy:release:config
-npm run deploy:release:build
-npm run deploy:release:up
-```
-
-Stop it with:
-
-```bash
-npm run deploy:release:down
-```
-
-The release Compose file includes health checks for PostgreSQL, Redis and the Honeydo app. App startup is gated by dependency health where applicable.
-
-Compose project and persistent volume names are fixed by the deployment contract, not by the current directory name:
-
-| Track | Compose project | Persistent volume |
+| Track | Compose project | Persistent volumes |
 | --- | --- | --- |
 | development | `honeydo-development` | `honeydo_development_postgres_data`, `honeydo_development_redis_data` |
 | release | `honeydo-release` | `honeydo_release_postgres_data`, `honeydo_release_redis_data` |
 
-Set `HONEYDO_DATABASE_MODE=external` when the primary database is externally hosted. In release mode this uses `docker-compose.release.external-db.yml`, does not create the Compose `postgres` service, and still keeps Redis in the fixed `honeydo_release_redis_data` volume. `DATABASE_URL` must point to the external database.
+`HONEYDO_DATABASE_MODE=external` skips the Compose PostgreSQL service and does not create/delete the PostgreSQL volume. Redis remains Compose-managed in the current release baseline.
 
-## 5. Manual package deployment
+## Authoritative operations reference
 
-Release artifacts are written to:
-
-```text
-artifacts/packages/honeydo-release-<version>.tgz
-```
-
-After extracting on a Linux server:
-
-```bash
-tar -xzf honeydo-release-<version>.tgz
-cd honeydo-release-<version>
-cp .env.example .env
-npm run setup
-npm run config
-npm run build
-npm start
-npm run restart
-```
-
-The extracted package includes `HONEYDO-MANUAL.md` and standard npm product commands for install, config validation, image build, start, restart and stop.
-
-## 6. Helm/K3s boundary
-
-`infra/charts/honeydo` remains the intended future Kubernetes boundary for Honeydo-owned workloads, but it still needs full Kubernetes templates before it can replace Docker Compose as the primary release installer.
-
-When Helm/K3s becomes active, it should continue to preserve these boundaries:
-
-- Honeydo owns Web/API/Worker and business data access.
-- Waggle is installed and operated externally.
-- `/internal/*` remains private.
-- Agent writes still require ActionPlan confirmation.
+All operational commands live in the [Operations Manual](./operations-manual.md) to avoid contradictory deployment handbooks.
