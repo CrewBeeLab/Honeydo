@@ -2,18 +2,18 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ensureDir, killPidTree, loadProjectEnv, mustRun, pathFromRoot, readJson, run, spawnDetached, writeJson } from "./lib.mjs";
 
-const [mode, command] = process.argv.slice(2);
-if (!mode || !command || !["development", "release"].includes(mode) || !["up", "down", "logs", "status", "build", "config", "restart"].includes(command)) {
+const [deploymentMode, deploymentCommand] = process.argv.slice(2);
+if (!deploymentMode || !deploymentCommand || !["development", "release"].includes(deploymentMode) || !["up", "down", "logs", "status", "build", "config", "restart"].includes(deploymentCommand)) {
   console.error("Usage: node scripts/deploy/manage.mjs <development|release> <up|down|logs|status|build|config|restart>");
   process.exit(1);
 }
 
-const stateDir = pathFromRoot("runtime", mode);
+const stateDir = pathFromRoot("runtime", deploymentMode);
 const pidFile = join(stateDir, "pids.json");
 const composeProjectNames = { development: "honeydo-development", release: "honeydo-release" };
 loadProjectEnv();
 
-switch (command) {
+switch (deploymentCommand) {
   case "up":
     await up();
     break;
@@ -39,7 +39,7 @@ switch (command) {
 
 async function up() {
   await ensureDir(stateDir);
-  if (mode === "development") {
+  if (deploymentMode === "development") {
     const dependencyServices = isExternalDatabaseMode() ? ["redis"] : ["postgres", "redis"];
     mustRun("docker", ["compose", "up", "-d", ...dependencyServices], { env: composeEnv() });
     mustRun("npm", ["run", "prisma:migrate:deploy"]);
@@ -49,7 +49,7 @@ async function up() {
       { name: "worker", command: "npm", args: ["run", "dev:worker"], log: "worker.log", env: { NODE_ENV: "development" } },
     ];
     const pids = services.map((service) => spawnDetached(service, stateDir));
-    writeJson(pidFile, { mode, startedAt: new Date().toISOString(), pids });
+    writeJson(pidFile, { mode: deploymentMode, startedAt: new Date().toISOString(), pids });
     console.log("Honeydo development deployment started:");
     console.log("- Web: http://localhost:3000/");
     console.log("- API: http://localhost:4000/health");
@@ -65,7 +65,7 @@ async function up() {
 }
 
 function down() {
-  if (mode === "development") {
+  if (deploymentMode === "development") {
     const state = readJson(pidFile, { pids: [] });
     for (const item of state.pids ?? []) {
       killPidTree(item.pid);
@@ -79,7 +79,7 @@ function down() {
 }
 
 function logs() {
-  if (mode === "development") {
+  if (deploymentMode === "development") {
     if (!existsSync(pidFile)) {
       console.log("No development pid file found.");
       return;
@@ -92,7 +92,7 @@ function logs() {
 }
 
 function status() {
-  if (mode === "development") {
+  if (deploymentMode === "development") {
     if (!existsSync(pidFile)) {
       console.log("Honeydo development deployment is not tracked as running.");
       return;
@@ -104,7 +104,7 @@ function status() {
 }
 
 function build() {
-  if (mode === "development") {
+  if (deploymentMode === "development") {
     console.log("Honeydo development deployment runs source services and only needs dependency containers; no product image build is required.");
     const dependencyServices = isExternalDatabaseMode() ? ["redis"] : ["postgres", "redis"];
     mustRun("docker", ["compose", "pull", ...dependencyServices], { env: composeEnv() });
@@ -114,7 +114,7 @@ function build() {
 }
 
 function config() {
-  if (mode === "development") {
+  if (deploymentMode === "development") {
     mustRun("docker", ["compose", "config", "--quiet"], { env: composeEnv() });
     return;
   }
@@ -127,7 +127,7 @@ async function restart() {
 }
 
 function composeEnv() {
-  return { COMPOSE_PROJECT_NAME: composeProjectNames[mode] };
+  return { COMPOSE_PROJECT_NAME: composeProjectNames[deploymentMode] };
 }
 
 function releaseComposeArgs() {

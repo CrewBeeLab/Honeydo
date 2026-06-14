@@ -58,7 +58,7 @@
     "postinstall": "prisma generate",
     "lint": "tsc -p apps/web/tsconfig.json && tsc -p packages/repositories/tsconfig.json && tsc -p apps/api/tsconfig.json && tsc -p apps/worker/tsconfig.json",
     "typecheck": "npm run lint",
-    "test": "tsx apps/api/src/domain/action-plan.service.test.ts && tsx apps/api/src/domain/embedding.service.test.ts && tsx apps/api/src/modules/settings/settings-state.test.ts && tsx apps/api/src/modules/agent/routes.test.ts && tsx apps/api/src/waggle-provider/routes.test.ts && tsx apps/api/src/modules/product-routes.test.ts && tsx apps/api/src/shared/errors.test.ts",
+    "test": "tsx apps/api/src/domain/action-plan.service.test.ts && tsx apps/api/src/domain/embedding.service.test.ts && tsx apps/api/src/modules/settings/settings-state.test.ts && tsx apps/api/src/modules/agent/routes.test.ts && tsx apps/api/src/waggle-provider/routes.test.ts && tsx apps/api/src/modules/product-routes.test.ts && tsx apps/api/src/web-app/web-app-routes.test.ts && tsx apps/api/src/shared/errors.test.ts",
     "test:e2e": "playwright test",
     "test:e2e:install": "playwright install chromium",
     "e2e:api": "tsx scripts/e2e/api-server.ts",

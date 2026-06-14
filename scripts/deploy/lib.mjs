@@ -96,22 +96,22 @@ export function killPidTree(pid) {
   }
 }
 
-export function spawnDetached(service, stateDir) {
+export function spawnDetached(serviceProcess, stateDir) {
   ensureDirSync(stateDir);
-  const logPath = join(stateDir, service.log);
-  const executable = resolveExecutable(service.command, service.args);
+  const logPath = join(stateDir, serviceProcess.log);
+  const executable = resolveExecutable(serviceProcess.command, serviceProcess.args);
   const out = spawn(executable.file, executable.args, {
     cwd: repoRoot,
     shell: false,
     detached: true,
     stdio: ["ignore", "pipe", "pipe"],
-    env: { ...process.env, ...(service.env ?? {}) },
+    env: { ...process.env, ...(serviceProcess.env ?? {}) },
   });
   const logFile = createWriteStream(logPath, { flags: "a" });
   out.stdout?.pipe(logFile, { end: false });
   out.stderr?.pipe(logFile, { end: false });
   out.unref();
-  return { name: service.name, pid: out.pid, log: logPath };
+  return { name: serviceProcess.name, pid: out.pid, log: logPath };
 }
 
 export function relativeToRoot(path) {

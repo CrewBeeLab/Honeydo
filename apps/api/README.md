@@ -13,11 +13,12 @@
 ## Current module map
 
 ```text
-src/main.ts                 Fastify app assembly
+src/app.ts                  Fastify app assembly and route mounting
+src/main.ts                 Runtime process entry; preserves buildApp export compatibility
 src/modules/todos           Todo CRUD and action workbench API
 src/modules/docs            Markdown docs and chat-to-doc drafts
 src/modules/dedupe          Non-writing duplicate check API
-src/modules/agent           Agent chat BFF and pending ActionPlan creation
+src/modules/agent           Agent chat BFF routes and message-to-ActionPlan workflow
 src/modules/action-plans    User confirmation and deterministic execution
 src/modules/council         Decision Skill chat, no Todo writes
 src/modules/settings        Priority/type/Agent behavior boundaries
