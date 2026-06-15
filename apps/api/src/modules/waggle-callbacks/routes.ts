@@ -90,7 +90,7 @@ function projectWaggleEventToProductState(productStore: HoneydoProductStore, run
     return;
   }
 
-  if (eventType === "business_effect.proposed" || eventType === "confirmation.required") {
+  if (eventType === "business_effect.proposed" || eventType === "confirmation.requested" || eventType === "confirmation.required") {
     const actionPlan = createActionPlanFromBusinessProposal(productStore, run, payload);
     const summary = readString(payload, "summary") ?? readString(payload, "title") ?? "Agent 生成了需要确认的建议。";
     const cards = actionPlan
@@ -219,7 +219,7 @@ function findAgentRun(productStore: HoneydoProductStore, runId: string) {
 
 function statusFromEvent(eventType: string, payload: unknown): "running" | "completed" | "failed" | "cancelled" | undefined {
   if (eventType === "run.started") return "running";
-  if (eventType === "run.completed") return "completed";
+  if (eventType === "run.succeeded" || eventType === "run.completed") return "completed";
   if (eventType === "run.failed") return "failed";
   if (eventType === "run.cancelled") return "cancelled";
   if (payload && typeof payload === "object" && "status" in payload) {

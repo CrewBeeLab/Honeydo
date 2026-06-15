@@ -37,9 +37,17 @@ callback:
   eventTypes:
     - run.started
     - message.delta
+    - message.completed
+    - tool.call.started
+    - tool.call.completed
+    - tool.call.failed
+    - tool.call.denied
+    - permission.decision.recorded
+    - confirmation.requested
     - artifact.created
     - run.waiting_for_confirmation
     - run.succeeded
+    - run.completed
     - run.failed
 
 contextProvider:
@@ -98,7 +106,7 @@ projection:
 
 sdkCompatibility:
   package: "@crewbeelab/waggle-sdk"
-  supportedRange: "^0.8.1"
+  supportedRange: "^0.8.4"
 
 x_honeydo:
   canonicalApiPrefix: /api/v1

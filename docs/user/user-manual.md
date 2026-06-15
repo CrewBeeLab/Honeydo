@@ -112,8 +112,9 @@ Waggle is an external Agent Harness / control plane. Honeydo integrates with Wag
 Operational implications:
 
 - Honeydo owns Todos, Docs, settings and business database writes.
-- Waggle runs external Agent workflows when configured.
+- Waggle runs external Agent workflows when configured, including the PI/OpenCode-style run loop, product-visible streaming events and tool execution through Waggle Tool Proxy.
 - Waggle must not directly write Honeydo business data.
 - Remote Waggle run creation is opt-in through environment configuration.
+- Session lifecycle uses product-facing Archive Session semantics; close-session terminology is a deprecated Waggle compatibility detail and should not appear in Honeydo UI.
 
 For deployment and environment variables, see [Operations Manual](./operations-manual.md).

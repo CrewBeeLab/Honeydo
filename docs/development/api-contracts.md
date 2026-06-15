@@ -154,10 +154,14 @@ Expected event names:
 - `tool.call.completed`
 - `tool.call.denied`
 - `tool.call.failed`
+- `permission.decision.recorded`
+- `confirmation.requested`
+- `confirmation.recorded`
 - `card.created`
 - `action_plan.created`
 - `dedupe.match_found`
 - `doc.draft_created`
+- `run.succeeded`
 - `run.completed`
 - `run.failed`
 

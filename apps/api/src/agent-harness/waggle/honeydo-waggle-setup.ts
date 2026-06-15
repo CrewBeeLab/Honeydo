@@ -1,5 +1,5 @@
 import type { WaggleClient as CrewBeeWaggleClient } from "@crewbeelab/waggle-sdk/client";
-import type { CreateProjectRequest, CreateProviderInstallationRequest, JsonObject, ProviderInstallation, PublicProjectView } from "@crewbeelab/waggle-sdk/contracts";
+import type { CreateProjectRequest, CreateProviderInstallationRequest, JsonObject, ProviderBundle, ProviderInstallation, PublicProjectView } from "@crewbeelab/waggle-sdk/contracts";
 import { createProviderAvailability, installProvider, registerProviderBundle, verifyProviderInstallation } from "@crewbeelab/waggle-sdk/provider-client";
 import type { CreateWaggleRunInput } from "./waggle-run-gateway";
 import { HONEYDO_PROVIDER_BUNDLE, HONEYDO_PROVIDER_CAPABILITIES } from "./honeydo-waggle-provider-bundle";
@@ -11,13 +11,20 @@ export interface HoneydoWaggleSetupResult {
   warnings: string[];
 }
 
-export function buildHoneydoProjectRequest(input: CreateWaggleRunInput): CreateProjectRequest {
-  const externalRef = process.env.WAGGLE_PROJECT_EXTERNAL_REF ?? `honeydo:${input.workspaceId}:${process.env.WAGGLE_PROJECT_REF ?? "default"}`;
+export interface HoneydoProjectRequestOptions {
+  projectTemplateId?: string;
+  projectDisplayName?: string;
+  projectRef?: string;
+}
+
+export function buildHoneydoProjectRequest(input: CreateWaggleRunInput, options: HoneydoProjectRequestOptions = {}): CreateProjectRequest {
+  const projectRef = options.projectRef ?? process.env.WAGGLE_PROJECT_REF ?? "default";
+  const externalRef = process.env.WAGGLE_PROJECT_EXTERNAL_REF ?? `honeydo:${input.workspaceId}:${projectRef}`;
   return {
-    displayName: process.env.WAGGLE_PROJECT_DISPLAY_NAME ?? "Honeydo Agent Project",
-    templateId: process.env.WAGGLE_PROJECT_TEMPLATE_ID ?? "product-provider-default",
+    displayName: options.projectDisplayName ?? process.env.WAGGLE_PROJECT_DISPLAY_NAME ?? "Honeydo Agent Project",
+    templateId: options.projectTemplateId ?? process.env.WAGGLE_PROJECT_TEMPLATE_ID ?? "product-provider-default",
     externalRef,
-    external: { provider: "honeydo", tenantRef: input.workspaceId, projectRef: process.env.WAGGLE_PROJECT_REF ?? "default", externalRef },
+    external: { provider: "honeydo", tenantRef: input.workspaceId, projectRef, externalRef },
     metadata: { productFamily: "honeydo", labels: ["honeydo", input.agentPackageId] },
     filesystem: { driver: "sandbox_virtual", accessMode: "staged_write" },
     policy: {
@@ -30,19 +37,18 @@ export function buildHoneydoProjectRequest(input: CreateWaggleRunInput): CreateP
   };
 }
 
-export async function ensureHoneydoWaggleSetup(client: CrewBeeWaggleClient, input: CreateWaggleRunInput): Promise<HoneydoWaggleSetupResult> {
+export async function ensureHoneydoWaggleSetup(client: CrewBeeWaggleClient, input: CreateWaggleRunInput, options: HoneydoProjectRequestOptions = {}): Promise<HoneydoWaggleSetupResult> {
   const warnings: string[] = [];
-  if (process.env.HONEYDO_WAGGLE_AUTO_SETUP !== "true") return { warnings };
-
-  const projectResponse = await client.projects.upsert(buildHoneydoProjectRequest(input));
+  const projectResponse = await client.projects.upsert(buildHoneydoProjectRequest(input, options));
   const project = projectResponse.project;
+  if (process.env.HONEYDO_WAGGLE_AUTO_SETUP !== "true") return { project, warnings };
 
-  await ignoreConflict(() => registerProviderBundle(client, HONEYDO_PROVIDER_BUNDLE), warnings, "provider bundle registration");
+  await ignoreConflict(() => registerProviderBundle(client, HONEYDO_PROVIDER_BUNDLE as unknown as ProviderBundle), warnings, "provider bundle registration");
 
   const providerBaseUrl = process.env.HONEYDO_WAGGLE_PROVIDER_BASE_URL ?? buildDefaultProviderBaseUrl();
   const providerInstallation = await ensureProviderInstallation(client, input.workspaceId, providerBaseUrl, warnings);
   const availabilityId = providerInstallation ? await ensureProviderAvailability(client, project.projectId, providerInstallation, warnings) : undefined;
-  await ignoreConflict(() => client.projects.bindAgentPackage(project.projectId, { packageId: input.agentPackageId, versionRange: input.packageRef?.version, enabled: true, defaultFor: ["honeydo-agent"] }), warnings, "agent package binding");
+  await ignoreConflict(() => client.projects.bindAgentPackage(project.projectId, { packageId: input.agentPackageId, versionRange: input.packageRef?.version, enabled: true, defaultFor: ["honeydo-agent"], defaultAgentId: input.agentId ?? process.env.HONEYDO_WAGGLE_AGENT_ID }), warnings, "agent package binding");
 
   return { project, providerInstallation, availabilityId, warnings };
 }

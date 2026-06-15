@@ -65,7 +65,7 @@ providerRequirements:
     - honeydo.recent_docs_refs
   requiredCallbacks:
     - business_effect.proposed
-    - confirmation.required
+    - confirmation.requested
   optionalCallbacks:
     - evidence.ready
     - message.completed

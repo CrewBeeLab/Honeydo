@@ -44,7 +44,7 @@ for (const id of requiredPackageIds) {
 if (!productIntegration.includes("schema: waggle.product-integration.v0.7")) issues.push("ProductIntegration must use schema: waggle.product-integration.v0.7.");
 if (!productIntegration.includes("allowedToolNamespaces:") || !productIntegration.includes("honeydo.*")) issues.push("ProductIntegration must declare allowedToolNamespaces: honeydo.*.");
 if (!productIntegration.includes("businessDatabaseOwner: product_backend")) issues.push("ProductIntegration must declare product backend data ownership.");
-if (!productIntegration.includes('package: "@crewbeelab/waggle-sdk"') || !productIntegration.includes('supportedRange: "^0.8.1"')) issues.push("ProductIntegration must declare @crewbeelab/waggle-sdk compatibility.");
+if (!productIntegration.includes('package: "@crewbeelab/waggle-sdk"') || !productIntegration.includes('supportedRange: "^0.8.4"')) issues.push("ProductIntegration must declare @crewbeelab/waggle-sdk ^0.8.4 compatibility.");
 if (!productTools.includes("schema: cap.tools.v0.2")) issues.push("ProductIntegration tools.yaml must use schema: cap.tools.v0.2.");
 
 for (const tool of forbiddenProviderTools) {
@@ -79,11 +79,12 @@ for (const [file, text] of Object.entries(packageTexts)) {
   if (file.endsWith("/tools.yaml") && !text.includes("schema: cap.tools.v0.2")) issues.push(`tools.yaml missing CAP tools schema: ${file}`);
 }
 if (devRoutes.includes("/agent-package/honeydo-agent") || devRoutes.includes("modes:")) issues.push("Developer API must expose ProductIntegration/AgentPackages, not mode-routed honeydo-agent endpoints.");
-if (waggleClient.includes('agentId: "honeydo-agent"') || /^\s*mode\s*:/m.test(waggleClient)) issues.push("Waggle client request must use agentPackageId/packageRef instead of agentId+mode.");
+if (waggleClient.includes('agentId: "honeydo-agent"') || /^\s*mode\s*:/m.test(waggleClient)) issues.push("Waggle client request must not use legacy agentId+mode routing.");
 if (!agentHarnessPort.includes("AgentHarnessPort") || !agentHarnessPort.includes("packageRef")) issues.push("Agent Harness port must expose a packageRef-based interface.");
 if (!waggleHarnessAdapter.includes("createHoneydoWaggleHarness") || !waggleHarnessAdapter.includes("runPermissionBoundaryOwner")) issues.push("Waggle Harness adapter must preserve SDK-first RunPermissionBoundary boundary metadata.");
 if (!agentRunRepository.includes("AgentRunRepository") || !agentRunRepository.includes("ProductStoreAgentRunRepository")) issues.push("AgentRunRepository must isolate local AgentRun projection persistence.");
 if (!waggleRunGateway.includes("WaggleRunGateway") || !waggleRunGateway.includes("SdkWaggleRunGateway") || !waggleRunGateway.includes("@crewbeelab/waggle-sdk/client")) issues.push("WaggleRunGateway must be SDK-first using @crewbeelab/waggle-sdk.");
+if (!waggleRunGateway.includes("createForSession") || !waggleRunGateway.includes("agentId") || !waggleRunGateway.includes("runs.execute") || !waggleRunGateway.includes("runs.events")) issues.push("WaggleRunGateway must use SDK session runs, package-scoped agentId, PI execute, and product event streaming.");
 if (!waggleRunGateway.includes("HttpWaggleRunGateway")) issues.push("WaggleRunGateway must keep HTTP fallback for legacy/local Waggle API calls.");
 if (!agentRoutes.includes('app.post("/context"')) issues.push("Agent context provider route missing: /api/v1/agent/context.");
 if (!agentRoutes.includes("createActionPlanViaInternalTool") || !agentRoutes.includes("/internal/agent-tools/v1/action_plans.create")) issues.push("Agent ActionPlan proposals must route through the internal Product Tool Provider boundary.");

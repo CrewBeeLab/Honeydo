@@ -43,7 +43,7 @@ const surfaces: Record<HoneydoWaggleAgentPackageId, HoneydoAgentPackageProviderS
     optionalTools: ["honeydo.docs.draft_from_chat"],
     requiredContexts: ["honeydo.current_todos_snapshot", "honeydo.workspace_settings"],
     optionalContexts: ["honeydo.recent_docs_refs"],
-    requiredCallbacks: ["business_effect.proposed", "confirmation.required"],
+    requiredCallbacks: ["business_effect.proposed", "confirmation.requested"],
     optionalCallbacks: ["evidence.ready", "message.completed"],
     requiredConfirmationBridges: [HONEYDO_TODO_REVIEW_BRIDGE],
     optionalConfirmationBridges: [],

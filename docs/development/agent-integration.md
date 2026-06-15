@@ -30,26 +30,20 @@ Waggle owns:
 
 Honeydo uses `@crewbeelab/waggle-sdk` for production integration. `WaggleRunGateway` is SDK-first and keeps the low-level HTTP shape below as a fallback protocol reference for legacy/local Waggle deployments.
 
-SDK run creation uses Waggle's Project-first API:
+SDK run creation uses Waggle's Project/session-bound API and then explicitly lets Waggle/PI execute the run:
 
 ```ts
-createWaggleClient({ baseUrl, auth }).runs.create({
-  project: {
-    displayName: "Honeydo Agent Project",
-    templateId: "product-provider-default",
-    external: {
-      provider: "honeydo",
-      tenantRef: workspaceId,
-      projectRef: "default"
-    }
-  },
+const client = createWaggleClient({ baseUrl, auth })
+await client.projects.upsert({ displayName: "Honeydo Agent Project", external: { provider: "honeydo", tenantRef: workspaceId, projectRef: "default" } })
+await client.projects.createSession(projectId, { id: sessionId, agentPackageId: "honeydo.todo-manager", actorRef: `user:${actorUserId}` })
+const run = await client.runs.createForSession({
+  sessionId,
   agentPackageId: "honeydo.todo-manager",
-  actorRef: `user:${actorUserId}`,
+  agentId,
   input,
-  providerRequest,
-  callback: { onEvent: `${HONEYDO_WAGGLE_CALLBACK_BASE_URL}/internal/waggle-callbacks/v1/runs/{runId}/events` },
-  idempotencyKey
+  runOptions: { stream: true, idempotencyKey }
 })
+await client.runs.execute(run.id, { source: "honeydo_api" })
 ```
 
 Runtime switches:
@@ -63,6 +57,7 @@ Legacy HTTP fallback protocol:
 
 ```http
 POST /waggle/v1/sessions/{sessionId}/runs
+POST /waggle/v1/runs/{runId}/execute
 GET  /waggle/v1/runs/{runId}
 POST /waggle/v1/runs/{runId}/cancel
 GET  /waggle/v1/runs/{runId}/events

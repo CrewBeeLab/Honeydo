@@ -109,11 +109,20 @@ const callbackResponse = await app.inject({
   method: "POST",
   url: `/internal/waggle-callbacks/v1/runs/${candidateBody.agentRunId}/events`,
   headers: { authorization: "Bearer callback-test-token" },
-  payload: { type: "run.completed", payload: { status: "completed" } },
+  payload: { type: "run.succeeded", payload: { status: "completed" } },
 });
 delete process.env.HONEYDO_WAGGLE_CALLBACK_TOKEN;
 assert.equal(callbackResponse.statusCode, 202);
-assert.ok(Array.from(routeStore.agentRunEvents.values()).some((event) => event.agentRunId === candidateBody.agentRunId && event.eventType === "run.completed"), "Waggle callback events should be persisted against AgentRun");
+assert.ok(Array.from(routeStore.agentRunEvents.values()).some((event) => event.agentRunId === candidateBody.agentRunId && event.eventType === "run.succeeded"), "Waggle callback events should be persisted against AgentRun");
+assert.equal(routeStore.agentRuns.get(candidateBody.agentRunId!)?.status, "completed", "run.succeeded callback should complete the AgentRun projection");
+
+const confirmationCallbackResponse = await app.inject({
+  method: "POST",
+  url: `/internal/waggle-callbacks/v1/runs/${candidateBody.agentRunId}/events`,
+  payload: { type: "confirmation.requested", payload: { id: "proposal_callback_test", proposalId: "proposal_callback_test", summary: "Confirm callback proposal" } },
+});
+assert.equal(confirmationCallbackResponse.statusCode, 202);
+assert.ok(Array.from(routeStore.chatMessages.values()).some((message) => message.agentRunId === candidateBody.agentRunId && message.messageType === "confirmation"), "confirmation.requested should project to a product confirmation card");
 
 const reviseDuplicateResponse = await app.inject({
   method: "POST",

@@ -78,7 +78,7 @@ npm start
 
 ## 4. Local Waggle integration
 
-Waggle is external to Honeydo. For a local Waggle 0.7.x installation, follow the Waggle package integration manual and make the Control Plane load Honeydo tool definitions before creating Honeydo runs.
+Waggle is external to Honeydo. Use Waggle Control Plane plus `@crewbeelab/waggle-sdk` `^0.8.4` so Honeydo can create session-bound runs, pass package-scoped `agentId` when configured, stream product-visible run events and let Waggle/PI drive the agent loop and tool execution.
 
 1. Merge Honeydo tool definitions into the Waggle package Tool Registry seed.
 
@@ -111,7 +111,11 @@ HONEYDO_WAGGLE_CREATE_RUN="true"
 HONEYDO_WAGGLE_GATEWAY="sdk"
 HONEYDO_WAGGLE_AUTO_SETUP="true"
 HONEYDO_WAGGLE_OBSERVE_SURFACES="true"
+# Optional package-scoped root agent. If unset, Waggle resolves the package default.
+HONEYDO_WAGGLE_AGENT_ID=""
 ```
+
+Honeydo uses SDK session-run APIs and calls Waggle `/runs/:id/execute`; Desktop/product clients should only send, stream, approve and display. Do not implement a local Honeydo tool loop for Waggle runs.
 
 If Honeydo release and Waggle run in separate Docker Compose projects on Docker Desktop, configure Waggle-facing Honeydo URLs through the host gateway, not through the Honeydo Compose service name:
 

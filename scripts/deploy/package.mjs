@@ -428,6 +428,7 @@ Important configuration variables:
 | \`WAGGLE_URL\` / \`WAGGLE_TOKEN\` | External Waggle control plane configuration. |
 | \`HONEYDO_WAGGLE_CREATE_RUN\` | Set \`true\` only when real remote Waggle runs should be created. |
 | \`HONEYDO_WAGGLE_AUTO_SETUP\` / \`HONEYDO_WAGGLE_OBSERVE_SURFACES\` | Register Honeydo Provider/install/availability through \`@crewbeelab/waggle-sdk\` and optionally inspect resolved run surfaces. |
+| \`HONEYDO_WAGGLE_AGENT_ID\` | Optional package-scoped root agent id. Leave empty to let Waggle resolve the package default. |
 | \`HONEYDO_WAGGLE_PROVIDER_BASE_URL\` | Honeydo Waggle Provider Protocol endpoint base URL. |
 | \`HONEYDO_WAGGLE_PROVIDER_TOKEN\` / \`HONEYDO_WAGGLE_PROVIDER_AUTH_REF\` | Provider endpoint bearer token and Waggle auth ref. Local no-token Provider verification uses \`env://unused\`; non-local deployments should use \`env://...\` or \`secret://...\`. |
 ${releaseConfig}
@@ -448,7 +449,7 @@ ${isRelease ? "Release startup runs `npm run prisma:migrate:deploy` in the app c
 
 ## 5. Local Waggle integration
 
-Waggle is external to Honeydo. For local Waggle 0.7.x, first merge Honeydo tool definitions into the Waggle package Tool Registry seed and restart Waggle.
+Waggle is external to Honeydo. Use Waggle Control Plane plus \`@crewbeelab/waggle-sdk\` \`^0.8.4\` so Honeydo can create session-bound runs, pass package-scoped \`agentId\` when configured, stream product-visible run events and let Waggle/PI drive the agent loop and tool execution. For local Waggle, first merge Honeydo tool definitions into the Waggle package Tool Registry seed and restart Waggle.
 
 Execution directory: ${packageRootLabel}.
 
@@ -477,7 +478,10 @@ HONEYDO_WAGGLE_CREATE_RUN="true"
 HONEYDO_WAGGLE_GATEWAY="sdk"
 HONEYDO_WAGGLE_AUTO_SETUP="true"
 HONEYDO_WAGGLE_OBSERVE_SURFACES="true"
+HONEYDO_WAGGLE_AGENT_ID=""
 \`\`\`
+
+Honeydo uses SDK session-run APIs and calls Waggle \`/runs/:id/execute\`; Desktop/product clients should only send, stream, approve and display. Do not implement a local Honeydo tool loop for Waggle runs.
 
 If Honeydo release and Waggle run in separate Docker Compose projects on Docker Desktop, use the host gateway for Waggle-facing Honeydo URLs:
 

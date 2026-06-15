@@ -22,6 +22,7 @@ export interface CreateAgentRunInput {
   workspaceId: string;
   actorUserId: string;
   packageRef: AgentPackageRef;
+  agentId?: string;
   input: Record<string, unknown>;
   context?: Record<string, unknown>;
   idempotencyKey?: string;

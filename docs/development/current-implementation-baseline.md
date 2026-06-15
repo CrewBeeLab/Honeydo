@@ -491,8 +491,8 @@ Dev API：`apps/api/src/modules/dev/routes.ts`
 方法：
 
 - `SdkWaggleRunGateway.createRun(input)`
-  - 使用 `@crewbeelab/waggle-sdk/client` 的 `runs.create()`。
-  - 按 Waggle Project-first 语义传入 `project.external.provider=honeydo`、`tenantRef=workspaceId`、`agentPackageId`、`actorRef`、package-scoped `providerRequest`、可选 run-scoped `modelRequest`、callback 和 idempotency key。
+  - 使用 `@crewbeelab/waggle-sdk/client` 的 `projects.upsert()`、`projects.getSession()` / `projects.createSession()`、`runs.createForSession()`、`runs.execute()` 与 `runs.events()`。
+  - 按 Waggle Project/session-bound 语义传入 `project.external.provider=honeydo`、`tenantRef=workspaceId`、`agentPackageId`、可选 package-scoped `agentId`、可选 run-scoped `modelRequest`、stream 和 idempotency key。
   - `providerRequest` 不再使用 `honeydo.*` wildcard；required capability 来自 AgentPackage `providerRequirements`，RunProviderRequest 只请求 optional capability。
   - `modelRequest` 可由 `HONEYDO_WAGGLE_MODEL_*` 环境变量生成；inline key 只以 `persist:false` 形式用于本次 run。
 - `registerWaggleProviderRoutes(app, productStore)`

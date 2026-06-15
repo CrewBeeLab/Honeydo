@@ -11,7 +11,7 @@ import { createReadOnlyTodoQueryResponse } from "./todo-query-response";
 import { createTodoWriteActionPlanResponse } from "./todo-write-action-plan";
 
 export async function respondToAgentSessionMessage(app: FastifyInstance, productStore: HoneydoProductStore, agentHarness: AgentHarnessPort, sessionId: string, request: FastifyRequest, reply: FastifyReply): Promise<void> {
-  const body = request.body as { message?: string; confirmedUnderstanding?: boolean };
+  const body = request.body as { message?: string; confirmedUnderstanding?: boolean; agentId?: string };
   const workspaceId = getWorkspaceId(request);
   const sourceRawText = body.message?.trim() || "未命名待办";
   ensureChatSession(productStore, { workspaceId, id: sessionId, mode: "todo-agent", title: "Honeydo Agent Chat", idPrefix: "session" });
@@ -24,6 +24,7 @@ export async function respondToAgentSessionMessage(app: FastifyInstance, product
     workspaceId,
     actorUserId,
     packageRef: HONEYDO_DEFAULT_AGENT_PACKAGE_REF,
+    agentId: normalizeAgentId(body.agentId),
     input: { type: "user_message", message: sourceRawText, userMessageId: userMessage.id },
     context: { route: request.url, implementation: "agent-harness-adapter" },
     idempotencyKey: `${sessionId}:${userMessage.id}`,
@@ -101,6 +102,11 @@ export async function respondToAgentSessionMessage(app: FastifyInstance, product
   appendChatMessage(productStore, { sessionId, role: "agent", content: candidatePlan.response.reply, messageType: "candidate", payload: candidatePlan.chatPayload, agentRunId: agentRun.id });
   await agentHarness.completeRun({ agentRunId: agentRun.id });
   reply.send({ ...candidatePlan.response, agentRunId: agentRun.id });
+}
+
+function normalizeAgentId(value: string | undefined): string | undefined {
+  const trimmed = value?.trim();
+  return trimmed ? trimmed : undefined;
 }
 
 function isWagglePrimaryMode(): boolean {

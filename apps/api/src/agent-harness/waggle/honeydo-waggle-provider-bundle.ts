@@ -24,7 +24,7 @@ export const HONEYDO_PROVIDER_CONTEXT_KEYS = [
 
 export const HONEYDO_PROVIDER_CALLBACK_EVENTS = [
   "business_effect.proposed",
-  "confirmation.required",
+  "confirmation.requested",
   "message.completed",
   "artifact.created",
   "evidence.ready",
@@ -38,7 +38,17 @@ export const HONEYDO_PROVIDER_CAPABILITIES = [
   HONEYDO_DOC_SAVE_REVIEW_BRIDGE,
 ] as const;
 
-export const HONEYDO_PROVIDER_BUNDLE: ProviderBundle = {
+export type HoneydoConfirmationBridgeDefinition = Omit<ConfirmationBridgeDefinition, "callbackEventTypes"> & {
+  callbackEventTypes: readonly ("business_effect.proposed" | "confirmation.requested")[];
+};
+
+export type HoneydoProviderBundle = Omit<ProviderBundle, "capabilities"> & {
+  capabilities: Omit<ProviderBundle["capabilities"], "confirmations"> & {
+    confirmations: readonly HoneydoConfirmationBridgeDefinition[];
+  };
+};
+
+export const HONEYDO_PROVIDER_BUNDLE: HoneydoProviderBundle = {
   schemaVersion: "waggle.provider-bundle.v0.2",
   providerId: HONEYDO_WAGGLE_PROVIDER_ID,
   version: HONEYDO_WAGGLE_PROVIDER_VERSION,
@@ -118,6 +128,6 @@ function context(key: string, description: string, type: ContextDefinition["type
   return { key, providerRef: HONEYDO_WAGGLE_PROVIDER_ID, description, type, outputSchemaRef: "HoneydoContext", maxBytes: 20_000, maxItems: 50, freshness: "run_start", redactionPolicyRef: "honeydo.default", evidencePolicy: "store_ref_hash" };
 }
 
-function confirmationBridge(bridgeName: string, cardKinds: string[], supportedProposalTypes: string[]): ConfirmationBridgeDefinition {
-  return { providerId: HONEYDO_WAGGLE_PROVIDER_ID, owner: "product", mode: "callback_then_decide", supportedProposalTypes, supportedDecisions: ["approve", "reject", "revise_via_chat", "expire"], callbackEventTypes: ["business_effect.proposed", "confirmation.required"], productUiContract: { cardKinds, exposeToolNameToUser: false, requireBusinessSummary: true, allowStructuredRevision: true } };
+function confirmationBridge(bridgeName: string, cardKinds: string[], supportedProposalTypes: string[]): HoneydoConfirmationBridgeDefinition {
+  return { providerId: HONEYDO_WAGGLE_PROVIDER_ID, owner: "product", mode: "callback_then_decide", supportedProposalTypes, supportedDecisions: ["approve", "reject", "revise_via_chat", "expire"], callbackEventTypes: ["business_effect.proposed", "confirmation.requested"], productUiContract: { cardKinds, exposeToolNameToUser: false, requireBusinessSummary: true, allowStructuredRevision: true } };
 }

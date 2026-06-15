@@ -50,6 +50,7 @@ export class WaggleHarnessAdapter implements AgentHarnessPort {
       },
       context: {
         ...input.context,
+        rootAgentId: input.agentId,
         harnessProvider: "waggle",
         sdkFirst: true,
         productOwnedBusiness: true,
@@ -68,6 +69,7 @@ export class WaggleHarnessAdapter implements AgentHarnessPort {
         const remote = await this.waggleRunGateway.createRun({
           productIntegrationId: "honeydo",
           agentPackageId: input.packageRef.id,
+          agentId: input.agentId,
           sessionId: input.productSessionId,
           workspaceId: input.workspaceId,
           actorUserId: input.actorUserId,
@@ -127,6 +129,7 @@ export class WaggleHarnessAdapter implements AgentHarnessPort {
   }
 
   async *streamRunEvents(agentRunId: string): AsyncIterable<ProductAgentRunEvent> {
+    const run = this.agentRunRepository.getRun(agentRunId);
     const events = this.agentRunRepository.listEvents(agentRunId);
 
     let sequence = 0;
@@ -139,6 +142,20 @@ export class WaggleHarnessAdapter implements AgentHarnessPort {
         type: event.eventType,
         payload: event.payload,
         visibility: "product",
+        createdAt: event.createdAt,
+      };
+    }
+
+    if (!run?.waggleRunId) return;
+    for await (const event of this.waggleRunGateway.streamRunEvents(run.waggleRunId)) {
+      sequence = Math.max(sequence + 1, event.sequence);
+      yield {
+        id: event.id,
+        agentRunId,
+        sequence,
+        type: event.type,
+        payload: { ...event.payload, waggleRunId: event.runId, waggleSequence: event.sequence },
+        visibility: event.visibility,
         createdAt: event.createdAt,
       };
     }

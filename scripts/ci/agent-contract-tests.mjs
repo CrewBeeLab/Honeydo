@@ -14,6 +14,7 @@ const harnessPort = await readText("apps/api/src/agent-harness/port/agent-harnes
 const harnessAdapter = await readText("apps/api/src/agent-harness/waggle/waggle-harness-adapter.ts");
 const agentRunRepository = await readText("apps/api/src/agent-harness/repository/agent-run-repository.ts");
 const waggleRunGateway = await readText("apps/api/src/agent-harness/waggle/waggle-run-gateway.ts");
+const waggleSetup = await readText("apps/api/src/agent-harness/waggle/honeydo-waggle-setup.ts");
 const toolGuard = await readText("apps/api/src/internal-agent-tools/tool-request-guard.ts");
 
 const packageYamlFiles = await walkFiles("agent/packages", (filePath) => toPortablePath(filePath).endsWith("/package.yaml"));
@@ -70,8 +71,13 @@ requireText(agentRunRepository, "ProductStoreAgentRunRepository", "ProductStore-
 requireText(waggleRunGateway, "WaggleRunGateway", "WaggleRunGateway boundary must exist.");
 requireText(waggleRunGateway, "SdkWaggleRunGateway", "SDK-first WaggleRunGateway adapter must exist.");
 requireText(waggleRunGateway, "@crewbeelab/waggle-sdk/client", "WaggleRunGateway must use @crewbeelab/waggle-sdk.");
-requireText(waggleRunGateway, "buildHoneydoRunProviderRequest", "WaggleRunGateway must build package-scoped RunProviderRequest.");
+requireText(waggleSetup, "bindAgentPackage", "Waggle setup must bind package-scoped AgentPackage provider capability to the project.");
+requireText(waggleSetup, "defaultAgentId", "Waggle setup must bind package-scoped default agent intent when configured.");
 requireText(waggleRunGateway, "modelRequest", "WaggleRunGateway must support run-scoped modelRequest.");
+requireText(waggleRunGateway, "createForSession", "WaggleRunGateway must use SDK session-bound run creation.");
+requireText(waggleRunGateway, "agentId", "WaggleRunGateway must pass package-scoped root agent intent.");
+requireText(waggleRunGateway, "runs.execute", "WaggleRunGateway must let Waggle/PI drive the run loop through /runs/:id/execute.");
+requireText(waggleRunGateway, "runs.events", "WaggleRunGateway must stream product-visible run events from Waggle.");
 requireText(waggleRunGateway, "HttpWaggleRunGateway", "HTTP fallback WaggleRunGateway adapter must remain available.");
 requireText(waggleProviderRoutes, "capabilities/resolve", "Honeydo Provider Server must implement capabilities.resolve.");
 requireText(waggleProviderRoutes, "tools/invoke", "Honeydo Provider Server must implement tools.invoke.");

@@ -1,7 +1,9 @@
 import { createWaggleClient, type WaggleClient as CrewBeeWaggleClient } from "@crewbeelab/waggle-sdk/client";
-import type { CreateProjectRunRequest, JsonObject, JsonValue } from "@crewbeelab/waggle-sdk/contracts";
-import { WaggleClient, type WaggleRunRequest, type WaggleRunStartResult, type WaggleRunStatus } from "../../integrations/waggle.client";
-import { buildHoneydoRunModelRequestFromEnv, buildHoneydoRunProviderRequest, getHoneydoProviderRequirement } from "../honeydo-waggle-surface";
+import type { CreateProjectSessionRequest, CreateSessionRunRequest, JsonObject, JsonValue, RunEvent } from "@crewbeelab/waggle-sdk/contracts";
+import { WaggleNotFoundError } from "@crewbeelab/waggle-sdk/errors";
+import type { ParsedRunEvent } from "@crewbeelab/waggle-sdk/events";
+import { WaggleClient, type WaggleRunEvent, type WaggleRunRequest, type WaggleRunStartResult, type WaggleRunStatus } from "../../integrations/waggle.client";
+import { buildHoneydoRunModelRequestFromEnv } from "../honeydo-waggle-surface";
 import { ensureHoneydoWaggleSetup } from "./honeydo-waggle-setup";
 
 export type CreateWaggleRunInput = WaggleRunRequest;
@@ -12,6 +14,7 @@ export interface WaggleRunGateway {
   createRun(input: CreateWaggleRunInput): Promise<CreateWaggleRunResult>;
   getRun(runId: string): Promise<WaggleRunGatewayStatus>;
   cancelRun(runId: string): Promise<WaggleRunGatewayStatus>;
+  streamRunEvents(runId: string): AsyncIterable<WaggleRunEvent>;
 }
 
 export interface SdkWaggleRunGatewayOptions {
@@ -26,10 +29,6 @@ export interface SdkWaggleRunGatewayOptions {
 const DEFAULT_WAGGLE_BASE_URL = "http://127.0.0.1:8787";
 const DEFAULT_PROJECT_TEMPLATE_ID = "product-provider-default";
 const DEFAULT_PROJECT_DISPLAY_NAME = "Honeydo Agent Project";
-
-type HoneydoCreateProjectRunRequest = CreateProjectRunRequest & {
-  modelRequest?: JsonObject;
-};
 
 export class SdkWaggleRunGateway implements WaggleRunGateway {
   private readonly client: CrewBeeWaggleClient;
@@ -50,54 +49,11 @@ export class SdkWaggleRunGateway implements WaggleRunGateway {
   }
 
   async createRun(input: CreateWaggleRunInput): Promise<CreateWaggleRunResult> {
-    const setup = await ensureHoneydoWaggleSetup(this.client, input);
-    const providerBaseUrl = process.env.HONEYDO_WAGGLE_PROVIDER_BASE_URL ?? buildDefaultProviderBaseUrl();
-    const request: HoneydoCreateProjectRunRequest = {
-      projectId: setup.project?.projectId,
-      project: setup.project ? undefined : {
-        displayName: this.projectDisplayName,
-        templateId: this.projectTemplateId,
-        externalRef: `${input.productIntegrationId}:${input.workspaceId}:${this.projectRef}`,
-        external: {
-          provider: input.productIntegrationId,
-          tenantRef: input.workspaceId,
-          projectRef: this.projectRef,
-          externalRef: `${input.productIntegrationId}:${input.workspaceId}:${this.projectRef}`,
-        },
-        metadata: toJsonObject({
-          productId: input.productIntegrationId,
-          productSessionId: input.sessionId,
-          sdkPackage: "@crewbeelab/waggle-sdk",
-          providerProtocol: "http-provider-protocol",
-          providerBaseUrl,
-        }),
-        policy: {
-          memorySharing: "within_project",
-          artifactSharing: "within_project",
-          defaultAccessMode: "staged_write",
-          confirmation: { defaultDecision: "product_confirmation_required", destructiveWrite: "deny", shellCommand: "deny", businessEffect: "product_confirmation_required", confirmationOwner: "product" },
-          capabilities: { filesystem: "staged_write", shell: "deny", network: "product_only" },
-        },
-      },
-      agentPackageId: input.agentPackageId,
-      actorRef: `user:${input.actorUserId}`,
-      input: toJsonObject({
-        ...input.input,
-        productIntegrationId: input.productIntegrationId,
-        productSessionId: input.sessionId,
-        packageRef: input.packageRef,
-      }),
-      providerRequest: input.providerRequest ?? buildHoneydoRunProviderRequest(input.agentPackageId, toJsonObject({ providerBaseUrl, toolProviderBaseUrl: process.env.HONEYDO_AGENT_TOOL_API_BASE_URL, providerRequirement: getHoneydoProviderRequirement(input.agentPackageId) })),
-      modelRequest: input.modelRequest ?? buildHoneydoRunModelRequestFromEnv(),
-      callback: input.callbackUrl ? { onEvent: input.callbackUrl } : undefined,
-      external: {
-        requestRef: input.idempotencyKey,
-        featureArea: "honeydo-agent",
-        labels: [input.agentPackageId],
-      },
-      idempotencyKey: input.idempotencyKey,
-    };
-    const run = await this.client.runs.create(request);
+    const setup = await ensureHoneydoWaggleSetup(this.client, input, { projectTemplateId: this.projectTemplateId, projectDisplayName: this.projectDisplayName, projectRef: this.projectRef });
+    const agentId = resolveHoneydoAgentId(input);
+    if (!setup.project) throw new Error("waggle_project_unavailable: Honeydo requires a Waggle project before creating a session-bound run.");
+    const run = await this.createSessionRun(setup.project.projectId, input, agentId);
+    await this.client.runs.execute(run.runId, { source: "honeydo_api" });
     await this.observeResolvedSurfaces(run.runId);
     return { runId: run.runId, projectId: run.projectId, status: normalizeStartStatus(run.status) };
   }
@@ -112,22 +68,80 @@ export class SdkWaggleRunGateway implements WaggleRunGateway {
     return { runId: readString(run, "runId") ?? readString(run, "id") ?? runId, status: normalizeRunStatus(readString(run, "status") ?? "cancelled") };
   }
 
+  async *streamRunEvents(runId: string): AsyncIterable<WaggleRunEvent> {
+    for await (const event of this.client.runs.events(runId, { includeUnknown: true })) {
+      const normalized = normalizeSdkRunEvent(event, runId);
+      if (normalized && normalized.visibility === "product") yield normalized;
+    }
+  }
+
+  private async createSessionRun(projectId: string, input: CreateWaggleRunInput, agentId: string | undefined): Promise<{ runId: string; projectId: string; status: string }> {
+    const sessionId = await this.ensureProjectSession(projectId, input, agentId);
+    const request: CreateSessionRunRequest = {
+      sessionId,
+      agentPackageId: input.agentPackageId,
+      agentId,
+      input: toJsonObject({
+        ...input.input,
+        productIntegrationId: input.productIntegrationId,
+        productSessionId: input.sessionId,
+        packageRef: input.packageRef,
+      }),
+      contextPatch: input.context ? toJsonObject(input.context) : undefined,
+      modelRequest: input.modelRequest ?? buildHoneydoRunModelRequestFromEnv(),
+      runOptions: { stream: input.stream ?? true, idempotencyKey: input.idempotencyKey },
+      metadata: toJsonObject({ productIntegrationId: input.productIntegrationId, productSessionId: input.sessionId, callbackUrl: input.callbackUrl, packageRef: input.packageRef }),
+    };
+    const run = await this.client.runs.createForSession(request);
+    return { runId: run.id, projectId, status: run.status };
+  }
+
+  private async ensureProjectSession(projectId: string, input: CreateWaggleRunInput, agentId: string | undefined): Promise<string> {
+    const sessionId = input.sessionId;
+    try {
+      const session = await this.client.projects.getSession(projectId, sessionId);
+      if (readString(session, "status") === "archived") {
+        throw new Error("session_archived: Archived sessions cannot accept new runs. Create or select an active session.");
+      }
+      return sessionId;
+    } catch (error) {
+      if (isSessionArchivedError(error)) throw error;
+      if (!isWaggleNotFoundError(error)) throw error;
+      const request: CreateProjectSessionRequest = {
+        id: sessionId,
+        agentPackageId: input.agentPackageId,
+        agentPackageVersion: input.packageRef?.version,
+        actorRef: `user:${input.actorUserId}`,
+        metadata: toJsonObject({ productIntegrationId: input.productIntegrationId, productSessionId: input.sessionId, packageRef: input.packageRef, agentId }),
+      };
+      await this.client.projects.createSession(projectId, request);
+      return sessionId;
+    }
+  }
+
   private async observeResolvedSurfaces(runId: string): Promise<void> {
     if (process.env.HONEYDO_WAGGLE_OBSERVE_SURFACES !== "true") return;
     await Promise.allSettled([this.client.runs.providerSurface(runId), this.client.runs.runModelSurface(runId)]);
   }
 }
 
-function buildDefaultProviderBaseUrl(): string | undefined {
-  const baseUrl = process.env.HONEYDO_AGENT_TOOL_API_BASE_URL?.replace(/\/$/, "");
-  return baseUrl ? `${baseUrl}/waggle-provider/v1` : undefined;
+function isSessionArchivedError(error: unknown): boolean {
+  return error instanceof Error && error.message.includes("session_archived");
+}
+
+function isWaggleNotFoundError(error: unknown): boolean {
+  if (error instanceof WaggleNotFoundError) return true;
+  if (typeof error === "object" && error !== null && "status" in error && error.status === 404) return true;
+  return error instanceof Error && /\b404\b|not found/i.test(error.message);
 }
 
 export class HttpWaggleRunGateway implements WaggleRunGateway {
   constructor(private readonly client = new WaggleClient()) {}
 
-  createRun(input: CreateWaggleRunInput): Promise<CreateWaggleRunResult> {
-    return this.client.createRun(input);
+  async createRun(input: CreateWaggleRunInput): Promise<CreateWaggleRunResult> {
+    const run = await this.client.createRun(input);
+    await this.client.executeRun(run.runId);
+    return run;
   }
 
   getRun(runId: string): Promise<WaggleRunGatewayStatus> {
@@ -136,6 +150,10 @@ export class HttpWaggleRunGateway implements WaggleRunGateway {
 
   cancelRun(runId: string): Promise<WaggleRunGatewayStatus> {
     return this.client.cancelRun(runId);
+  }
+
+  streamRunEvents(runId: string): AsyncIterable<WaggleRunEvent> {
+    return this.client.streamRunEvents(runId);
   }
 }
 
@@ -164,4 +182,26 @@ function normalizeRunStatus(status: string | undefined): WaggleRunStatus["status
     return status;
   }
   return "running";
+}
+
+function resolveHoneydoAgentId(input: CreateWaggleRunInput): string | undefined {
+  return input.agentId ?? process.env.HONEYDO_WAGGLE_AGENT_ID;
+}
+
+function normalizeSdkRunEvent(event: ParsedRunEvent, fallbackRunId: string): WaggleRunEvent | undefined {
+  if (!isRunEvent(event)) return undefined;
+  return {
+    id: event.id,
+    runId: event.runId || fallbackRunId,
+    sessionId: event.sessionId,
+    sequence: event.sequence,
+    type: event.type,
+    payload: event.payload,
+    visibility: event.visibility,
+    createdAt: event.timestamp,
+  };
+}
+
+function isRunEvent(event: ParsedRunEvent): event is RunEvent {
+  return "runId" in event && typeof event.runId === "string" && "payload" in event;
 }

@@ -34,7 +34,7 @@ capabilities:
     - honeydo.decision_notes_refs
   callbacks:
     - business_effect.proposed
-    - confirmation.required
+    - confirmation.requested
     - message.completed
     - artifact.created
     - evidence.ready
